@@ -58,3 +58,13 @@ export function dataIsoLocal(data = new Date()): string {
   const dia = String(data.getDate()).padStart(2, "0");
   return `${data.getFullYear()}-${mes}-${dia}`;
 }
+
+/**
+ * E04-S14 (classe "hoje em UTC"): 1º dia do mês corrente no fuso local, deslocado `meses` meses
+ * ("AAAA-MM-01"). `new Date().toISOString()` dá o dia em UTC: entre 21h e 0h em America/Sao_Paulo
+ * já é o dia seguinte, e no último dia do mês a competência pulava para o mês que vem.
+ */
+export function competenciaLocalIso(meses = 0, agora = new Date()): string {
+  const data = new Date(agora.getFullYear(), agora.getMonth() + meses, 1);
+  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}-01`;
+}

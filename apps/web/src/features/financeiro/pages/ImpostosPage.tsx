@@ -3,6 +3,7 @@ import { Landmark, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
+import { competenciaLocalIso } from "../../../lib/data-br";
 import {
   listarProvisoesImposto,
   obterConfigImpostos,
@@ -25,7 +26,7 @@ type Estado =
   | { fase: "pronto"; config: ConfigImpostos | null; provisoes: ProvisaoImposto[] };
 
 function mesAtualISO(): string {
-  return `${new Date().toISOString().slice(0, 7)}-01`;
+  return competenciaLocalIso();
 }
 
 /** `new Date("2026-07-01")` parseia como UTC meia-noite; formatar em `pt-BR` (America/Sao_Paulo,

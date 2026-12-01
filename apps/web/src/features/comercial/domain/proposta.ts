@@ -2,6 +2,8 @@
  * `fn_proposta_transicao_status` e `fn_proposta_valida_piso`. Se este arquivo e o banco
  * divergirem, o banco vence — a duplicação existe pra dar mensagem boa antes do round-trip. */
 
+import { dataIsoLocal } from "../../../lib/data-br";
+
 export type PropostaTipo = "levantamento" | "volante" | "residente" | "simples";
 
 export type PropostaStatus =
@@ -80,9 +82,9 @@ export function podeEditar(status: PropostaStatus): boolean {
 export function estaExpirada(validoAte: string | null, hoje: Date = new Date()): boolean {
   if (!validoAte) return false;
   // Comparação por string ISO (YYYY-MM-DD) evita fuso horário — mesmo cuidado do bug real
-  // corrigido na E04-S10 (parse de data por Date() rolava pro dia errado em UTC-3).
-  const hojeIso = hoje.toISOString().slice(0, 10);
-  return validoAte < hojeIso;
+  // corrigido na E04-S10 (parse de data por Date() rolava pro dia errado em UTC-3). E04-S14: o
+  // "hoje" é o dia civil local; `toISOString()` dava o dia seguinte entre 21h e 0h.
+  return validoAte < dataIsoLocal(hoje);
 }
 
 export function proximaVersao(versaoAtual: number): number {

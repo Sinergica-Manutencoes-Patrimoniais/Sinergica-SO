@@ -1,3 +1,4 @@
+import { dataIsoLocal } from "../../../lib/data-br";
 import {
   type DiaTecnico,
   type FiltrosApontamentoHoras,
@@ -71,8 +72,10 @@ export async function obterTendenciaTecnico(
   const fim = new Date();
   const inicio = new Date(fim);
   inicio.setDate(inicio.getDate() - semanas * 7);
-  const inicioIso = inicio.toISOString().slice(0, 10);
-  const fimIso = fim.toISOString().slice(0, 10);
+  // E04-S14: dia civil local (os apontamentos são agrupados por `diaLocal`); `toISOString()`
+  // avançava a janela um dia entre 21h e 0h.
+  const inicioIso = dataIsoLocal(inicio);
+  const fimIso = dataIsoLocal(fim);
   const itensBrutos = await gateway.listarApontamentos(inicioIso, fimIso);
   const itens = filtrarApontamentos(itensBrutos, {
     inicio: inicioIso,

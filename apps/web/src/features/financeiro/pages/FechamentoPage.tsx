@@ -3,6 +3,7 @@ import { Lock, LockOpen, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
+import { competenciaLocalIso } from "../../../lib/data-br";
 import { fecharMes, listarFechamentos, reabrirMes } from "../application/fechamento";
 import type { FechamentoMensal, StatusFechamento } from "../domain/fechamento";
 import { supabaseFinanceiroAdapter } from "../infrastructure/supabase-financeiro-adapter";
@@ -13,13 +14,8 @@ type Estado =
   | { fase: "pronto"; fechamentos: FechamentoMensal[] };
 
 function ultimasCompetencias(qtd: number): string[] {
-  const hoje = new Date();
-  return Array.from({ length: qtd }, (_, i) => {
-    const ano = hoje.getUTCFullYear();
-    const mes = hoje.getUTCMonth() - i;
-    const data = new Date(Date.UTC(ano, mes, 1));
-    return data.toISOString().slice(0, 10);
-  });
+  const agora = new Date();
+  return Array.from({ length: qtd }, (_, i) => competenciaLocalIso(-i, agora));
 }
 
 export function FechamentoPage() {

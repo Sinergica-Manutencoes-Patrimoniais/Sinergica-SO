@@ -2,6 +2,7 @@ import { Skeleton } from "@sinergica/ui";
 import { FileBarChart, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { usePermissoes } from "../../../app/permissoes-context";
+import { competenciaLocalIso } from "../../../lib/data-br";
 import { obterDreMensal } from "../application/dre";
 import { centavosParaReais } from "../domain/dinheiro";
 import { agregarDre } from "../domain/dre";
@@ -16,11 +17,8 @@ type Estado =
 const MESES_JANELA = 6;
 
 function ultimosMesesIso(qtd: number): string[] {
-  const hoje = new Date();
-  return Array.from({ length: qtd }, (_, i) => {
-    const data = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - (qtd - 1 - i), 1));
-    return data.toISOString().slice(0, 10);
-  });
+  const agora = new Date();
+  return Array.from({ length: qtd }, (_, i) => competenciaLocalIso(-(qtd - 1 - i), agora));
 }
 
 function formatarMes(iso: string): string {
