@@ -16,6 +16,7 @@ alwaysApply: false
 3. **Arquitetural** (schema em produção, integração externa, novo bounded context): ADR antes de implementar + `/revisao-adversarial` antes do PASS.
 4. Regras que valem sempre: `.specify/memory/constitution.md` (segurança OS-grade, migrations, DDD, TanStack Query, AC-N).
 5. **Fechar:** CI verde (`gh pr checks`, com `db-tests`), linha da story fora do ROADMAP. `Definition-of-Done.md`.
+- **Antes do push (E00-S35):** o `pre-push` roda `node scripts/gates-estaticos.mjs` (gates estáticos da CI só nos afetados + numeração de migration e ID de story contra a `origin/main`, com fetch). Vermelho ali = vermelho na CI: corrija, não use `--no-verify`. Migration: pegue `max(origin/main)+1`; story: o próximo ID livre depois de `git fetch`. Fluxo completo no `README.md` ("Validação local antes do push").
 - Não invoque skills de processo pesadas (brainstorming, planos longos, subagentes) em pedido comum. Rode teste focado; suíte cheia só no fim (`pnpm run ci:local`).
 
 ## Autoridade de comando (respeitar)

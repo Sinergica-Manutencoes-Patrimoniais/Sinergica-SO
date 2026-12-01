@@ -48,6 +48,15 @@ jobs:
       - name: Consistência de Edge Functions (função órfã / invoke sem função)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm run check:edge-functions
+      # E00-S35 — a branch contra a base do PR: migration com número duplicado/≤ max/buraco e ID de
+      # story que outra branch já registrou. Mesmo script do pre-push; aqui sem fetch (o checkout
+      # com fetch-depth 0 já trouxe a base). Os testes provam que cada caso é pego.
+      - name: Numeração de migration e ID de story contra a base (E00-S35)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          node --test scripts/check-migrations-numeracao.test.mjs scripts/check-story-id.test.mjs scripts/gates-estaticos.test.mjs
+          node scripts/check-migrations-numeracao.mjs --base "origin/${{ github.base_ref || 'main' }}" --sem-fetch
+          node scripts/check-story-id.mjs --base "origin/${{ github.base_ref || 'main' }}" --sem-fetch
       - name: Revogação imediata — policy nova sem releitura ao vivo (E00-S27)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/check-revogacao-coberta.mjs

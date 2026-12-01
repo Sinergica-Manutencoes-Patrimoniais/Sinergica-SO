@@ -90,7 +90,27 @@ pnpm format               # Biome format --write
 pnpm audit:esteira        # audita integridade da esteira SDD (specs/docs)
 pnpm eval:spec             # avalia fidelidade spec ↔ código
 pnpm nova-story            # scaffold de nova story
+pnpm gates                 # gates estáticos da CI, só os afetados pela branch (o mesmo do pre-push)
+pnpm gates --tudo          # todos os gates estáticos
+pnpm ci:local              # gate completo sob demanda (gates + biome + typecheck + build + testes)
 ```
+
+### Validação local antes do push (E00-S35)
+
+O `pre-push` (lefthook, instalado no `pnpm install`) roda em paralelo, antes de o código sair:
+
+| Comando | O que pega | Quando |
+|---|---|---|
+| `biome check` | lint/format dos arquivos do push | sempre |
+| `turbo typecheck test --filter=...[origin/main]` | tipos e testes dos pacotes afetados | sempre |
+| `node scripts/gates-estaticos.mjs` | os gates estáticos da CI: 9 de design, data civil, flags `VITE_SSO_*`, esteira, fidelidade spec→código, Mermaid, revogação, `lint-migrations`, Edge Functions, API de domínio, MCP | só os que o diff da branch (desde a merge-base com a `origin/main`) afeta; cada um mostra o tempo, e o total sai no fim (meta < 60 s) |
+| `check-migrations-numeracao` (dentro dos gates) | migration nova com número **duplicado** na `origin/main`, **≤ maior número da main** ou com **buraco** na própria branch; sai com o `git mv` sugerido | sempre (faz `git fetch` da `origin/main`) |
+| `check-story-id` (dentro dos gates) | ID de story que a branch registrou e outra branch já registrou na `origin/main` desde a merge-base (ROADMAP, `specs/`, nome de migration) | sempre |
+| `gitleaks` | segredo no histórico | se instalado |
+
+Sem rede, os checks contra a main usam a cópia local da `origin/main` e avisam. A CI roda os
+mesmos scripts (job `qualidade`), então o vermelho do push é o vermelho do PR. `db-tests` (pgTAP
+com Docker) continua só na CI.
 
 ## Como contribuir (processo obrigatório)
 
