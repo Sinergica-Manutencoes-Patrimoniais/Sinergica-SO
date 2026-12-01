@@ -49,8 +49,11 @@ original**, fiel ao BKL-02 e ao I-3.
    `sso_ciclos_backlog.legado_pendencia_id`, que dependia do `UNIQUE` total, vira **trigger** que exige
    vínculo **ativo**; e a linha de vínculo nunca é apagada e só muda uma vez (ativa → devolvida),
    por trigger — que também recusa devolver vínculo com ciclo (o "restrict" que a FK dava). O
-   trigger de ciclos trava o vínculo ativo com `FOR KEY SHARE`, como a FK fazia, para não haver
-   write-skew entre inserir ciclo e devolver.
+   trigger de ciclos trava o vínculo ativo com `FOR SHARE` para não haver write-skew entre inserir
+   ciclo e devolver. Não `FOR KEY SHARE` (o que a FK usava): a devolução é um `UPDATE` de
+   `devolvida_em`, coluna que não é chave, e pega só `FOR NO KEY UPDATE`, que não conflita com
+   `FOR KEY SHARE` — a trava não serializaria nada (achado da reverificação, 01/12/2026). Prova:
+   `pgrowlocks` no pgTAP e `supabase/tests/manual_E01-S193_concorrencia_ciclo_devolucao.sh`.
 6. **Devolução atômica** (`pcm.sso_devolver_demanda_backlog`): numa transação, trava Chamado →
    composição liberada → Item original → Pendências; marca as parcelas devolvidas; move as
    Pendências; cancela o Chamado; grava trilha imutável (`sso_devolucoes_demanda_backlog`) e

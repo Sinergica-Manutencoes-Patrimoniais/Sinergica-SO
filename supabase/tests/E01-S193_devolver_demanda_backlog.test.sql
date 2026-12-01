@@ -7,7 +7,7 @@
 --  * regra da S4a (OS não cancelada recusa), idempotência, negados, trilha e travas do vínculo.
 begin;
 set local app.auvo_sync_write = 'true';
-select plan(79);
+select plan(81);
 
 select ok(not has_function_privilege('anon','pcm.sso_devolver_demanda_backlog(uuid,uuid,uuid,bigint,text)','EXECUTE'),'anon não executa a devolução');
 select ok(has_function_privilege('authenticated','pcm.sso_devolver_demanda_backlog(uuid,uuid,uuid,bigint,text)','EXECUTE'),'authenticated executa a devolução (autorização por capacidade dentro)');
@@ -233,6 +233,19 @@ select is(pcm.sso_diagnostico_resolucao_pendencia(pg_temp.id('p3'))->>'parcelaVi
 update pcm.sso_pendencias_tecnicas set revisao=revisao+1 where id=pg_temp.id('p3');
 select throws_ok($$select pcm.sso_devolver_demanda_backlog(gen_random_uuid(),pg_temp.id('cli'),pg_temp.id('ch6'),pg_temp.crev(pg_temp.id('ch6')),'adiar')$$,'23514','pendencia_alterada','revisão da Pendência divergente: devolução recusada');
 select is((select status from pcm.chamados where id=pg_temp.id('ch6')),'demanda','recusa não muda nada: CH6 segue em Demanda');
+
+-- FK de ciclos virou trigger com FOR SHARE: a linha do vínculo ativo fica travada em modo que
+-- conflita com o UPDATE da devolução (FOR NO KEY UPDATE). FOR KEY SHARE não conflitaria.
+create extension if not exists pgrowlocks with schema extensions;
+insert into pcm.sso_ciclos_backlog(id,pendencia_id,cliente_id,composicao_id,chamado_id,parcela_id,legado_pendencia_id,estado)
+  select '19340000-0000-4000-8000-000000000f02',pendencia_id,cliente_id,composicao_id,chamado_id,parcela_id,pendencia_id,'concluido'
+  from pcm.sso_backlog_parcelas where chamado_id=pg_temp.id('ch6') and devolvida_em is null;
+select ok((select 'For Share'=any(r.modes) from extensions.pgrowlocks('pcm.sso_backlog_parcelas') r
+  join pcm.sso_backlog_parcelas b on b.ctid=r.locked_row where b.chamado_id=pg_temp.id('ch6') and b.devolvida_em is null),
+  'trigger de ciclos trava o vínculo ativo em FOR SHARE');
+select ok((select not ('For Key Share'=any(r.modes)) from extensions.pgrowlocks('pcm.sso_backlog_parcelas') r
+  join pcm.sso_backlog_parcelas b on b.ctid=r.locked_row where b.chamado_id=pg_temp.id('ch6') and b.devolvida_em is null),
+  'contraprova: não é FOR KEY SHARE (que não serializa com o UPDATE de devolvida_em)');
 
 -- I-1/I-2: nenhum passo cria OS nem fala com o Auvo.
 select is((select count(*)::int from pcm.ordens_servico where client_id=pg_temp.id('cli') and id<>'19340000-0000-4000-8000-000000000e01' and id<>'19340000-0000-4000-8000-000000000049'),0,'nenhuma OS criada pela devolução ou reliberação');

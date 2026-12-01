@@ -76,10 +76,12 @@ create function pcm.sso_conferir_legado_ciclo_backlog() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if new.legado_pendencia_id is null then return new; end if;
-  -- FOR KEY SHARE, como a FK fazia: a devolução (UPDATE da linha) espera este insert terminar, e
-  -- vice-versa; sem isso um ciclo poderia nascer apontando um vínculo devolvido ao mesmo tempo.
+  -- FOR SHARE (não FOR KEY SHARE): a devolução é um UPDATE de devolvida_em, que não é coluna de
+  -- chave, e por isso pega só FOR NO KEY UPDATE — que NÃO conflita com FOR KEY SHARE. Com FOR SHARE
+  -- a devolução espera este insert terminar (e vice-versa); sem isso um ciclo poderia nascer
+  -- apontando um vínculo devolvido ao mesmo tempo (write-skew).
   perform 1 from pcm.sso_backlog_parcelas b
-    where b.pendencia_id = new.legado_pendencia_id and b.devolvida_em is null for key share;
+    where b.pendencia_id = new.legado_pendencia_id and b.devolvida_em is null for share;
   if not found then
     raise exception 'legado_pendencia_sem_vinculo_ativo' using errcode = '23503';
   end if;
