@@ -49,4 +49,24 @@ describe("CabecalhoCliente — E01-S163 AC-22", () => {
     expect(screen.getAllByText("Ativo")).toHaveLength(1);
     expect(screen.queryByText("Cliente")).not.toBeInTheDocument();
   });
+
+  it("E01-S91: exibe a marcação do cliente na faixa compacta, ao lado da situação", () => {
+    render(
+      <CabecalhoCliente
+        cliente={{ ...CLIENTE, marcacao: { id: "m-1", nome: "Contrato renovado", cor: "#0f766e" } }}
+      />,
+    );
+
+    const marcacao = screen.getByText("Contrato renovado");
+    expect(marcacao).toBeInTheDocument();
+    expect(marcacao.closest("header")).toBe(
+      screen.getByRole("banner", { name: "Contexto do cliente" }),
+    );
+  });
+
+  it("sem marcação, não reserva espaço para ela", () => {
+    render(<CabecalhoCliente cliente={CLIENTE} />);
+
+    expect(screen.queryByText("Marcação")).not.toBeInTheDocument();
+  });
 });
