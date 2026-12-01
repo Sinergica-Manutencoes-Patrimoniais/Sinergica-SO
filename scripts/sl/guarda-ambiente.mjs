@@ -58,6 +58,9 @@ export function verificarAmbiente(env) {
     const host = hostDe(env[k]);
     if (!host || !HOSTS_LOCAIS.has(host)) problemas.push(`${k} não é local (host ${host ?? "inválido"}).`);
   }
+  if (env.PGHOST && !HOSTS_LOCAIS.has(env.PGHOST.toLowerCase()) && !env.PGHOST.startsWith("/")) {
+    problemas.push(`PGHOST não é local (${env.PGHOST}).`);
+  }
   return [...new Set(problemas)];
 }
 

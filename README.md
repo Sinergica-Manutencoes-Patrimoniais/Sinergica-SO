@@ -139,6 +139,36 @@ scripts/sl/run --nivel b -- <comando>  # nível com container: entra na fila da 
   passam todos pelo runner (`scripts/sl/run --nivel c -- supabase start`). A trava ad hoc
   `/tmp/sinergica-supabase.lock` deixou de valer.
 
+### Banco local incremental — nível b (E00-S37)
+
+```bash
+pnpm db:b                                   # = scripts/sl/run --nivel b -- node scripts/sl/db.mjs
+pnpm db:b -- --completo                     # pgTAP inteiro (como o job db-tests da CI), ~80 s a mais
+pnpm db:b -- --manter                       # deixa o banco de pé em 127.0.0.1:57322
+pnpm db:b -- --do-zero                      # aplica a árvore mesclada inteira (migration renumerada)
+```
+
+O `pre-push` roda isso sozinho quando o push mexe em `supabase/migrations/**`, `supabase/tests/**`
+ou em `capacidades-sso.ts`. Passos:
+
+1. **merge sintético** (`git merge-tree --write-tree origin/main HEAD`): valida a branch **junto com a
+   main**, que é onde as colisões aparecem. Conflito → para.
+2. **referência**: volume Docker com todas as migrations da `origin/main` aplicadas na **imagem do
+   Postgres de produção** (`supabase-postgres` em `.tool-versions`), com o `pg_cron` desligado,
+   identificado pelo hash do conteúdo das migrations + CLI + imagem. Existe → reusa. A main só
+   ganhou migrations → parte da referência anterior e aplica o delta (~17 s). Senão, do zero (~2 min).
+   Ficam as 3 mais recentes em `~/.cache/sl-db/sinergica/`.
+3. clona a referência (~1 s), sobe **só o Postgres** (projeto `sl-b-sinergica`, portas 573xx, não
+   briga com a pilha padrão) e aplica **só as migrations novas da branch** com `supabase migration up`
+   (a mesma regra de ordem da Integration). Branch que edita ou remove migration já aplicada é barrada.
+4. `check-acoes-sso` e `check-jornadas-flags` contra esse banco (o `psql` vem da imagem fixada).
+5. **pgTAP seletivo**: os testes que a branch tocou + os que citam um objeto criado/alterado/com GRANT
+   nas migrations novas. A suíte inteira fica no `--completo` e na CI.
+6. derruba o container e o volume de trabalho (a referência fica).
+
+Tempos medidos na VM: referência do zero 97–131 s; incremental 17 s; validação de uma branch com a
+referência em cache 18–40 s (pgTAP seletivo incluso); pgTAP inteiro 82 s.
+
 ## Como contribuir (processo obrigatório)
 
 Este projeto segue **SDD (Spec-Driven Development)** com múltiplas sessões/pessoas trabalhando em

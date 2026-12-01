@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# E00-S37 — psql sem instalar cliente no host: roda o da imagem fixada do Postgres (mesma de
+# produção, .tool-versions) com rede do host. Usado pelos checks que falam com o banco local
+# (check-acoes-sso, check-jornadas-flags). A trava anti-produção roda antes.
+set -euo pipefail
+AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RAIZ="$(cd "$AQUI/../../.." && pwd)"
+node "$RAIZ/scripts/sl/guarda-ambiente.mjs"
+TAG="$(awk '$1=="supabase-postgres"{print $2}' "$RAIZ/.tool-versions")"
+ENVS=()
+for v in PGPASSWORD PGHOST PGPORT PGUSER PGDATABASE PGOPTIONS; do
+  [[ -n "${!v:-}" ]] && ENVS+=(-e "$v")
+done
+TTY=(); [[ -t 0 ]] && TTY=(-t)
+exec docker run --rm -i "${TTY[@]}" --network host "${ENVS[@]}" --entrypoint psql "public.ecr.aws/supabase/postgres:$TAG" "$@"

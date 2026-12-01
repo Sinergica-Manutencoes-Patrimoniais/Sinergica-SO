@@ -31,6 +31,12 @@ test("URL de banco/API não local é recusada; o valor nunca aparece na mensagem
   assert.ok(!problemas.join(" ").includes("segredo"));
 });
 
+test("PGHOST remoto é recusado; local ou socket passa", () => {
+  assert.match(verificarAmbiente({ PGHOST: "db.remoto.com" })[0], /PGHOST não é local/);
+  assert.deepEqual(verificarAmbiente({ PGHOST: "127.0.0.1" }), []);
+  assert.deepEqual(verificarAmbiente({ PGHOST: "/var/run/postgresql" }), []);
+});
+
 test("comandos remotos do CLI são recusados; os locais passam", () => {
   for (const args of [
     ["db", "push"],

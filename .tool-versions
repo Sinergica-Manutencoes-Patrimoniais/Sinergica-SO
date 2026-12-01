@@ -8,3 +8,6 @@ nodejs 22
 supabase 2.114.0
 deno 2.9.8
 gitleaks 8.18.4
+# imagem do Postgres da pilha local = a de PRODUÇÃO (17.6.1.141, lida do projeto em 2026-12-01);
+# o CLI 2.114.0 sozinho usaria a 17.6.1.158. Não é baixada por ferramentas.mjs (é imagem docker).
+supabase-postgres 17.6.1.141
