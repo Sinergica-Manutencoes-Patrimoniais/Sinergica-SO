@@ -7,7 +7,7 @@ alwaysApply: false
 # Runbook — Revogação de sessão (E00-S27, ADR-1707)
 
 ## Cenário
-Três situações previsíveis do mecanismo da migration `1922_E00-S27_encerra_sessao_e_gate_por_request.sql`:
+Três situações previsíveis do mecanismo da migration `1924_E00-S27_encerra_sessao_e_gate_por_request.sql`:
 
 1. **Sessão não encerrada.** A desativação gravou `usuario.sessoes_nao_encerradas` em `audit.events`
    (o banco não teve privilégio para apagar `auth.sessions`). O usuário segue negado em toda
