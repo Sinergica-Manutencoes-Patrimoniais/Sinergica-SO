@@ -139,6 +139,29 @@ scripts/sl/run --nivel b -- <comando>  # nível com container: entra na fila da 
   passam todos pelo runner (`scripts/sl/run --nivel c -- supabase start`). A trava ad hoc
   `/tmp/sinergica-supabase.lock` deixou de valer.
 
+### Integrações externas na pilha local: stub único (E00-S40, ADR-1711)
+
+```bash
+pnpm stub                                        # 127.0.0.1:57490; GET /__calls, POST /__programar
+scripts/sl/stub-container.sh <project_id>        # para o edge-runtime: container na rede da pilha
+                                                 # → INTEGRACOES_STUB_URL=http://sl-stub-<project_id>:57490
+```
+
+O edge-runtime não alcança um stub no host (o UFW da VM recusa conexão de container para o host);
+por isso, com Edge Functions locais, use o `stub-container.sh`.
+
+- As Edge Functions decidem a URL base de Auvo, Mercado Pago, Resend, OpenRouter e Meta num ponto só
+  (`supabase/functions/_shared/integracao-url.ts`). Com Supabase **local**, `INTEGRACOES_STUB_URL`
+  (ex.: `http://host.docker.internal:57490`) manda tudo para o stub; **sem ela a chamada é recusada**
+  antes do `fetch` (dado fictício não sai da máquina), salvo `INTEGRACOES_REAIS_LOCAL=1`. Em
+  produção a variável é ignorada.
+- O stub responde com fixtures **fictícias** (`scripts/sl/stub-fixtures/<integração>.json`), grava
+  cada chamada com a credencial mascarada (`GET/DELETE /__calls`) e aceita programar a próxima
+  resposta de uma rota (`POST /__programar`, para cenário de erro ou JSON da IA).
+- Testes de contrato (`supabase/functions/_shared/integracoes-contrato.test.ts`) passam o cliente
+  real de cada integração pelo stub, no `deno test` da CI. Mudança de formato vista em produção vira
+  fixture nova + teste.
+
 ### Pre-push rápido e selo antes do ready (E00-S38)
 
 - **pre-push** (`scripts/pre-push-rapido.mjs`): `tsc --noEmit --incremental` só dos pacotes afetados

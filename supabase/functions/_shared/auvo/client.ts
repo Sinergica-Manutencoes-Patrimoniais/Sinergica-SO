@@ -14,7 +14,8 @@
 // vault Obsidian não acessível aqui). Confirmar contra o mapeamento real / uma chamada de teste
 // antes do primeiro deploy em produção — não há Deno CLI neste ambiente para exercitar a chamada.
 
-const AUVO_BASE_URL = "https://api.auvo.com.br/v2";
+import { urlBaseIntegracao } from "../integracao-url.ts";
+// URL base por ambiente (E00-S40/ADR-1711): real em produção, stub só com Supabase local.
 
 /** Margem de segurança: renova o token 120s antes do `expiration` real (ver design.md). */
 const TOKEN_EXPIRY_MARGIN_MS = 120_000;
@@ -83,7 +84,7 @@ async function login(): Promise<string> {
     throw new AuvoApiError(500, "AUVO_API_KEY/AUVO_USER_TOKEN ausentes no ambiente da Edge Function");
   }
 
-  const url = `${AUVO_BASE_URL}/login?apiKey=${encodeURIComponent(apiKey)}&apiToken=${encodeURIComponent(userToken)}`;
+  const url = `${urlBaseIntegracao("auvo")}/login?apiKey=${encodeURIComponent(apiKey)}&apiToken=${encodeURIComponent(userToken)}`;
   const res = await fetch(url, { method: "GET" });
   const requestId = res.headers.get("X-Request-Id");
   logAuvoCall({ method: "GET", path: "/login", status: res.status, requestId, ok: res.ok });
@@ -124,7 +125,7 @@ async function auvoRequest<T>(
   state: AuvoRequestState = {},
 ): Promise<T> {
   const token = await auvoToken();
-  const res = await fetch(`${AUVO_BASE_URL}${path}`, {
+  const res = await fetch(`${urlBaseIntegracao("auvo")}${path}`, {
     method,
     // Não reenviar credencial nem corpo para outro endereço em escritas T−24.
     redirect: state.chamadaUnica ? "error" : "follow",

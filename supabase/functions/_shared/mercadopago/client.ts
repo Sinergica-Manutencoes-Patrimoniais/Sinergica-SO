@@ -9,7 +9,8 @@
 // Confirmar contra o ambiente sandbox real (credenciais de teste do Mercado Pago) antes do primeiro
 // uso em produção.
 
-const MERCADOPAGO_BASE_URL = "https://api.mercadopago.com";
+import { urlBaseIntegracao } from "../integracao-url.ts";
+// URL base por ambiente (E00-S40/ADR-1711): real em produção, stub só com Supabase local.
 
 export class MercadoPagoApiError extends Error {
   constructor(
@@ -65,7 +66,7 @@ async function chamarMercadoPago(
   };
   if (init.idempotencyKey) headers["X-Idempotency-Key"] = init.idempotencyKey;
 
-  const res = await fetch(`${MERCADOPAGO_BASE_URL}${path}`, {
+  const res = await fetch(`${urlBaseIntegracao("mercadopago")}${path}`, {
     method: init.method,
     headers,
     body: init.body ? JSON.stringify(init.body) : undefined,

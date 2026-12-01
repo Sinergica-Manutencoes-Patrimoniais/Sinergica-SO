@@ -1,0 +1,4 @@
+{
+  "_sobre": "E00-S40 — resposta fictícia do Resend (POST /emails).",
+  "rotas": [{ "metodo": "POST", "caminho": "^/emails$", "corpo": { "id": "stub-email-0001" } }]
+}

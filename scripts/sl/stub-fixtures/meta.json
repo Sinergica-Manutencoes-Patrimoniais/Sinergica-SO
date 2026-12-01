@@ -1,0 +1,10 @@
+{
+  "_sobre": "E00-S40 — respostas fictícias do Graph da Meta. Ids inventados.",
+  "rotas": [
+    { "metodo": "POST", "caminho": "^/v[0-9]+\\.[0-9]+/[^/]+/messages$", "corpo": { "recipient_id": "100000000000001", "message_id": "m_STUB_0001" } },
+    { "metodo": "GET", "caminho": "^/v[0-9]+\\.[0-9]+/act_[0-9]+/ads$", "corpo": { "data": [], "paging": {} } },
+    { "metodo": "GET", "caminho": "^/v[0-9]+\\.[0-9]+/act_[0-9]+/insights$", "corpo": { "data": [], "paging": {} } },
+    { "metodo": "GET", "caminho": "^/v[0-9]+\\.[0-9]+/", "corpo": { "id": "100000000000002", "name": "Conta Fictícia" } },
+    { "metodo": "POST", "caminho": "^/v[0-9]+\\.[0-9]+/", "corpo": { "id": "100000000000003", "success": true } }
+  ]
+}

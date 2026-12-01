@@ -1,0 +1,52 @@
+{
+  "_sobre": "E00-S40 — respostas fictícias do Auvo (v2). Nenhum dado real: ids, nomes e endereços inventados.",
+  "rotas": [
+    {
+      "metodo": "GET",
+      "caminho": "^/v2/login$",
+      "corpo": { "result": { "accessToken": "stub-auvo-token", "expiration": "2099-12-31T23:59:59Z" } }
+    },
+    {
+      "metodo": "GET",
+      "caminho": "^/v2/tasks/[0-9]+$",
+      "corpo": {
+        "result": {
+          "taskID": 900001,
+          "externalId": "OS-STUB-0001",
+          "idUserTo": 700001,
+          "userToName": "Técnico Fictício",
+          "customerId": 800001,
+          "customerDescription": "Condomínio Fictício Alfa",
+          "taskType": 1,
+          "taskDate": "2026-12-01T09:00:00",
+          "taskStatus": 5,
+          "duration": "02:30",
+          "orientation": "Inspeção preventiva fictícia",
+          "address": "Rua Inventada, 100 - Cidade Exemplo",
+          "questionnaires": []
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "caminho": "^/v2/(tasks|customers|users|teams|equipments|products|services)/?$",
+      "corpo": { "result": { "entityList": [], "pagedSearchReturnData": { "order": 0, "pageSize": 100, "page": 1, "totalItems": 0 } } }
+    },
+    {
+      "metodo": "POST",
+      "caminho": "^/v2/tasks/?$",
+      "status": 201,
+      "corpo": { "result": { "taskID": 900002, "externalId": "OS-STUB-0002" } }
+    },
+    {
+      "metodo": "PATCH",
+      "caminho": "^/v2/tasks/[0-9]+$",
+      "corpo": { "result": { "taskID": 900001 } }
+    },
+    {
+      "metodo": "PUT",
+      "caminho": "^/v2/",
+      "corpo": { "result": {} }
+    }
+  ]
+}

@@ -9,6 +9,7 @@
 // produção porque a Meta não está conectada) e `criarMetaAdsFixture` (determinística). Quem
 // escolhe é a Edge Function, pela presença do token no cofre — e a origem viaja na resposta.
 
+import { urlBaseIntegracao } from "../integracao-url.ts";
 export interface CampanhaLida {
   readonly campanhaExternaId: string;
   readonly nome: string;
@@ -125,7 +126,7 @@ const CAMPOS_DOS_NUMEROS =
 
 export function criarMetaAdsHttp(token: string, versao = VERSAO_PADRAO): MetaAdsPort {
   async function buscar(caminho: string, parametros: Record<string, string>) {
-    const url = new URL(`https://graph.facebook.com/${versao}/${caminho}`);
+    const url = new URL(`${urlBaseIntegracao("meta")}/${versao}/${caminho}`);
     for (const [chave, valor] of Object.entries(parametros)) url.searchParams.set(chave, valor);
 
     let resposta: Response;

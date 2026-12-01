@@ -61,7 +61,7 @@ jobs:
       # coerente com as versões fixadas aqui na CI (Supabase CLI, gitleaks).
       - name: Ferramentas fixadas, trava anti-produção e decisões do nível b (E00-S36/E00-S37)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node --test scripts/sl/guarda-ambiente.test.mjs scripts/sl/ferramentas.test.mjs scripts/sl/db.test.mjs
+        run: node --test scripts/sl/guarda-ambiente.test.mjs scripts/sl/ferramentas.test.mjs scripts/sl/db.test.mjs scripts/sl/stub-integracoes.test.mjs
       - name: Revogação imediata — policy nova sem releitura ao vivo (E00-S27)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/check-revogacao-coberta.mjs
