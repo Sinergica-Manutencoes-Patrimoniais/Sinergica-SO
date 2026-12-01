@@ -134,7 +134,8 @@ begin
     'Cabo sem anilha']);
   insert into config.sso_concessoes(usuario_id, acao, cliente_id, ativa)
   select 'e2e00000-0000-4000-8000-000000000001', acao, cli, true
-  from unnest(array['execucao.validar', 'backlog.promover', 'chamado.escopo.gerir']) as acao
+  -- chamado.encerrar: a devolução cancela o Chamado (concessão individual, ADR-1690).
+  from unnest(array['execucao.validar', 'backlog.promover', 'chamado.escopo.gerir', 'chamado.encerrar']) as acao
   on conflict (usuario_id, perfil_id, acao, cliente_id) do update set ativa = true;
   insert into pcm.sso_backlog_composicoes(id, cliente_id, alvo_tipo, alvo_id, criado_por)
     select comp, cli, 'sistema', p.alvo_id, 'e2e00000-0000-4000-8000-000000000001'

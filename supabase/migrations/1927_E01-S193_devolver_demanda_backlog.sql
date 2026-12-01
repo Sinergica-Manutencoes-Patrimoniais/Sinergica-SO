@@ -13,19 +13,21 @@
 --   total, vira trigger que exige vínculo ATIVO. Linha de sso_backlog_parcelas nunca é apagada nem
 --   alterada fora da devolução (trigger).
 -- * Checagens de exclusividade reescritas para ignorar parcela devolvida (create or replace, só a
---   condição muda): 0444, 0583, 0643, 0646, 0653 (2), 0895, 0898, 1106, 0656. As checagens por
+--   condição muda): 0444, 0583, 0643, 0646, 0653 (2), 0895, 0898, 1106, 0656; e as prévias de
+--   devolução por ciclo (0446, 0606, 1125) deixam de oferecer parcela devolvida. As checagens por
 --   parcela_id ficam como estão de propósito: a parcela devolvida pertence a um Chamado cancelado e
 --   continua consumida (1830/1832 recusam devolvê-la de novo; 1197/1216/1217 recusam OS direta).
 -- * Devolução atômica: Chamado em Demanda → parcelas devolvidas → Pendências de volta ao Item →
 --   Chamado cancelado com motivo devolvido_backlog. Recusada com OS não cancelada no Chamado
 --   (regra da S4a), escopo atendido, parcela sem origem no Backlog ou ciclo de Backlog existente.
 -- * Gate próprio fechado (sso_devolucao_demanda_backlog_gate); capacidades execucao.validar +
---   chamado.escopo.gerir; idempotente por request_id; trilha imutável + audit.events.
+--   chamado.escopo.gerir + chamado.encerrar + backlog.promover (as duas últimas com concessão
+--   individual); revisão esperada do Chamado; idempotente por request_id; trilha + audit.events.
 --
 -- Reversão (só segura com a trilha vazia, ou seja, gate nunca aberto em produção):
---   drop function pcm.sso_devolver_demanda_backlog(uuid,uuid,uuid,text);
+--   drop function pcm.sso_devolver_demanda_backlog(uuid,uuid,uuid,bigint,text);
 --   drop function pcm.sso_item_backlog_composicao(uuid,uuid); drop function pcm.sso_raiz_item_backlog(uuid);
---   recriar as 11 funções reescritas a partir das migrations citadas acima;
+--   recriar as 14 funções reescritas a partir das migrations citadas acima;
 --   drop trigger sso_conferir_legado_ciclo_backlog on pcm.sso_ciclos_backlog;
 --   drop trigger sso_proteger_backlog_parcela on pcm.sso_backlog_parcelas;
 --   drop index pcm.sso_backlog_parcelas_pendencia_ativa;
@@ -73,9 +75,12 @@ end $$;
 create function pcm.sso_conferir_legado_ciclo_backlog() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if new.legado_pendencia_id is not null and not exists (
-    select 1 from pcm.sso_backlog_parcelas b where b.pendencia_id = new.legado_pendencia_id and b.devolvida_em is null
-  ) then
+  if new.legado_pendencia_id is null then return new; end if;
+  -- FOR KEY SHARE, como a FK fazia: a devolução (UPDATE da linha) espera este insert terminar, e
+  -- vice-versa; sem isso um ciclo poderia nascer apontando um vínculo devolvido ao mesmo tempo.
+  perform 1 from pcm.sso_backlog_parcelas b
+    where b.pendencia_id = new.legado_pendencia_id and b.devolvida_em is null for key share;
+  if not found then
     raise exception 'legado_pendencia_sem_vinculo_ativo' using errcode = '23503';
   end if;
   return new;
@@ -157,7 +162,7 @@ $$;
 revoke all on function pcm.sso_raiz_item_backlog(uuid) from public, anon, authenticated, service_role;
 
 -- 5) A devolução.
-create function pcm.sso_devolver_demanda_backlog(p_request_id uuid, p_cliente_id uuid, p_chamado_id uuid, p_motivo text)
+create function pcm.sso_devolver_demanda_backlog(p_request_id uuid, p_cliente_id uuid, p_chamado_id uuid, p_expected_revision bigint, p_motivo text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_ator uuid := auth.uid();
@@ -181,14 +186,21 @@ begin
     raise exception 'devolucao_backlog_bloqueada' using errcode = '55000';
   end if;
   if v_ator is null or p_request_id is null or p_cliente_id is null or p_chamado_id is null
+    or p_expected_revision is null or p_expected_revision < 1
     or v_motivo is null or length(v_motivo) > 2000 then
     raise exception 'pedido_invalido' using errcode = '22023';
   end if;
+  -- Cancelar o Chamado exige chamado.encerrar (concessão individual, ADR-1690/1857, como 0623/1832)
+  -- e desfazer a promoção exige backlog.promover (concessão individual, 0890), além das
+  -- capacidades de mexer no escopo.
   if config.sso_autorizar_acao('execucao.validar', p_cliente_id) is distinct from true
-    or config.sso_autorizar_acao('chamado.escopo.gerir', p_cliente_id) is distinct from true then
+    or config.sso_autorizar_acao('chamado.escopo.gerir', p_cliente_id) is distinct from true
+    or config.sso_autorizar_acao('chamado.encerrar', p_cliente_id) is distinct from true
+    or config.sso_autorizar_acao('backlog.promover', p_cliente_id) is distinct from true then
     raise exception 'sem_acesso' using errcode = '42501';
   end if;
-  v_payload := jsonb_build_object('clienteId', p_cliente_id, 'chamadoId', p_chamado_id, 'motivo', v_motivo);
+  v_payload := jsonb_build_object('clienteId', p_cliente_id, 'chamadoId', p_chamado_id,
+    'expectedRevision', p_expected_revision, 'motivo', v_motivo);
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('devolucao-demanda-backlog:' || p_request_id::text, 0));
   select * into v_anterior from pcm.sso_devolucoes_demanda_backlog where request_id = p_request_id;
   if found then
@@ -204,6 +216,9 @@ begin
   if not found then raise exception 'chamado_indisponivel' using errcode = '42501'; end if;
   if v_chamado.status <> 'demanda' then
     raise exception 'chamado_fora_de_demanda' using errcode = '23514';
+  end if;
+  if v_chamado.sso_revisao <> p_expected_revision then
+    raise exception 'revisao_obsoleta' using errcode = '40001';
   end if;
   select c.* into v_liberada from pcm.sso_promocoes_backlog pr
     join pcm.sso_backlog_composicoes c on c.id = pr.composicao_id and c.cliente_id = p_cliente_id
@@ -272,6 +287,11 @@ begin
       or not exists (select 1 from pcm.sso_backlog_pendencias bp where bp.composicao_id = v_liberada.id and bp.pendencia_id = v_p.id) then
       raise exception 'pendencia_indisponivel' using errcode = '23514';
     end if;
+    -- Pendência alterada enquanto estava no Chamado não volta calada: o PCM confere antes.
+    if not exists (select 1 from pcm.sso_backlog_pendencias bp
+        where bp.composicao_id = v_liberada.id and bp.pendencia_id = v_p.id and bp.revisao_origem = v_p.revisao) then
+      raise exception 'pendencia_alterada' using errcode = '23514';
+    end if;
     v_pendencias := v_pendencias || jsonb_build_array(jsonb_build_object('pendenciaId', v_p.id, 'revisao', v_p.revisao));
     v_ultima := v_p.id;
   end loop;
@@ -316,9 +336,9 @@ begin
   return v_resultado;
 end;
 $$;
-revoke all on function pcm.sso_devolver_demanda_backlog(uuid, uuid, uuid, text) from public, anon, authenticated, service_role;
-grant execute on function pcm.sso_devolver_demanda_backlog(uuid, uuid, uuid, text) to authenticated;
-comment on function pcm.sso_devolver_demanda_backlog(uuid, uuid, uuid, text) is
+revoke all on function pcm.sso_devolver_demanda_backlog(uuid, uuid, uuid, bigint, text) from public, anon, authenticated, service_role;
+grant execute on function pcm.sso_devolver_demanda_backlog(uuid, uuid, uuid, bigint, text) to authenticated;
+comment on function pcm.sso_devolver_demanda_backlog(uuid, uuid, uuid, bigint, text) is
   'E01-S193 S4b (T6): Chamado em Demanda volta ao Backlog — Pendências ao Item original (ou sucessora), parcelas devolvidas, Chamado cancelado com motivo devolvido_backlog.';
 
 -- 6) Leitura para a tela: a que Item pertence a composição e de onde voltou escopo.
@@ -599,3 +619,78 @@ begin
  where c.cliente_id=p_cliente_id and (p_apos is null or c.id>p_apos) and not exists(select 1 from pcm.sso_backlog_pendencias b where b.composicao_id=c.id) and not exists(select 1 from pcm.sso_devolucoes_demanda_backlog d where d.composicao_liberada_id=c.id)
  order by c.id limit p_limite;
 end; $$;
+
+-- pcm.sso_prever_devolucao_backlog (última definição: 0446_E01-S174_previa_devolucao.sql): prévia/candidatos não oferecem parcela devolvida.
+create or replace function pcm.sso_prever_devolucao_backlog(p_composicao_id uuid,p_apos uuid,p_limite integer)
+returns table(pendencia_id uuid,parcela_id uuid,descricao text,situacao text,os_atendimento_id uuid,ordens_nao_finalizadas bigint,elegibilidade text,motivos text[])
+language plpgsql stable security definer set search_path='' as $$
+declare v_v pcm.sso_backlog_chamado_vinculos%rowtype;v_nao_finalizadas bigint;
+begin
+  if p_composicao_id is null or p_limite is null or p_limite not between 1 and 100 then raise exception 'parametros_invalidos' using errcode='22023'; end if;
+  select * into v_v from pcm.sso_backlog_chamado_vinculos where composicao_id=p_composicao_id;
+  if not found or config.sso_autorizar_acao('execucao.validar',v_v.cliente_id) is not true or config.sso_autorizar_acao('chamado.escopo.gerir',v_v.cliente_id) is not true
+    or not exists(select 1 from pcm.chamados c where c.id=v_v.chamado_id and c.cliente_id=v_v.cliente_id and c.deleted_at is null) then raise exception 'sem_acesso' using errcode='42501'; end if;
+  select count(*) into v_nao_finalizadas from pcm.ordens_servico o where o.chamado_id=v_v.chamado_id and o.client_id=v_v.cliente_id and o.deleted_at is null and o.status is distinct from 'finalizado';
+  return query select p.pendencia_id,p.parcela_id,c.descricao,c.situacao,c.os_atendimento_id,v_nao_finalizadas,'nao_comprovada'::text,
+    array_remove(array['suspensao_do_chamado_nao_comprovada','atribuicao_de_trabalho_a_parcela_nao_comprovada',
+      case when c.situacao='atendida' then 'parcela_registrada_atendida' end,
+      case when v_nao_finalizadas>0 then 'ha_os_nao_finalizada_no_chamado' end],null)
+    from pcm.sso_backlog_parcelas p join pcm.chamado_escopo_parcelas c on c.id=p.parcela_id and c.chamado_id=p.chamado_id and p.devolvida_em is null
+    where p.composicao_id=p_composicao_id and p.chamado_id=v_v.chamado_id and p.cliente_id=v_v.cliente_id and (p_apos is null or p.pendencia_id>p_apos)
+    order by p.pendencia_id limit p_limite;
+end;
+$$;
+
+-- pcm.sso_diagnostico_devolucao_parcial (última definição: 0606_E01-S174_diagnostico_devolucao_parcial.sql): prévia/candidatos não oferecem parcela devolvida.
+create or replace function pcm.sso_diagnostico_devolucao_parcial(p_composicao_id uuid,p_apos uuid,p_limite integer)
+returns table(pendencia_id uuid,parcela_id uuid,situacao text,suspensao_declarada boolean,os_atribuida boolean,interrupcao_declarada boolean,prova_parada_disponivel boolean)
+language plpgsql stable security definer set search_path='' as $$
+declare v_v pcm.sso_backlog_chamado_vinculos%rowtype;
+begin
+  if not coalesce((select habilitado from pcm.sso_diagnostico_devolucao_gate where id),false) then raise exception 'diagnostico_desabilitado' using errcode='55000'; end if;
+  if auth.uid() is null or p_composicao_id is null or p_limite is null or p_limite not between 1 and 100 then raise exception 'parametros_invalidos' using errcode='22023'; end if;
+  select * into v_v from pcm.sso_backlog_chamado_vinculos where composicao_id=p_composicao_id;
+  if not found or config.sso_autorizar_acao('execucao.validar',v_v.cliente_id) is not true or config.sso_autorizar_acao('chamado.escopo.gerir',v_v.cliente_id) is not true or not exists(select 1 from pcm.chamados c where c.id=v_v.chamado_id and c.cliente_id=v_v.cliente_id and c.deleted_at is null) then raise exception 'sem_acesso' using errcode='42501'; end if;
+  return query select b.pendencia_id,b.parcela_id,p.situacao,
+    exists(select 1 from pcm.sso_suspensoes_chamado s where s.chamado_id=b.chamado_id and s.cliente_id=b.cliente_id and s.estado='suspenso'),
+    exists(select 1 from pcm.sso_atribuicoes_parcela a where a.parcela_id=b.parcela_id and a.chamado_id=b.chamado_id and a.cliente_id=b.cliente_id),
+    exists(select 1 from pcm.sso_interrupcoes_parcela i join pcm.sso_atribuicoes_parcela a on a.parcela_id=i.parcela_id and a.os_id=i.os_id and a.chamado_id=i.chamado_id and a.cliente_id=i.cliente_id where i.parcela_id=b.parcela_id and i.chamado_id=b.chamado_id and i.cliente_id=b.cliente_id and i.estado='declarada'),false
+    from pcm.sso_backlog_parcelas b join pcm.chamado_escopo_parcelas p on p.id=b.parcela_id and p.chamado_id=b.chamado_id where b.composicao_id=p_composicao_id and b.devolvida_em is null and b.cliente_id=v_v.cliente_id and b.chamado_id=v_v.chamado_id and (p_apos is null or b.pendencia_id>p_apos) order by b.pendencia_id limit p_limite;
+end;
+$$;
+
+-- pcm.sso_candidatos_devolucao_ciclo (última definição: 1125_E01-S174_candidatos_devolucao_privados.sql): prévia/candidatos não oferecem parcela devolvida.
+create or replace function pcm.sso_candidatos_devolucao_ciclo(p_cliente_id uuid,p_composicao_id uuid,p_apos uuid,p_limite integer)
+returns table(pendencia_id uuid,parcela_id uuid,chamado_id uuid,situacao text,ciclo_id uuid,ciclo_estado text,ciclo_revisao integer,
+  suspensao_estado text,suspensao_revisao integer,os_id uuid,os_status text,interrupcao_estado text,interrupcao_revisao integer,
+  reconciliacao_id uuid,reconciliacao_estado text,reconciliacao_suspensao_revisao integer,reconciliacao_interrupcao_revisao integer,
+  prova_parada_disponivel boolean)
+language plpgsql volatile security definer set search_path='' as $$
+begin
+  if current_setting('transaction_isolation')<>'read committed' then raise exception 'isolamento_nao_suportado' using errcode='25001'; end if;
+  if not pg_catalog.pg_try_advisory_xact_lock_shared(pg_catalog.hashtextextended('sso-autorizacao-confirmacao-visita',0)) then raise exception 'autorizacao_em_alteracao' using errcode='55P03'; end if;
+  perform 1 from pcm.sso_diagnostico_devolucao_gate where id and habilitado for share;
+  if not found then raise exception 'diagnostico_desabilitado' using errcode='55000'; end if;
+  perform 1 from pcm.sso_ciclos_backlog_gate where id and habilitado for share;
+  if not found then raise exception 'ciclos_desabilitados' using errcode='55000'; end if;
+  if auth.uid() is null or p_cliente_id is null or p_composicao_id is null or p_limite is null or p_limite not between 1 and 50
+    or config.sso_autorizar_acao('execucao.validar',p_cliente_id) is distinct from true
+    or config.sso_autorizar_acao('chamado.escopo.gerir',p_cliente_id) is distinct from true then raise exception 'sem_acesso' using errcode='42501'; end if;
+  if not exists(select 1 from pcm.sso_backlog_chamado_vinculos v join pcm.chamados c on c.id=v.chamado_id and c.cliente_id=v.cliente_id and c.deleted_at is null
+    where v.composicao_id=p_composicao_id and v.cliente_id=p_cliente_id) then raise exception 'sem_acesso' using errcode='42501'; end if;
+  return query select b.pendencia_id,b.parcela_id,b.chamado_id,p.situacao,ci.id,ci.estado,ci.revisao,s.estado,s.revisao,
+    a.os_id,o.status::text,i.estado,i.revisao,re.id,re.estado,re.suspensao_revision,re.interrupcao_revision,false
+  from pcm.sso_backlog_parcelas b
+  join pcm.chamado_escopo_parcelas p on p.id=b.parcela_id and p.chamado_id=b.chamado_id and b.devolvida_em is null
+  join pcm.sso_backlog_chamado_vinculos v on v.composicao_id=b.composicao_id and v.chamado_id=b.chamado_id and v.cliente_id=b.cliente_id
+  left join pcm.sso_ciclos_backlog ci on ci.legado_pendencia_id=b.pendencia_id and ci.cliente_id=b.cliente_id and ci.parcela_id=b.parcela_id and ci.chamado_id=b.chamado_id
+  left join pcm.sso_suspensoes_chamado s on s.chamado_id=b.chamado_id and s.cliente_id=b.cliente_id
+  left join pcm.sso_atribuicoes_parcela a on a.parcela_id=b.parcela_id and a.chamado_id=b.chamado_id and a.cliente_id=b.cliente_id
+  left join pcm.ordens_servico o on o.id=a.os_id and o.chamado_id=b.chamado_id and o.client_id=b.cliente_id and o.deleted_at is null
+  left join pcm.sso_interrupcoes_parcela i on i.parcela_id=b.parcela_id and i.chamado_id=b.chamado_id and i.cliente_id=b.cliente_id and i.os_id=o.id
+  left join lateral (select rr.id,rr.estado,rr.suspensao_revision,rr.interrupcao_revision from pcm.sso_reconciliacoes_parcela rr
+    where rr.parcela_id=b.parcela_id and rr.cliente_id=b.cliente_id and rr.os_id=o.id order by rr.revisao desc limit 1) re on true
+  where b.cliente_id=p_cliente_id and b.composicao_id=p_composicao_id and (p_apos is null or b.pendencia_id>p_apos)
+  order by b.pendencia_id limit p_limite;
+end; $$;
+
