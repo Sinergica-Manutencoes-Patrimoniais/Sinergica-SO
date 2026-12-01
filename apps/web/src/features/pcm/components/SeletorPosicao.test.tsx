@@ -5,6 +5,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { esperarElemento } from "../../../test-utils/esperar";
 import type { Area, Local } from "../domain/hierarquia";
 import { SeletorPosicao } from "./SeletorPosicao";
 
@@ -58,8 +59,12 @@ describe("SeletorPosicao", () => {
     renderComQuery(
       <SeletorPosicao clienteId="cli-1" areaId={null} localId={null} onChange={onChange} />,
     );
-    expect(await screen.findByRole("option", { name: "Torre A" })).toBeInTheDocument();
-    expect(await screen.findByRole("option", { name: "Térreo" })).toBeInTheDocument();
+    expect(
+      await esperarElemento(() => screen.queryByRole("option", { name: "Torre A" })),
+    ).toBeInTheDocument();
+    expect(
+      await esperarElemento(() => screen.queryByRole("option", { name: "Térreo" })),
+    ).toBeInTheDocument();
   });
 
   it("escolher um Local avisa a Área dele junto", async () => {
@@ -67,7 +72,7 @@ describe("SeletorPosicao", () => {
     renderComQuery(
       <SeletorPosicao clienteId="cli-1" areaId={null} localId={null} onChange={onChange} />,
     );
-    await screen.findByRole("option", { name: "Térreo" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Térreo" }));
     await userEvent.selectOptions(screen.getByLabelText("Local"), "loc-1");
     expect(onChange).toHaveBeenCalledWith({ areaId: "area-1", localId: "loc-1" });
   });

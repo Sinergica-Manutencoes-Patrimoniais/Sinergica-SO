@@ -10,7 +10,7 @@
 #   3. níveis b/c/d (container): semáforo GLOBAL da VM (todos os projetos, no máx. SL_SLOTS=2 ao mesmo
 #      tempo) + trava do projeto (1 suíte por vez na pilha do Sinérgica) + admissão por memória
 #      (MemAvailable ≥ SL_MEM_MIN_GB=3). Espera até SL_ESPERA_S=900 s e depois aborta, nunca segue sem trava;
-#   4. prioridade baixa (nice 10, ionice idle) para não disputar com o trabalho interativo.
+#   4. paralelismo pela carga (SL_WORKERS, E00-S38) e 5. prioridade baixa (nice 10, ionice idle).
 # Travas em ~/.cache/sl-locks/ (flock; soltas sozinhas se o processo morrer).
 set -euo pipefail
 
@@ -72,7 +72,20 @@ if [[ "$NIVEL" != "a" ]]; then
   log "vaga $slot/$SLOTS da VM + trava $PROJETO-stack em $((SECONDS - inicio))s; memória livre $((disp_kb/1024)) MB"
 fi
 
-# 4. prioridade baixa
+# 4. paralelismo pela carga da VM (E00-S38): SL_WORKERS = núcleos livres / 2, entre 1 e metade dos
+#    núcleos. Com load ≥ núcleos fica 1: mais workers só disputam CPU e estouram prazo de teste.
+#    Quem respeita: vitest (--maxWorkers), turbo (--concurrency). SL_WORKERS já definido prevalece.
+if [[ -z "${SL_WORKERS:-}" ]]; then
+  nucleos=$(nproc)
+  carga=$(awk '{printf "%d", $1}' /proc/loadavg)
+  livres=$(( nucleos - carga ))
+  w=$(( livres / 2 )); teto=$(( nucleos / 2 ))
+  (( w < 1 )) && w=1; (( w > teto )) && w=$teto
+  export SL_WORKERS=$w
+fi
+[[ "$NIVEL" != "a" || -n "${SL_VERBOSO:-}" ]] && echo "[sl:$NIVEL] load $(cut -d' ' -f1 /proc/loadavg) em $(nproc) núcleos → SL_WORKERS=$SL_WORKERS" >&2
+
+# 5. prioridade baixa
 PRIO=(nice -n 10)
 command -v ionice >/dev/null && PRIO+=(ionice -c3)
 "${PRIO[@]}" "$@"

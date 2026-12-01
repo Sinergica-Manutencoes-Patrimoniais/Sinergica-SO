@@ -168,7 +168,9 @@ async function main() {
       avisos.push("deno-functions pulado: deno fixado não instalado (node scripts/sl/ferramentas.mjs --instalar)");
     } else if (check.length || testar.length) {
       // --no-lock: o deno.lock do repo é de outra versão do deno; reescrevê-lo no hook sujaria a árvore.
-      const comum = ["--node-modules-dir=auto", "--no-lock"];
+      // --node-modules-dir=none (E00-S38): com `auto` o deno REESCREVE os symlinks do node_modules do
+      // pnpm (ex.: node_modules/typescript → .deno/…), quebrando o cache do tsc e a instalação local.
+      const comum = ["--node-modules-dir=none", "--no-lock"];
       const passos = [];
       if (check.length) passos.push([bin, "check", ...comum, ...check]);
       if (testar.length) passos.push([bin, "test", ...comum, "--permit-no-files", "--allow-env", "--allow-net", ...testar]);

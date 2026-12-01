@@ -57,7 +57,7 @@ Pare → marque `// SPEC_DEVIATION: <motivo>` no código e em `tasks.md` → cor
 ## Definition of Done
 `Definition-of-Done.md`. Resumo: AC verdes **por comando** · CI verde no PR (`gh pr checks`, incluindo `db-tests` **não pulado**) · sem SPEC_DEVIATION pendente · ADR se irreversível · glossário atualizado.
 Gate verde é "caminho feliz funciona": no tier arquitetural, rode `/revisao-adversarial` (achado reproduzido vira teste).
-Pre-push roda só o que mudou; `pnpm run ci:local` (completo) sob demanda antes de PR sensível.
+Pre-push roda só o que mudou (< 60 s); antes do ready: `pnpm selo` e `scripts/pr-pronto.sh` (nunca `gh pr ready` direto).
 
 ## Mapa de docs (sob demanda)
 `docs/PROJECT.md` identidade · `docs/ARCHITECTURE.md` contextos · `docs/blueprint/` requisitos · `docs/glossary.md` · `db/README.md`, `db/rls.template.sql` · `seguranca/` · `docs/adr/` (nunca edite ADR; crie outro que o substitua) · `supabase/functions/_template/` · `observabilidade/`, `runbooks/` · `ia/` (features com LLM) · `specs/_examples/` · helpers: `apps/web/src/lib/log.ts`, `lib/http/problem.ts`, `config/env.ts`.
