@@ -121,6 +121,7 @@ As definições abaixo governam specs E01-S165–S186. Indicam o modelo a implem
 | **Ocorrência preventiva** | Obrigação concreta da Rotina + alvo + ciclo; mantém vencimento e programação distintos e pode exigir várias OS. | Uma única OS/tarefa Auvo. |
 | **Pendência técnica** | Constatação atômica não resolvida com evidência/origem; PCM decide promoção. Corrigido não deixa pendência aberta. | Item de Backlog já selecionado para tratar. |
 | **Item de Backlog** | Escopo priorizado selecionado, agrupando Pendências sem apagar fontes; pode originar Chamado e receber de volta somente restante. | Registro de OS em coluna Backlog. |
+| **Devolver ao Backlog** | Ação do PCM sobre um Chamado em Demanda sem OS ativa: as Pendências voltam ao Item de Backlog de onde saíram (ou a uma sucessora dele, que é o mesmo Item) e o Chamado é cancelado com motivo `devolvido_backlog` (E01-S193, ADR-1710). | Devolver a Demanda (OS → Chamado em Demanda) · devolução de parcela de Chamado suspenso (1830). |
 | **Chamado** | Contêiner da necessidade integral, com 1:N OS; encerramento explícito PCM depois do atendimento integral. | OS executável ou tarefa Auvo. |
 | **OS** | Unidade executável com identidade/referência própria, um Chamado, uma tarefa Auvo após envio e no máximo uma Visita vigente. | Chamado ou apontamento de jornada. |
 | **Visita** | Contêiner diário por Cliente com janela, intervalo opcional, equipe, deslocamento, várias OS, confirmação e histórico de associações. | Alocação individual legada de agenda. |

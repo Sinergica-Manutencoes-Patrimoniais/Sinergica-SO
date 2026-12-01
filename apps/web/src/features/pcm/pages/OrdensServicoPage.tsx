@@ -100,6 +100,7 @@ import {
 } from "../infrastructure/supabase-operacao-adapter";
 import { supabaseOrdemServicoAdapter } from "../infrastructure/supabase-ordem-servico-adapter";
 import { supabasePmocAdapter } from "../infrastructure/supabase-pmoc-adapter";
+import { DevolverDemandaBacklog } from "../interfaces/chamados-os/DevolverDemandaBacklog";
 import { DevolverOsDemanda } from "../interfaces/chamados-os/DevolverOsDemanda";
 import { QuadroGerencial } from "../interfaces/chamados-os/QuadroGerencial";
 import { CentralMateriaisGlobal } from "../interfaces/listas-materiais/Central";
@@ -1487,6 +1488,15 @@ function DetalheOs({
     selecionada.auvoTaskId === null &&
     Boolean(selecionada.clienteId) &&
     Boolean(usuarioDetalhe);
+  // E01-S193 S4b (T6): o card do Chamado em Demanda devolve o escopo ao Backlog.
+  const podeDevolverBacklog =
+    ehChamadoSemOs &&
+    temEscrita &&
+    flagLigada("VITE_SSO_DEVOLVER_DEMANDA_BACKLOG_ENABLED") &&
+    selecionada.status === "demanda" &&
+    selecionada.chamadoId !== null &&
+    Boolean(selecionada.clienteId) &&
+    Boolean(usuarioDetalhe);
 
   // E01-S192 AC-9: link de volta pro Plano (legado) que originou esta OS preventiva — lazy, só
   // dispara quando o card tem `ocorrenciaPreventivaId` e um Cliente específico está filtrado.
@@ -1512,6 +1522,14 @@ function DetalheOs({
           userId={usuarioDetalhe.id}
           clienteId={selecionada.clienteId}
           osId={selecionada.id}
+        />
+      )}
+      {podeDevolverBacklog && usuarioDetalhe && selecionada.clienteId && selecionada.chamadoId && (
+        <DevolverDemandaBacklog
+          key={`${usuarioDetalhe.id}:${selecionada.chamadoId}`}
+          userId={usuarioDetalhe.id}
+          clienteId={selecionada.clienteId}
+          chamadoId={selecionada.chamadoId}
         />
       )}
       {!ehChamadoSemOs && (
