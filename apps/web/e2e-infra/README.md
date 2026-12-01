@@ -78,5 +78,8 @@ apps/web/e2e-infra/rodar-e2e-backlog.sh      # seed base + seed do Backlog + spe
 - `playwright.backlog-isolado.config.ts` herda a config padrão (mesma trava, dev server e login) e
   liga as 6 flags do Backlog só nesse dev server. O spec `backlog-escopo-compor.spec.ts` fica fora
   da suíte padrão (`testIgnore`).
+- `backlog-planejar-demanda.spec.ts` (S3): cria um Chamado em Demanda no Cliente A, move o card no
+  Kanban para Planejamento e cria a OS pelo painel do Chamado; confere OS em Planejamento sem tarefa
+  Auvo e nada no `auvo_sync_outbox`. O seed abre também `sso_criacao_os_mediada_gate`.
 - Depois de rodar, o banco local fica com os gates do Backlog abertos. `supabase db reset` volta ao
   estado das migrations. Em produção nada muda: flags `"false"` no `netlify.toml`, gates fechados.
