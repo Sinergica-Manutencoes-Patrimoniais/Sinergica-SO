@@ -24,4 +24,12 @@ setup("autentica e salva sessão", async ({ page }) => {
   await expect(page).not.toHaveURL(/\/login/);
 
   await page.context().storageState({ path: authFile });
+
+  // E00-S32: o dev server do Vite compila cada módulo na 1ª requisição. A Visão 360 puxa dezenas
+  // deles; com a VM carregada, a 1ª abertura passava dos 10–15 s que os testes esperam pela
+  // navegação da 360 e o teste falhava antes de chegar ao que prova. Importar a página aqui
+  // compila o grafo uma vez, antes da suíte, sem mudar prazo nem asserção de teste algum.
+  setup.setTimeout(180_000);
+  const visao360 = "/src/features/pcm/pages/VisaoClientePage.tsx";
+  await page.evaluate((caminho) => import(caminho), visao360);
 });
