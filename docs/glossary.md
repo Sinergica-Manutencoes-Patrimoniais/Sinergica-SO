@@ -123,7 +123,7 @@ As definições abaixo governam specs E01-S165–S186. Indicam o modelo a implem
 | **Item de Backlog** | Escopo priorizado selecionado, agrupando Pendências sem apagar fontes; pode originar Chamado e receber de volta somente restante. | Registro de OS em coluna Backlog. |
 | **Chamado** | Contêiner da necessidade integral, com 1:N OS; encerramento explícito PCM depois do atendimento integral. | OS executável ou tarefa Auvo. |
 | **OS** | Unidade executável com identidade/referência própria, um Chamado, uma tarefa Auvo após envio e no máximo uma Visita vigente. | Chamado ou apontamento de jornada. |
-| **Visita** | Contêiner diário por Cliente com janela, equipe, deslocamento, várias OS, confirmação e histórico de associações. | Alocação individual legada de agenda. |
+| **Visita** | Contêiner diário por Cliente com janela, intervalo opcional, equipe, deslocamento, várias OS, confirmação e histórico de associações. | Alocação individual legada de agenda. |
 | **Grupo Quantitativo** | Quantidade de elementos homogêneos por Local com características próprias e sem TAG por unidade. | Grupo de permissões. |
 | **Alias de código** | Código público anterior preservado após substituição administrativa; resolve o mesmo UUID do código atual. | Código reciclável ou cadastro novo. |
 | **Levantamento cadastral** | Dados/evidências recebidos por planilha, Auvo provisório ou futuro Campo, em staging até conferência/aprovação PCM. | Cadastro oficial ou levantamento comercial. |
