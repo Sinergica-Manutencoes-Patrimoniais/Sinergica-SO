@@ -13,9 +13,12 @@ export function CabecalhoCliente({ cliente }: { cliente: ClienteHeader }) {
   const situacao = rotuloSituacao(cliente);
 
   return (
+    // E01-S91 (marcação de volta): em linha única só a partir de 2xl. Entre xl e 2xl a faixa já
+    // transbordava (o identificador Auvo saía cortado), contra a AC-22 da E01-S163 ("sem perda de
+    // informação do cliente"); agora quebra em duas linhas em vez de cortar.
     <header
       aria-label="Contexto do cliente"
-      className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-line-soft bg-paper/35 px-4 py-3 xl:flex-nowrap"
+      className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-line-soft bg-paper/35 px-4 py-3 2xl:flex-nowrap"
     >
       <div className="flex min-w-0 items-center gap-2 xl:shrink-0">
         <h1 className="truncate text-heading font-semibold tracking-tight text-ink">
