@@ -52,7 +52,7 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
-[[ "$JORNADAS" == "todas" ]] && JORNADAS="estrutura,levantamento,backlog,plano,retorno,chamado-1n,visita,despesas"
+[[ "$JORNADAS" == "todas" ]] && JORNADAS="estrutura,levantamento,backlog,plano,retorno,chamado-1n,visita,despesas,origem-campo"
 
 parar_app() {  # pelo PID gravado (grupo de processos do setsid); nunca por padrão de texto
   local pid; pid="$(cat "$WORKDIR/app.pid" 2>/dev/null || true)"

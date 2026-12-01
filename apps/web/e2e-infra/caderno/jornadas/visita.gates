@@ -25,6 +25,7 @@ pcm.sso_horizonte_grupo_gate
 pcm.sso_impedimento_material_os_gate
 pcm.sso_intencao_material_gate
 pcm.sso_proveniencia_simulacao_gate
+pcm.sso_reserva_criacao_visita_gate
 pcm.sso_t24_consulta_tardia_gate
 pcm.sso_t24_diagnostico_gate
 pcm.sso_trechos_deslocamento_gate
