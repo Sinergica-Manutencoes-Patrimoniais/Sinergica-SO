@@ -62,6 +62,11 @@ jobs:
       - name: Ferramentas fixadas, trava anti-produção e decisões do nível b (E00-S36/E00-S37)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node --test scripts/sl/guarda-ambiente.test.mjs scripts/sl/ferramentas.test.mjs scripts/sl/db.test.mjs scripts/sl/stub-integracoes.test.mjs scripts/sl/e2e.test.mjs
+      - name: Manifesto de ambiente das Edge Functions e flags × netlify.toml × .env.example (E00-S42)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          node --test scripts/check-env-manifesto.test.mjs
+          node scripts/check-env-manifesto.mjs
       - name: Revogação imediata — policy nova sem releitura ao vivo (E00-S27)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/check-revogacao-coberta.mjs
