@@ -20,10 +20,14 @@ insert into config.sso_perfis(id,nome,ativo) values ('19400000-0000-4000-8000-00
 insert into config.sso_concessoes(perfil_id,acao,cliente_id) values ('19400000-0000-4000-8000-000000000030','cadastro.gerir','19400000-0000-4000-8000-000000000010');
 insert into config.sso_usuario_perfis(usuario_id,perfil_id,ativo) values ('19400000-0000-4000-8000-000000000002','19400000-0000-4000-8000-000000000030',true);
 
-insert into pcm.ordens_servico(id,client_id,numero,titulo,categoria,status,created_by) values
- ('19400000-0000-4000-8000-000000000021','19400000-0000-4000-8000-000000000010','OS-S194-A','Em execução','corretiva','em_execucao','19400000-0000-4000-8000-000000000001'),
- ('19400000-0000-4000-8000-000000000022','19400000-0000-4000-8000-000000000010','OS-S194-B','Em execução','corretiva','em_execucao','19400000-0000-4000-8000-000000000001'),
- ('19400000-0000-4000-8000-000000000023','19400000-0000-4000-8000-000000000010','OS-S194-C','Solicitação','corretiva','solicitacao','19400000-0000-4000-8000-000000000001');
+-- E01-S193 (S0, 1919): OS só entra em planejamento com Chamado vivo fora de demanda/cancelado —
+-- a OS-S194-C, que avança Solicitação → Planejamento, ganha um Chamado aberto.
+insert into pcm.chamados(id,numero,cliente_id,titulo,origem,status,created_by) values
+ ('19400000-0000-4000-8000-000000000024','CH-TESTE-S194-C','19400000-0000-4000-8000-000000000010','Chamado da OS-S194-C','manual','aberto','19400000-0000-4000-8000-000000000001');
+insert into pcm.ordens_servico(id,client_id,chamado_id,numero,titulo,categoria,status,created_by) values
+ ('19400000-0000-4000-8000-000000000021','19400000-0000-4000-8000-000000000010',null,'OS-S194-A','Em execução','corretiva','em_execucao','19400000-0000-4000-8000-000000000001'),
+ ('19400000-0000-4000-8000-000000000022','19400000-0000-4000-8000-000000000010',null,'OS-S194-B','Em execução','corretiva','em_execucao','19400000-0000-4000-8000-000000000001'),
+ ('19400000-0000-4000-8000-000000000023','19400000-0000-4000-8000-000000000010','19400000-0000-4000-8000-000000000024','OS-S194-C','Solicitação','corretiva','solicitacao','19400000-0000-4000-8000-000000000001');
 
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"19400000-0000-4000-8000-000000000002","role":"authenticated","user_role":"colaborador","user_modulos":{"pcm":"escrita"}}',true);

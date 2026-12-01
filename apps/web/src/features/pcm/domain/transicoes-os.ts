@@ -142,3 +142,12 @@ function rotulo(status: string): string {
   };
   return mapa[status] ?? status;
 }
+
+/** E01-S193 (S0, migration 1919): o servidor recusa a entrada em Planejamento de OS sem Chamado
+ * vivo, ou com Chamado em Demanda/cancelado (`os_sem_chamado_nao_planeja`). O lote devolve o erro
+ * cru por OS; aqui vira a frase que o PCM entende. Outros erros passam como vieram. */
+export function mensagemFalhaStatusLote(erro: string | null): string {
+  if (erro?.includes("os_sem_chamado_nao_planeja"))
+    return "sem Chamado confirmado (ou Chamado em Demanda/cancelado) — confirme o Chamado antes de planejar";
+  return erro ?? "erro desconhecido";
+}
