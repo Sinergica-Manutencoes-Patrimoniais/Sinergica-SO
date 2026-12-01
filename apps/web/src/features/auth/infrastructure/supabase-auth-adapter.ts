@@ -1,5 +1,6 @@
 // Implementa AuthGateway usando @supabase/supabase-js (único ponto da feature auth que conhece
 // o SDK do Supabase — ver docs/ARCHITECTURE.md, regra de dependência da camada infrastructure/).
+import { MENSAGEM_SESSAO_REVOGADA, erroIndicaRevogacao } from "../../../lib/sessao-revogada";
 import { supabase } from "../../../lib/supabase-client";
 import type { AuthGateway, PerfilUsuario, SessaoBasica } from "../application/auth-gateway";
 import { serializarAutenticacao } from "./serializar-autenticacao";
@@ -36,6 +37,8 @@ export const supabaseAuthAdapter: AuthGateway = {
       .eq("user_id", userId)
       .maybeSingle();
 
+    // E00-S27: usuário desativado consegue autenticar no Auth, mas o banco recusa o perfil.
+    if (error && erroIndicaRevogacao(error)) throw new Error(MENSAGEM_SESSAO_REVOGADA);
     if (error) throw new Error("Não foi possível consultar o perfil. Tente novamente.");
     if (!data) return null;
     return { papel: data.papel, nome: data.nome };
@@ -48,3 +51,18 @@ export const supabaseAuthAdapter: AuthGateway = {
     return () => data.subscription.unsubscribe();
   },
 };
+
+/**
+ * E00-S27: encerra no servidor todas as sessões do usuário revogado — inclusive a recém-criada
+ * por um login de usuário desativado, que a desativação não tinha como apagar. Se o servidor
+ * recusar (sessão já apagada), limpa ao menos o armazenamento local.
+ */
+export async function encerrarSessaoRevogada(): Promise<void> {
+  try {
+    const { error } = await supabase.auth.signOut({ scope: "global" });
+    if (!error) return;
+  } catch {
+    // cai no encerramento local abaixo
+  }
+  await supabase.auth.signOut({ scope: "local" });
+}

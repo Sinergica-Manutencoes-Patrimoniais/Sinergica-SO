@@ -9,7 +9,13 @@ import { getSession } from "../features/auth/application/get-session";
 import { signIn } from "../features/auth/application/sign-in";
 import { signOut } from "../features/auth/application/sign-out";
 import { type UsuarioAutenticado, mesmoUsuario } from "../features/auth/domain/role";
-import { supabaseAuthAdapter } from "../features/auth/infrastructure/supabase-auth-adapter";
+import {
+  encerrarSessaoRevogada,
+  supabaseAuthAdapter,
+} from "../features/auth/infrastructure/supabase-auth-adapter";
+import { MENSAGEM_SESSAO_REVOGADA, aoSessaoRevogada } from "../lib/sessao-revogada";
+
+export { MENSAGEM_SESSAO_REVOGADA };
 
 export type StatusSessao = "carregando" | "autenticado" | "nao-autenticado";
 
@@ -118,8 +124,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       iniciarResolucao(sessao.userId);
     });
 
+    // E00-S27: o servidor recusou um request com `sessao_revogada` (usuário desativado ou JWT
+    // anterior ao encerramento). Derruba a sessão local na hora, sem esperar o token expirar.
+    const pararRevogacao = aoSessaoRevogada(() => {
+      if (!ativo) return;
+      ++geracao.current;
+      cancelarEspera.current?.();
+      cancelarEspera.current = null;
+      resolucaoAtual.current = null;
+      aplicarUsuario(null);
+      setStatus("nao-autenticado");
+      setErroSessao(MENSAGEM_SESSAO_REVOGADA);
+      void encerrarSessaoRevogada().catch(() => undefined);
+    });
+
     return () => {
       ativo = false;
+      pararRevogacao();
       ++geracao.current;
       cancelarEspera.current?.();
       cancelarEspera.current = null;

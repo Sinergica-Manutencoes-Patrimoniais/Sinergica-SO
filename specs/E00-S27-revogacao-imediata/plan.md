@@ -49,6 +49,17 @@ formato exigiria mudar a migration só pra caber na UI). Idempotência própria 
 `sessionStorage`, mesmo padrão usado em outros componentes autônomos da sessão (ex.:
 `PromoverComposicao.tsx`). Teste novo em `Workspace.test.tsx` prova o caminho feliz.
 
+## Parte 2 — migration `1924_E00-S27_encerra_sessao_e_gate_por_request.sql` (ADR-1707)
+
+- `config.usuarios.sessoes_revogadas_em` + trigger `usuarios_encerra_sessao_ao_desativar` (true→false: carimba e `delete from auth.sessions`; audita `usuario.sessoes_encerradas`, ou `usuario.sessoes_nao_encerradas` se faltar privilégio).
+- Trigger `usuarios_ativo_so_por_comando`: `authenticated`/`anon` não mudam `ativo` nem o carimbo por UPDATE cru → `42501 use_sso_revogar_usuario`.
+- `public.sso_verificar_sessao()` + `alter role authenticator set pgrst.db_pre_request`. Fica em `public` porque `anon` não tem USAGE em `config` (achado do pgTAP: em `config` todo request anônimo quebraria). Erro: `raise sqlstate 'PGRST'` → HTTP 401 `{"code":"sessao_revogada"}`.
+- Front: `lib/sessao-revogada.ts` (fetch embrulhado no client único) + `AuthProvider` (`MENSAGEM_SESSAO_REVOGADA`).
+- Caminho na tela: Configurações → Capacidades → "Revogar ou reativar usuário" (superadmin), já existente desde a parte 1.
+- Procedimento de retorno (AC-F4): `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';` desliga o gate sem tocar nos dados; reverso completo no cabeçalho da migration.
+
 ## Riscos
+
+- `pgrst.db_pre_request` roda em todo request: uma exceção não tratada nela derruba a API inteira. Mitigado: função curta, consulta por PK, contraprovas de anon/service_role/sem-perfil no pgTAP e no roteiro HTTP. Retorno em 1 comando (acima).
 
 - Dívida de retrofit do histórico de RLS policies fica aberta, por desenho (fora de escopo — ver ADR). Não é "pendência esquecida", é limite consciente desta story.
