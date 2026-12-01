@@ -1,3 +1,9 @@
+---
+name: "supabase-manual-rollout-e01-s188-massa-caderno-leiame-md"
+description: "Documento Sinérgica SO: massa de teste do caderno de regras 12/2026 no Escritório (aplicar, reverter, síndico)"
+alwaysApply: false
+---
+
 # E01-S188 · Massa de teste do caderno de regras (12/2026)
 
 Prepara, no cliente **Sinérgica - Escritório** de produção, o que os casos V-103, V-104 e V-601 a V-605 do caderno pedem (pergunta P-17):
