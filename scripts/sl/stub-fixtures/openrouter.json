@@ -1,0 +1,15 @@
+{
+  "_sobre": "E00-S40 — resposta fictícia do OpenRouter (chat completions). Programe outra com POST /__programar quando o teste precisar de JSON específico.",
+  "rotas": [
+    {
+      "metodo": "POST",
+      "caminho": "^/api/v1/chat/completions$",
+      "corpo": {
+        "id": "gen-stub-0001",
+        "model": "stub/modelo-ficticio",
+        "choices": [{ "index": 0, "finish_reason": "stop", "message": { "role": "assistant", "content": "Resposta fictícia do stub." } }],
+        "usage": { "prompt_tokens": 12, "completion_tokens": 5, "total_tokens": 17, "cost": 0.00001 }
+      }
+    }
+  ]
+}

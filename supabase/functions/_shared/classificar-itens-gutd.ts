@@ -14,6 +14,7 @@
 // dá os quatro fatores, nunca o score.
 import { HttpError } from "./auth.ts";
 import { obterConfiguracaoOpenRouter, quotaIaExcedida, registrarGastoIa } from "./openrouter.ts";
+import { urlBaseIntegracao } from "./integracao-url.ts";
 
 const PROMPT_GUTD =
   'Você classifica itens de inspeção predial já identificados. Para CADA item numerado recebido, ' +
@@ -63,7 +64,7 @@ export async function classificarItensGutd(texto_itens: string): Promise<ItemGut
     throw new HttpError(422, "OpenRouter não configurado — configure em Configurações > IA.");
   }
 
-  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+  const response = await fetch(`${urlBaseIntegracao("openrouter")}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${configuracao.apiKey}` },
     body: JSON.stringify({

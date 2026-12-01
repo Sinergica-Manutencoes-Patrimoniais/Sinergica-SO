@@ -1,3 +1,4 @@
+import { urlBaseIntegracao } from "./integracao-url.ts";
 const GRAPH_VERSION = Deno.env.get("META_GRAPH_VERSION") ?? "v22.0";
 
 /** Erro de Graph com o código da Meta preservado — quem chama precisa distinguir "fora da janela
@@ -30,7 +31,7 @@ export async function metaRequestComToken(
 ): Promise<Record<string, unknown>> {
   if (!token.trim()) throw new Error("token_do_canal_ausente");
   if (!/^v[0-9]+\.[0-9]+$/.test(graphVersion)) throw new Error("graph_version_invalida");
-  const response = await fetchImpl(`https://graph.facebook.com/${graphVersion}/${path}`, {
+  const response = await fetchImpl(`${urlBaseIntegracao("meta")}/${graphVersion}/${path}`, {
     ...init,
     redirect: "error",
     headers: {

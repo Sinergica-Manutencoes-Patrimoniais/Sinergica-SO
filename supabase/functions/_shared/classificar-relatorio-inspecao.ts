@@ -2,6 +2,7 @@
 // Mantém a mesma defesa contra prompt injection tanto no caminho autenticado quanto no webhook.
 import { HttpError } from "./auth.ts";
 import { obterConfiguracaoOpenRouter, quotaIaExcedida, registrarGastoIa } from "./openrouter.ts";
+import { urlBaseIntegracao } from "./integracao-url.ts";
 
 // Contrato versionado: ia/prompts/e01-s105-inspecao-excel-v1.md.
 const PROMPT_CLASSIFICACAO =
@@ -19,7 +20,7 @@ export async function classificarRelatorioInspecao(texto: string): Promise<Recor
     throw new HttpError(422, "OpenRouter não configurado — configure em Configurações > IA.");
   }
 
-  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+  const response = await fetch(`${urlBaseIntegracao("openrouter")}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${configuracao.apiKey}` },
     body: JSON.stringify({

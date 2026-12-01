@@ -1,0 +1,32 @@
+{
+  "_sobre": "E00-S40 — respostas fictícias do Mercado Pago (/v1/payments). Valores, códigos e URLs inventados.",
+  "rotas": [
+    {
+      "metodo": "POST",
+      "caminho": "^/v1/payments$",
+      "status": 201,
+      "corpo": {
+        "id": 99000001,
+        "status": "pending",
+        "status_detail": "pending_waiting_transfer",
+        "transaction_amount": 150.25,
+        "point_of_interaction": {
+          "transaction_data": {
+            "qr_code": "00020126STUBPIXFICTICIO5204000053039865802BR6009SAO PAULO6304ABCD",
+            "qr_code_base64": "U1RVQi1RUi1GSUNUSUNJTw==",
+            "ticket_url": "http://stub.invalid/mercadopago/ticket/99000001"
+          }
+        },
+        "transaction_details": {
+          "external_resource_url": "http://stub.invalid/mercadopago/boleto/99000001",
+          "barcode": { "content": "00000000000000000000000000000000000000000000" }
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "caminho": "^/v1/payments/[0-9]+$",
+      "corpo": { "id": 99000001, "status": "approved", "status_detail": "accredited", "transaction_amount": 150.25 }
+    }
+  ]
+}

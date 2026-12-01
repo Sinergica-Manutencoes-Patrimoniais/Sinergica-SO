@@ -4,6 +4,7 @@
 // credencial do Vault (`config.integracoes`, chave 'openrouter').
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getSupabaseServiceKey } from "./auth.ts";
+import { urlBaseIntegracao } from "./integracao-url.ts";
 
 export class OpenRouterApiError extends Error {
   constructor(
@@ -128,7 +129,7 @@ export async function chamarOpenRouterComUso(params: {
   promptSistema: string;
   mensagemUsuario: string;
 }): Promise<{ texto: string; uso: UsoOpenRouter | null }> {
-  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+  const res = await fetch(`${urlBaseIntegracao("openrouter")}/chat/completions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

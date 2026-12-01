@@ -2,6 +2,7 @@
 // pra ser reusado por outros disparos transacionais (E04-S08). Config/credencial via
 // `config.integracoes` (chave='email', E00-S12) — ver `config.fn_obter_segredo_integracao_interno`.
 
+import { urlBaseIntegracao } from "./integracao-url.ts";
 // biome-ignore-start lint/suspicious/noExplicitAny: cliente supabase-js sem tipos gerados no repo (schemas não-public)
 export async function enviarEmailResend(
   db: any,
@@ -25,7 +26,7 @@ export async function enviarEmailResend(
   const fromEmail = integracao.config_publico?.fromEmail ?? "nao-responda@sinergica.com.br";
   const fromName = integracao.config_publico?.fromName ?? "Sinérgica Manutenções";
 
-  const resp = await fetch("https://api.resend.com/emails", {
+  const resp = await fetch(`${urlBaseIntegracao("resend")}/emails`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
