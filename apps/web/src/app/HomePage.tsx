@@ -11,8 +11,11 @@ import {
   X,
 } from "lucide-react";
 import { Suspense, lazy, useCallback, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { flagLigada } from "../config/flags-sso";
 import type { ModuloId as ModuloNegocioId } from "../features/config/domain/modulo";
+import { useClientesFaturaveis } from "../features/financeiro/application/faturaveis-queries";
+import { listarClientesFaturaveis } from "../features/financeiro/infrastructure/supabase-clientes-faturaveis";
 import type { FinanceiroView } from "../features/financeiro/mock/FinanceiroMockRouter";
 import type { GuiaView } from "../features/guia/GuiaRouter";
 import { NovaOrdemServicoModal } from "../features/pcm/components/NovaOrdemServicoModal";
@@ -31,6 +34,7 @@ import {
   MARKETING_NAV,
   NAVEGACAO_SSO,
   PCM_NAV,
+  ROTA_FATURAVEIS,
   bloqueioDeAdministracao,
   navegacaoAgrupada,
   navegacaoVisivel,
@@ -191,6 +195,11 @@ const FinanceiroImpostosPage = lazy(() =>
 const FinanceiroLancamentosPage = lazy(() =>
   import("../features/financeiro/pages/LancamentosPage").then((m) => ({
     default: m.LancamentosPage,
+  })),
+);
+const FinanceiroFaturaveisPage = lazy(() =>
+  import("../features/financeiro/pages/FaturaveisPage").then((m) => ({
+    default: m.FaturaveisPage,
   })),
 );
 const FinanceiroOrcamentoPage = lazy(() =>
@@ -369,8 +378,12 @@ const CAPACIDADES_SSO_VAZIAS: ReadonlySet<string> = new Set<string>();
 export function HomePage() {
   const { user, logout } = useAuth();
   const { mode, toggleMode } = useTheme();
-  const { podeAcessar } = usePermissoes();
+  const { carregando: permissoesCarregando, podeAcessar } = usePermissoes();
   const { confirmarSaida } = useNavGuard();
+  const { pathname } = useLocation();
+  const navegar = useNavigate();
+  const rotaFaturaveis = pathname === ROTA_FATURAVEIS;
+  const podeVerFinanceiro = podeAcessar("financeiro", "leitura");
   // E01-S190 (BL 013): navegação por função. Desligada = menu idêntico ao anterior, item por item.
   const navegacaoPorFuncao = flagLigada("VITE_SSO_NAVEGACAO_POR_FUNCAO_ENABLED");
   // E01-S190 task 9 (ADR-1697): Assessment deixou de ser módulo e virou a Inspeção do tipo
@@ -378,12 +391,13 @@ export function HomePage() {
   // a entrada do menu publicado é mudança de alcance na tela, então entra por flag própria,
   // `false` por padrão (E00-S28). Com ela desligada, "Assessment" continua onde sempre esteve.
   const assessmentComoInspecao = flagLigada("VITE_SSO_ASSESSMENT_COMO_INSPECAO_ENABLED");
-  const [activeModulo, setActiveModulo] = useState<AreaAtiva>(() => {
+  const [moduloSelecionado, setActiveModulo] = useState<AreaAtiva>(() => {
     if (new URLSearchParams(window.location.search).get("guia") === "pcm") return "guia";
     // AC-3: deep-link de rota antiga (`?view=`) cai direto no PCM, nunca numa tela de erro.
     if (navegacaoPorFuncao && rotaInicialDaUrl(window.location.search)) return "pcm";
     return "inicio";
   });
+  const activeModulo = rotaFaturaveis && podeVerFinanceiro ? "financeiro" : moduloSelecionado;
   const [configTab, setConfigTab] = useState<ConfigTab>("grupos");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -398,6 +412,19 @@ export function HomePage() {
   >();
   // Sub-navegação do Financeiro.
   const [financeiroView, setFinanceiroView] = useState<FinanceiroView>("dashboard");
+  const faturaveisHabilitado = flagLigada("VITE_SSO_FATURAVEIS_ENABLED");
+  const clientesFaturaveis = useClientesFaturaveis(
+    listarClientesFaturaveis,
+    user?.id,
+    user?.papel,
+    (activeModulo === "financeiro" || rotaFaturaveis) && podeVerFinanceiro && faturaveisHabilitado,
+  );
+  const podeVerFaturaveis =
+    podeVerFinanceiro &&
+    faturaveisHabilitado &&
+    clientesFaturaveis.isSuccess &&
+    !clientesFaturaveis.isRefetching &&
+    clientesFaturaveis.data.pages.some((pagina) => pagina.length > 0);
   // E03-S08 AC-10/task 8: dashboard é o item default do módulo, mesmo padrão do Financeiro
   // (E04-S03) — "o funil está funcionando?" é a pergunta que abriu o épico, por isso é a primeira
   // tela, não o Kanban de trabalho (que segue disponível, só deixou de ser o default da E03-S02).
@@ -441,6 +468,7 @@ export function HomePage() {
   } | null>(null);
   function navegarModulo(area: AreaAtiva) {
     if (area !== activeModulo && !confirmarSaida()) return;
+    if (rotaFaturaveis && area !== "financeiro") navegar("/");
     setActiveModulo(area);
     setMobileSidebarOpen(false);
   }
@@ -837,15 +865,26 @@ export function HomePage() {
                   </p>
                 )}
                 {group.items.map((item) => {
+                  if (item.view === "faturaveis" && !podeVerFaturaveis) return null;
                   const Icon = item.icon;
-                  const isActive = item.view === financeiroView;
+                  const isActive = rotaFaturaveis
+                    ? item.view === "faturaveis"
+                    : item.view === financeiroView;
                   return (
                     <button
                       key={item.label}
                       type="button"
                       title={item.label}
                       onClick={() => {
-                        setFinanceiroView(item.view);
+                        if (item.view === "faturaveis") {
+                          if (!rotaFaturaveis) navegar(ROTA_FATURAVEIS);
+                        } else {
+                          if (rotaFaturaveis) {
+                            setActiveModulo("financeiro");
+                            navegar("/");
+                          }
+                          setFinanceiroView(item.view);
+                        }
                         setMobileSidebarOpen(false);
                       }}
                       className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-sm text-body transition-colors cursor-pointer border-l-2 ${sidebarCompacta ? "justify-center" : ""} ${
@@ -1097,7 +1136,29 @@ export function HomePage() {
             }
           >
             {/* Conteúdo por módulo */}
-            {activeModulo === "inicio" ? (
+            {rotaFaturaveis ? (
+              <FinanceiroFaturaveisPage
+                usuario={user?.id}
+                clientes={podeVerFaturaveis ? clientesFaturaveis.data.pages.flat() : []}
+                verificando={
+                  permissoesCarregando ||
+                  (podeVerFinanceiro &&
+                    faturaveisHabilitado &&
+                    (clientesFaturaveis.isLoading || clientesFaturaveis.isRefetching))
+                }
+                carregandoMais={clientesFaturaveis.isFetchingNextPage}
+                onCarregarMais={
+                  podeVerFaturaveis && clientesFaturaveis.hasNextPage
+                    ? () => void clientesFaturaveis.fetchNextPage()
+                    : undefined
+                }
+                onTentarNovamente={
+                  podeVerFinanceiro && faturaveisHabilitado && clientesFaturaveis.isError
+                    ? () => void clientesFaturaveis.refetch()
+                    : undefined
+                }
+              />
+            ) : activeModulo === "inicio" ? (
               <DashboardGeral moduloIds={dashboardModuloIds} onSelect={navegarModulo} />
             ) : activeModulo === "pcm" ? (
               bloqueioAdmin ? (

@@ -8,6 +8,7 @@ import { UiGaleriaPage } from "../features/guia/UiGaleriaPage";
 import { HomePage } from "./HomePage";
 import { AuthProvider, useAuth } from "./auth-context";
 import { NavGuardProvider } from "./nav-guard-context";
+import { ROTA_FATURAVEIS } from "./navegacao-sso";
 import { PermissoesProvider } from "./permissoes-context";
 import { ThemeProvider } from "./theme-context";
 
@@ -96,6 +97,14 @@ export function App() {
                   />
                   <Route
                     path="/"
+                    element={
+                      <RequireAuth>
+                        <EntradaAutenticada />
+                      </RequireAuth>
+                    }
+                  />
+                  <Route
+                    path={ROTA_FATURAVEIS}
                     element={
                       <RequireAuth>
                         <EntradaAutenticada />
