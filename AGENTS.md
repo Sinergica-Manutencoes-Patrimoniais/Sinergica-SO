@@ -23,6 +23,7 @@ alwaysApply: false
 - **Integração externa (E00-S40, ADR-1711):** URL base só por `_shared/integracao-url.ts` (nunca URL fixa nova no código). Na pilha local, `pnpm stub` + `INTEGRACOES_STUB_URL`; sem stub a chamada é recusada. Fixture nova em `scripts/sl/stub-fixtures/` sempre fictícia e com teste de contrato.
 - **E2E local (E00-S41):** `pnpm e2e:sl subir` (pilha própria `sl-e2e-sinergica`, persistente) e `pnpm e2e:sl rodar -- <spec>` (reset de segundos + Playwright). Não derrube pilha de outro worker; a sua sai com `pnpm e2e:sl derrubar`.
 - **Variável de ambiente nova (E00-S42):** Edge Function que lê `Deno.env` nova → entrada em `supabase/functions/env.manifest.json` (origem, descrição; `opcional`/`exigidaQuando` se couber). Flag `VITE_SSO_*` no `netlify.toml`/`.env.example` só se estiver no registro. O gate `env-manifesto` barra o resto.
+- **Policy de leitura (E00-S43):** função chamada (direta ou indiretamente) por policy de SELECT/ALL não faz `FOR SHARE/UPDATE`: todo GET do PostgREST é read-only e quebraria com 25006. O gate `policy-readonly` e o pgTAP `E00-S43_leitura_read_only` barram.
 - Não invoque skills de processo pesadas (brainstorming, planos longos, subagentes) em pedido comum. Rode teste focado; suíte cheia só no fim (`pnpm run ci:local`).
 
 ## Autoridade de comando (respeitar)
