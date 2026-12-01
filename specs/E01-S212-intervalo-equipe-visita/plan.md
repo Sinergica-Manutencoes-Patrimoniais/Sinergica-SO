@@ -5,4 +5,4 @@
 3. Usar consulta paginada e autorizada de funcionários ativos na Nova Visita. Validar a programação no formulário e apresentar o intervalo persistido e as horas líquidas no detalhe.
 4. Exercitar o contrato com pgTAP e Chromium isolado, incluindo permissão, entrada inválida, atomicidade, repetição e compatibilidade.
 
-Decisões registradas no [ADR](../../docs/adr/1707-intervalo-equipe-criacao-visita.md).
+Decisões registradas no [ADR](../../docs/adr/1708-intervalo-equipe-criacao-visita.md).

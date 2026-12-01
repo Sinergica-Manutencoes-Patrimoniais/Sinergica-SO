@@ -1,10 +1,10 @@
 ---
-name: adr-1707
+name: adr-1708
 description: Intervalo e equipe inicial persistidos na criação da Visita.
 alwaysApply: false
 ---
 
-# ADR 1707 — Intervalo e equipe na criação da Visita
+# ADR 1708 — Intervalo e equipe na criação da Visita
 
 **Status** Aceita para E01-S212. **Data** 2026-12-01.
 

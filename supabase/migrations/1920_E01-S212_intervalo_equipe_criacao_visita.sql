@@ -1,4 +1,4 @@
--- E01-S212 / ADR 1707. A janela permanece a referência da Visita.
+-- E01-S212 / ADR 1708. A janela permanece a referência da Visita.
 alter table pcm.visitas
   add column intervalo_inicio_apos interval,
   add column intervalo_fim_apos interval,
