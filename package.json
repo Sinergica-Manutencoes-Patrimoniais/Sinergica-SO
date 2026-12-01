@@ -28,6 +28,9 @@
     "lint:migrations": "node scripts/lint-migrations.mjs",
     "check:jornadas-flags": "node scripts/check-jornadas-flags.mjs",
     "ci:local": "lefthook run ci",
+    "gates": "node scripts/gates-estaticos.mjs",
+    "check:migrations-numeracao": "node scripts/check-migrations-numeracao.mjs",
+    "check:story-id": "node scripts/check-story-id.mjs",
     "nova-story": "node scripts/nova-story.mjs"
   },
   "devDependencies": {

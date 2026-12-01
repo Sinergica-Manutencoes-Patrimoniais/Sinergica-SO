@@ -30,7 +30,7 @@ commit-msg:
 # ─────────────────────────────────────────────────────────────────────────────
 # pre-push = espelho da CI. Paralelo: você vê TODOS os vermelhos de uma vez, não um a um.
 # db-tests (pgTAP via Docker) NÃO entra aqui — exige Docker local; roda no CI (job db-tests).
-# pre-push = só o que mudou (rápido). Gate completo: `pnpm run ci:local` (= lefthook run ci),
+# pre-push = só o que mudou (rápido; meta < 60 s). Gate completo: `pnpm run ci:local` (= lefthook run ci),
 # que espelha a CI e roda sob demanda antes de PR sensível. A CI é o gate definitivo.
 pre-push:
   parallel: true
@@ -41,12 +41,17 @@ pre-push:
     typecheck-e-testes:
       # só pacotes afetados vs main (turbo); precisa de origin/main atualizado (git fetch)
       run: pnpm exec turbo run typecheck test --filter="...[origin/main]"
-    migrations:
-      glob: "supabase/migrations/**"
-      run: pnpm run lint:migrations
-    edge-functions:
-      glob: "supabase/functions/**"
-      run: pnpm run check:edge-functions
+      env:
+        # E00-S35: mesma origem sintética do passo "Test (affected)" da CI — sem isto, numa
+        # worktree sem .env.local, os testes que leem config/env.ts falham. Nunca o projeto real.
+        VITE_SUPABASE_URL: http://127.0.0.1:54321
+        VITE_SUPABASE_ANON_KEY: test-only-public-key
+    gates-estaticos:
+      # E00-S35: os gates baratos da CI (design, data civil, esteira, fidelidade, mermaid,
+      # revogação, flags, edge functions, API de domínio, MCP, lint-migrations) + numeração de
+      # migration e ID de story contra a origin/main (faz `git fetch` dela). Roda só os que o diff
+      # da branch afeta, em paralelo, com o tempo de cada um. Todos: `node scripts/gates-estaticos.mjs --tudo`.
+      run: node scripts/gates-estaticos.mjs
     gitleaks:
       run: gitleaks detect --source . --no-banner --redact --exit-code 1
       skip:
@@ -56,36 +61,8 @@ pre-push:
 ci:
   parallel: true
   commands:
-    esteira:
-      run: pnpm run audit:esteira
-    fidelidade:
-      run: pnpm run eval:spec
-    mermaid:
-      run: node scripts/validate-mermaid.mjs
-    migrations:
-      run: pnpm run lint:migrations # RLS-GRANT (custom) + Squawk se instalado
-    edge-functions:
-      run: pnpm run check:edge-functions # função órfã / functions.invoke sem função declarada (E00-S11)
-    tokens-cor:
-      run: node scripts/check-tokens-cor.mjs # 0 hex cru fora dos tokens semânticos (E00-S14)
-    primitivas:
-      run: node scripts/check-primitivas.mjs # 0 table/modal-backdrop/button cru fora de packages/ui (E00-S15)
-    dialogos-nativos:
-      run: node scripts/check-dialogos-nativos.mjs # 0 window.confirm/confirm/alert/prompt (E00-S16)
-    catch-silencioso:
-      run: node scripts/check-catch-silencioso.mjs # 0 catch vazio/só-console em pages/components (E00-S16)
-    reticencia:
-      run: node scripts/check-reticencia.mjs # 0 '...' ASCII em texto de UI, só '…' (E00-S17)
-    sombras:
-      run: node scripts/check-sombras.mjs # 0 shadow-(sm|md|lg|xl|2xl) default do Tailwind (E00-S20)
-    movimento:
-      run: node scripts/check-movimento.mjs # 0 transition-all, 0 lib de animação (E00-S19/ADR-0018)
-    tipografia:
-      run: node scripts/check-tipografia.mjs # 0 text-[Npx] arbitrário (E00-S18)
-    div-clicavel:
-      run: node scripts/check-div-clicavel.mjs # 0 div/span com onClick sem role+tabIndex (E00-S22)
-    data-civil:
-      run: node scripts/check-data-civil.mjs # 0 new Date(<string>).toLocaleDateString (E04-S14)
+    gates-estaticos:
+      run: node scripts/gates-estaticos.mjs --tudo # todos os gates estáticos da CI, mesma definição do pre-push (E00-S35)
     lint:
       run: pnpm exec biome check .
     typecheck:
