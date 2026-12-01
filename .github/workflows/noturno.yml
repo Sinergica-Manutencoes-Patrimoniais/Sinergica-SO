@@ -1,0 +1,108 @@
+# E00-S44 — bateria noturna: o que é caro demais para todo PR, contra a main de cada noite.
+#   • banco do zero: todas as migrations na imagem do Postgres de PRODUÇÃO (.tool-versions), pgTAP
+#     inteiro e os checks front × banco (o db-tests do PR usa a imagem padrão do CLI);
+#   • suíte E2E inteira (nível c) contra Supabase local com seed fictício, pela mesma trava
+#     anti-produção do E2E local (apps/web/e2e-infra/rodar-e2e-local.sh).
+# Vermelho abre (ou atualiza) UMA issue. Também roda num PR que altere este arquivo, para provar
+# o workflow antes do merge (sem abrir issue).
+name: Noturno (banco do zero + E2E)
+
+on:
+  schedule:
+    - cron: "30 5 * * *" # 02:30 em Brasília
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/noturno.yml
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: noturno-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  banco-do-zero:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.114.0 # o mesmo do db-tests e do .tool-versions
+      - name: Imagem do Postgres de produção (.tool-versions)
+        run: |
+          mkdir -p supabase/.temp
+          awk '$1=="supabase-postgres"{print $2}' .tool-versions > supabase/.temp/postgres-version
+          echo "postgres $(cat supabase/.temp/postgres-version)"
+      - name: Migrations do zero (só o Postgres)
+        run: supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: ACOES_SSO do front = config.sso_acoes
+        env:
+          SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:55322/postgres
+        run: node scripts/check-acoes-sso.mjs
+      - name: Flags do registro de jornadas existem no front
+        run: node scripts/check-jornadas-flags.mjs
+      - name: pgTAP inteiro
+        run: supabase test db supabase/tests/*.test.sql
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.114.0
+      - run: pnpm install --frozen-lockfile
+      - name: Supabase local enxuto (sem studio, realtime, edge, analytics)
+        run: |
+          mkdir -p supabase/.temp
+          awk '$1=="supabase-postgres"{print $2}' .tool-versions > supabase/.temp/postgres-version
+          supabase start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta,realtime,edge-runtime
+      - name: Chromium do Playwright
+        working-directory: apps/web
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Suíte E2E inteira (seed fictício, trava anti-produção)
+        env:
+          # O runner da VM (scripts/sl/run) não existe aqui: a CI é a própria fila. A trava
+          # anti-produção do E2E (verificarBancoE2E) continua valendo dentro do script.
+          SL_NIVEL: c
+          CI: "true"
+        run: apps/web/e2e-infra/rodar-e2e-local.sh --reporter=line
+      - name: Relatório do Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-noturno
+          path: apps/web/test-results/
+          retention-days: 14
+
+  aviso:
+    needs: [banco-do-zero, e2e]
+    if: ${{ always() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Abrir/atualizar ou fechar a issue do noturno
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BANCO: ${{ needs.banco-do-zero.result }}
+          E2E: ${{ needs.e2e.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          titulo="Noturno vermelho (banco do zero / E2E)"
+          numero=$(gh issue list --state open --search "in:title \"$titulo\"" --json number --jq '.[0].number')
+          if [ "$BANCO" = "success" ] && [ "$E2E" = "success" ]; then
+            [ -z "$numero" ] || gh issue close "$numero" --comment "Noturno de $(date -u +%F) verde: $RUN"
+            exit 0
+          fi
+          corpo="Noturno de $(date -u +%F): banco do zero = $BANCO, E2E = $E2E. Execução: $RUN"
+          if [ -n "$numero" ]; then gh issue comment "$numero" --body "$corpo"; else gh issue create --title "$titulo" --body "$corpo"; fi
