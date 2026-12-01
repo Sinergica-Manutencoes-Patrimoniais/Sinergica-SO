@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { esperarElemento } from "../../../../test-utils/esperar";
 import { DespesasVisitaWorkspace } from "./Workspace";
 
 const servidor = vi.hoisted(() => ({
@@ -9,7 +10,14 @@ const servidor = vi.hoisted(() => ({
   categorias: [{ id: "18000000-0000-4000-8000-000000000003", nome: "Transporte" }],
 }));
 vi.mock("../../../../lib/supabase-client", () => ({
-  supabase: { auth: { getUser: async () => ({ data: { user: { id: "18000000-0000-4000-8000-000000000001" } }, error: null }) } },
+  supabase: {
+    auth: {
+      getUser: async () => ({
+        data: { user: { id: "18000000-0000-4000-8000-000000000001" } },
+        error: null,
+      }),
+    },
+  },
 }));
 vi.mock("../../infrastructure/supabase-capacidades-sso-adapter", () => ({
   supabaseCapacidadesSsoAdapter: { autorizarAcao: async () => true },
@@ -76,9 +84,11 @@ it("permite escolher categoria além da primeira página", async () => {
       />
     </QueryClientProvider>,
   );
-  await screen.findByRole("option", { name: "Categoria 100" });
+  await esperarElemento(() => screen.queryByRole("option", { name: "Categoria 100" }));
   fireEvent.click(screen.getByRole("button", { name: "Mais categorias" }));
-  expect(await screen.findByRole("option", { name: "Categoria 101" })).toBeTruthy();
+  expect(
+    await esperarElemento(() => screen.queryByRole("option", { name: "Categoria 101" })),
+  ).toBeTruthy();
 });
 
 it("exibe despesa confirmada quando a limpeza da tentativa local falha", async () => {
@@ -103,7 +113,7 @@ it("exibe despesa confirmada quando a limpeza da tentativa local falha", async (
       />
     </QueryClientProvider>,
   );
-  await screen.findByRole("option", { name: "Transporte" });
+  await esperarElemento(() => screen.queryByRole("option", { name: "Transporte" }));
   fireEvent.change(screen.getByLabelText(/Categoria/), {
     target: { value: "18000000-0000-4000-8000-000000000003" },
   });
@@ -111,7 +121,7 @@ it("exibe despesa confirmada quando a limpeza da tentativa local falha", async (
   fireEvent.change(screen.getByLabelText(/Descrição/), { target: { value: "Táxi sintético" } });
   fireEvent.change(screen.getByLabelText(/Valor previsto/), { target: { value: "100" } });
   fireEvent.click(screen.getByRole("button", { name: "Registrar previsão" }));
-  expect(await screen.findByText(/Táxi sintético — previsto/)).toBeTruthy();
+  expect(await esperarElemento(() => screen.queryByText(/Táxi sintético — previsto/))).toBeTruthy();
   expect(screen.getByRole("button", { name: "Repetir tentativa" })).toBeTruthy();
   expect(client.getQueryState(relatorio)?.isInvalidated).toBe(true);
 });

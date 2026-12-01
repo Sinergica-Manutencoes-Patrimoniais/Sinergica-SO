@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const gateway = vi.hoisted(() => ({
@@ -21,6 +21,7 @@ const servico = vi.hoisted(() => ({ getUser: vi.fn(), rpc: vi.fn(), schema: vi.f
 vi.mock("../../../../lib/supabase-client", () => ({
   supabase: { auth: { getUser: servico.getUser }, schema: servico.schema },
 }));
+import { esperarElemento, esperarSemErro } from "../../../../test-utils/esperar";
 import { CapacidadesWorkspace } from "./Workspace";
 
 const usuario = "17020000-0000-0000-0000-000000000002";
@@ -96,7 +97,7 @@ describe("configuração de capacidades", () => {
 
   async function iniciarConcessao() {
     montar();
-    await screen.findByRole("option", { name: "Operador" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Operador" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "PCM" } });
     fireEvent.change(screen.getByLabelText("Usuário"), { target: { value: usuario } });
     fireEvent.change(screen.getByLabelText("Escopo"), { target: { value: cliente } });
@@ -105,8 +106,8 @@ describe("configuração de capacidades", () => {
 
   async function prepararVinculo() {
     montar();
-    await screen.findByRole("option", { name: "Operador" });
-    await screen.findByRole("option", { name: "Equipe PCM" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Operador" }));
+    await esperarElemento(() => screen.queryByRole("option", { name: "Equipe PCM" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "Teste" } });
     fireEvent.change(screen.getByLabelText("Usuário"), { target: { value: usuario } });
     fireEvent.change(screen.getByLabelText("Perfil"), { target: { value: perfil } });
@@ -130,7 +131,7 @@ describe("configuração de capacidades", () => {
     await prepararVinculo();
     act(() => onlineManager.setOnline(false));
     fireEvent.click(screen.getByRole("button", { name: "Repetir alteração pendente" }));
-    await screen.findByText("Alteração registrada.");
+    await esperarElemento(() => screen.queryByText("Alteração registrada."));
     expect(gateway.definirVinculoPerfil).toHaveBeenCalledWith(
       expect.objectContaining({ requestId: request }),
     );
@@ -158,7 +159,7 @@ describe("configuração de capacidades", () => {
       gateway.definirVinculoPerfil.mockRejectedValueOnce({ code: "40001", message });
       await prepararVinculo();
       fireEvent.click(screen.getByRole("button", { name: "Repetir alteração pendente" }));
-      const aviso = await screen.findByRole("alert");
+      const aviso = await esperarElemento(() => screen.queryByRole("alert"));
       if (message === "revisao_obsoleta") {
         expect(aviso).toHaveTextContent(/vínculo mudou.*nenhuma alteração foi aplicada/i);
         expect(sessionStorage.getItem(chave)).toBeNull();
@@ -187,13 +188,13 @@ describe("configuração de capacidades", () => {
       { id: "vinculo-ficticio", usuarioId: usuario, perfilId: perfil, ativo: false, revisao: 2 },
     ]);
     await prepararVinculo();
-    await screen.findByRole("button", { name: "Reativar" });
+    await esperarElemento(() => screen.queryByRole("button", { name: "Reativar" }));
     fireEvent.click(screen.getByRole("button", { name: "Atribuir perfil ao usuário" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/vínculo inativo.*reativar/i);
     expect(gateway.definirVinculoPerfil).not.toHaveBeenCalled();
     expect(sessionStorage.getItem(`sso-capacidades-pendente:${usuario}`)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Reativar" }));
-    await screen.findByText("Alteração registrada.");
+    await esperarElemento(() => screen.queryByText("Alteração registrada."));
     expect(gateway.definirVinculoPerfil).toHaveBeenCalledWith(
       expect.objectContaining({ expectedRevision: 2, ativo: true }),
     );
@@ -217,25 +218,25 @@ describe("configuração de capacidades", () => {
     });
 
     montar();
-    await screen.findByRole("option", { name: "Operador" });
-    await screen.findByRole("option", { name: "Equipe PCM" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Operador" }));
+    await esperarElemento(() => screen.queryByRole("option", { name: "Equipe PCM" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "Teste" } });
     fireEvent.change(screen.getByLabelText("Usuário"), { target: { value: usuario } });
     fireEvent.change(screen.getByLabelText("Perfil"), { target: { value: perfil } });
     fireEvent.click(screen.getByRole("button", { name: "Atribuir perfil ao usuário" }));
 
-    await screen.findByRole("button", { name: "Revogar" });
+    await esperarElemento(() => screen.queryByRole("button", { name: "Revogar" }));
     expect(screen.queryByRole("button", { name: /repetir alteração pendente/i })).toBeNull();
     expect(screen.getByText("Registrando alteração de capacidade…")).toBeTruthy();
     await act(async () => confirmarSessao());
-    await screen.findByText("Alteração registrada.");
+    await esperarElemento(() => screen.queryByText("Alteração registrada."));
     expect(screen.queryByText("Registrando alteração de capacidade…")).toBeNull();
   });
 
   it("confirma recibo direto mesmo com consulta mediada indisponível", async () => {
     servico.rpc.mockResolvedValue({ data: null, error: { code: "55000" } });
     await iniciarConcessao();
-    await screen.findByText("Alteração registrada.");
+    await esperarElemento(() => screen.queryByText("Alteração registrada."));
     expect(servico.rpc).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: /repetir alteração pendente/i })).toBeNull();
   });
@@ -253,13 +254,15 @@ describe("configuração de capacidades", () => {
         requestId: campo === "requestId" ? "17020000-0000-0000-0000-000000000098" : c.requestId,
       }));
       await iniciarConcessao();
-      await screen.findByRole("alert");
+      await esperarElemento(() => screen.queryByRole("alert"));
       expect(
-        await screen.findByRole("button", { name: /repetir alteração pendente/i }),
+        await esperarElemento(() =>
+          screen.queryByRole("button", { name: /repetir alteração pendente/i }),
+        ),
       ).toBeTruthy();
       const enviado = gateway.definirConcessao.mock.calls[0]?.[0];
       fireEvent.click(screen.getByRole("button", { name: /repetir alteração pendente/i }));
-      await waitFor(() => expect(gateway.definirConcessao).toHaveBeenCalledTimes(2));
+      await esperarSemErro(() => expect(gateway.definirConcessao).toHaveBeenCalledTimes(2));
       expect(gateway.definirConcessao.mock.calls[1]?.[0]).toEqual(enviado);
     },
   );
@@ -273,16 +276,22 @@ describe("configuração de capacidades", () => {
       return {};
     });
     await iniciarConcessao();
-    await screen.findByText(
-      "Resultado não confirmado. A tentativa foi preservada; confira o estado e procure suporte em caso de conflito.",
+    await esperarElemento(() =>
+      screen.queryByText(
+        "Resultado não confirmado. A tentativa foi preservada; confira o estado e procure suporte em caso de conflito.",
+      ),
     );
     expect(servico.rpc).not.toHaveBeenCalled();
-    expect(await screen.findByRole("button", { name: /repetir alteração pendente/i })).toBeTruthy();
+    expect(
+      await esperarElemento(() =>
+        screen.queryByRole("button", { name: /repetir alteração pendente/i }),
+      ),
+    ).toBeTruthy();
   });
 
   it("exige confirmação para escopo global e envia concessão individual", async () => {
     montar();
-    await screen.findByRole("option", { name: "Operador" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Operador" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), {
       target: { value: "Responsabilidade PCM" },
     });
@@ -293,7 +302,7 @@ describe("configuração de capacidades", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /Confirmo/ }));
     expect(botao.disabled).toBe(false);
     fireEvent.click(botao);
-    await waitFor(() =>
+    await esperarSemErro(() =>
       expect(gateway.definirConcessao).toHaveBeenCalledWith(
         expect.objectContaining({
           usuarioId: usuario,
@@ -308,7 +317,7 @@ describe("configuração de capacidades", () => {
 
   it("não oferece gestão de Plano para perfil", async () => {
     montar();
-    await screen.findByRole("option", { name: "Equipe PCM" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Equipe PCM" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), {
       target: { value: "Responsabilidade PCM" },
     });
@@ -328,7 +337,7 @@ describe("configuração de capacidades", () => {
         <CapacidadesWorkspace userId={usuario} />
       </QueryClientProvider>,
     );
-    await screen.findByRole("option", { name: "Operador" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Operador" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "PCM" } });
     fireEvent.change(screen.getByLabelText("Usuário"), { target: { value: usuario } });
     fireEvent.change(screen.getByLabelText("Escopo"), { target: { value: cliente } });
@@ -342,10 +351,12 @@ describe("configuração de capacidades", () => {
         }),
     );
     void client.invalidateQueries({ queryKey: ["capacidades-sso", usuario, "usuarios"] });
-    await waitFor(() => expect(botao.disabled).toBe(true));
+    await esperarSemErro(() => expect(botao.disabled).toBe(true));
     await act(async () => resolver([]));
-    await waitFor(() => expect(screen.queryByRole("option", { name: "Operador" })).toBeNull());
-    await waitFor(() => expect(botao.disabled).toBe(true));
+    await esperarSemErro(() =>
+      expect(screen.queryByRole("option", { name: "Operador" })).toBeNull(),
+    );
+    await esperarSemErro(() => expect(botao.disabled).toBe(true));
     expect(gateway.definirConcessao).not.toHaveBeenCalled();
   });
 
@@ -359,8 +370,8 @@ describe("configuração de capacidades", () => {
         <CapacidadesWorkspace userId={usuario} />
       </QueryClientProvider>,
     );
-    await screen.findByRole("option", { name: "Equipe PCM" });
-    await screen.findByRole("option", { name: "Condomínio A" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Equipe PCM" }));
+    await esperarElemento(() => screen.queryByRole("option", { name: "Condomínio A" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "PCM" } });
     fireEvent.change(screen.getByLabelText("Perfil"), { target: { value: perfil } });
     fireEvent.change(screen.getByLabelText("Conceder ação para"), { target: { value: "perfil" } });
@@ -372,13 +383,13 @@ describe("configuração de capacidades", () => {
     await act(async () => {
       await client.invalidateQueries({ queryKey: ["capacidades-sso", usuario, tipo] });
     });
-    await waitFor(() => expect(botao.disabled).toBe(true));
+    await esperarSemErro(() => expect(botao.disabled).toBe(true));
     expect(gateway.definirConcessao).not.toHaveBeenCalled();
   });
 
   it("edita nome do perfil com motivo e revisão existente", async () => {
     montar();
-    await screen.findByRole("option", { name: "Equipe PCM" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Equipe PCM" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), {
       target: { value: "Atualização de função" },
     });
@@ -386,7 +397,7 @@ describe("configuração de capacidades", () => {
       target: { value: "Equipe de Campo" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar nome" }));
-    await waitFor(() =>
+    await esperarSemErro(() =>
       expect(gateway.definirPerfil).toHaveBeenCalledWith(
         expect.objectContaining({
           perfilId: perfil,
@@ -405,7 +416,7 @@ describe("configuração de capacidades", () => {
         <CapacidadesWorkspace userId={usuario} />
       </QueryClientProvider>,
     );
-    await screen.findByRole("button", { name: "Desativar" });
+    await esperarElemento(() => screen.queryByRole("button", { name: "Desativar" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "PCM" } });
     let resolver!: (dados: never[]) => void;
     gateway.listarPerfis.mockImplementationOnce(
@@ -415,7 +426,9 @@ describe("configuração de capacidades", () => {
         }),
     );
     void client.invalidateQueries({ queryKey: ["capacidades-sso", usuario, "perfis"] });
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Desativar" })).toBeNull());
+    await esperarSemErro(() =>
+      expect(screen.queryByRole("button", { name: "Desativar" })).toBeNull(),
+    );
     expect(gateway.definirPerfil).not.toHaveBeenCalled();
     await act(async () => resolver([]));
   });
@@ -444,7 +457,9 @@ describe("configuração de capacidades", () => {
           <CapacidadesWorkspace userId={usuario} />
         </QueryClientProvider>,
       );
-      const botao = (await screen.findByRole("button", { name: "Revogar" })) as HTMLButtonElement;
+      const botao = (await esperarElemento(() =>
+        screen.queryByRole("button", { name: "Revogar" }),
+      )) as HTMLButtonElement;
       fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "PCM" } });
       expect(botao.disabled).toBe(false);
       let resolver!: (dados: never[]) => void;
@@ -455,7 +470,9 @@ describe("configuração de capacidades", () => {
           }),
       );
       void client.invalidateQueries({ queryKey: ["capacidades-sso", usuario, tipo] });
-      await waitFor(() => expect(screen.queryByRole("button", { name: "Revogar" })).toBeNull());
+      await esperarSemErro(() =>
+        expect(screen.queryByRole("button", { name: "Revogar" })).toBeNull(),
+      );
       expect(alterar).not.toHaveBeenCalled();
       await act(async () => resolver([]));
     },
@@ -464,12 +481,12 @@ describe("configuração de capacidades", () => {
   it("não substitui concessão incerta e permite repetir os dados originais", async () => {
     gateway.definirConcessao.mockRejectedValueOnce(new Error("rede"));
     montar();
-    await screen.findByRole("option", { name: "Operador" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Operador" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "PCM" } });
     fireEvent.change(screen.getByLabelText("Usuário"), { target: { value: usuario } });
     fireEvent.change(screen.getByLabelText("Escopo"), { target: { value: cliente } });
     fireEvent.click(screen.getByRole("button", { name: "Conceder ação" }));
-    await screen.findByRole("alert");
+    await esperarElemento(() => screen.queryByRole("alert"));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "Outro" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Conceder ação" }));
@@ -478,7 +495,7 @@ describe("configuração de capacidades", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/pendente/i);
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "PCM" } });
     fireEvent.click(screen.getByRole("button", { name: "Conceder ação" }));
-    await waitFor(() => expect(gateway.definirConcessao).toHaveBeenCalledTimes(2));
+    await esperarSemErro(() => expect(gateway.definirConcessao).toHaveBeenCalledTimes(2));
     expect(gateway.definirConcessao.mock.calls[1]?.[0]).toEqual(
       gateway.definirConcessao.mock.calls[0]?.[0],
     );
@@ -487,17 +504,21 @@ describe("configuração de capacidades", () => {
   it("recupera concessão incerta após desmontar sem criar outro pedido", async () => {
     gateway.definirConcessao.mockRejectedValueOnce(new Error("rede"));
     const view = montar();
-    await screen.findByRole("option", { name: "Operador" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Operador" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "PCM" } });
     fireEvent.change(screen.getByLabelText("Usuário"), { target: { value: usuario } });
     fireEvent.change(screen.getByLabelText("Escopo"), { target: { value: cliente } });
     fireEvent.click(screen.getByRole("button", { name: "Conceder ação" }));
-    await screen.findByRole("alert");
+    await esperarElemento(() => screen.queryByRole("alert"));
     const original = gateway.definirConcessao.mock.calls[0]?.[0];
     view.unmount();
     montar();
-    fireEvent.click(await screen.findByRole("button", { name: /repetir alteração pendente/i }));
-    await waitFor(() => expect(gateway.definirConcessao).toHaveBeenCalledTimes(2));
+    fireEvent.click(
+      await esperarElemento(() =>
+        screen.queryByRole("button", { name: /repetir alteração pendente/i }),
+      ),
+    );
+    await esperarSemErro(() => expect(gateway.definirConcessao).toHaveBeenCalledTimes(2));
     expect(gateway.definirConcessao.mock.calls[1]?.[0]).toEqual(original);
   });
 
@@ -514,24 +535,28 @@ describe("configuração de capacidades", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/confira/i);
     fireEvent.change(screen.getByLabelText("Nome do perfil"), { target: { value: "Campo" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar perfil" }));
-    await waitFor(() => expect(gateway.definirPerfil).toHaveBeenCalledTimes(1));
+    await esperarSemErro(() => expect(gateway.definirPerfil).toHaveBeenCalledTimes(1));
   });
 
   it("não oferece pedido pendente de outro usuário após troca de identidade", async () => {
     gateway.definirConcessao.mockRejectedValueOnce(new Error("rede"));
     const view = montar();
-    await screen.findByRole("option", { name: "Operador" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Operador" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "PCM" } });
     fireEvent.change(screen.getByLabelText("Usuário"), { target: { value: usuario } });
     fireEvent.change(screen.getByLabelText("Escopo"), { target: { value: cliente } });
     fireEvent.click(screen.getByRole("button", { name: "Conceder ação" }));
-    await screen.findByRole("alert");
+    await esperarElemento(() => screen.queryByRole("alert"));
     view.unmount();
     const outra = montar("17020000-0000-0000-0000-000000000003");
     expect(screen.queryByRole("button", { name: /repetir alteração pendente/i })).toBeNull();
     outra.unmount();
     montar();
-    expect(await screen.findByRole("button", { name: /repetir alteração pendente/i })).toBeTruthy();
+    expect(
+      await esperarElemento(() =>
+        screen.queryByRole("button", { name: /repetir alteração pendente/i }),
+      ),
+    ).toBeTruthy();
   });
 
   it("limpa formulário e mensagens ao trocar usuário sem desmontar o componente externo", async () => {
@@ -579,14 +604,14 @@ describe("configuração de capacidades", () => {
   it("conserva pedido após revogação e permite repetir após recuperar acesso", async () => {
     gateway.definirConcessao.mockRejectedValueOnce({ code: "42501" });
     montar();
-    await screen.findByRole("option", { name: "Operador" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Operador" }));
     fireEvent.change(screen.getByLabelText("Motivo da alteração"), { target: { value: "PCM" } });
     fireEvent.change(screen.getByLabelText("Usuário"), { target: { value: usuario } });
     fireEvent.change(screen.getByLabelText("Escopo"), { target: { value: cliente } });
     fireEvent.click(screen.getByRole("button", { name: "Conceder ação" }));
-    await screen.findByRole("alert");
+    await esperarElemento(() => screen.queryByRole("alert"));
     fireEvent.click(screen.getByRole("button", { name: /repetir alteração pendente/i }));
-    await waitFor(() => expect(gateway.definirConcessao).toHaveBeenCalledTimes(2));
+    await esperarSemErro(() => expect(gateway.definirConcessao).toHaveBeenCalledTimes(2));
     expect(gateway.definirConcessao.mock.calls[1]?.[0]).toEqual(
       gateway.definirConcessao.mock.calls[0]?.[0],
     );
@@ -608,7 +633,7 @@ describe("configuração de capacidades", () => {
       return { data: { requestId: args.p_request_id, confirmado: true }, error: null };
     });
     montar();
-    await screen.findByRole("option", { name: "Técnico Alvo · ativo" });
+    await esperarElemento(() => screen.queryByRole("option", { name: "Técnico Alvo · ativo" }));
     fireEvent.change(screen.getByLabelText("Usuário a revogar ou reativar"), {
       target: { value: outro },
     });
@@ -616,14 +641,14 @@ describe("configuração de capacidades", () => {
       target: { value: "Desligamento" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Revogar usuário" }));
-    await waitFor(() =>
+    await esperarSemErro(() =>
       expect(servico.rpc).toHaveBeenCalledWith("sso_revogar_usuario", {
         p_request_id: request,
         p_usuario_id: outro,
         p_motivo: "Desligamento",
       }),
     );
-    await waitFor(() =>
+    await esperarSemErro(() =>
       expect(screen.getByRole("status").textContent).toMatch(/revogado — efeito imediato/i),
     );
   });
