@@ -135,6 +135,9 @@ scripts/sl/run --nivel b -- <comando>  # nível com container: entra na fila da 
   global da VM** (2 por vez, todos os projetos, `~/.cache/sl-locks/`), na trava do projeto e em
   memória livre ≥ 3 GB, por até 15 min, e aborta com mensagem em vez de seguir sem trava; (4) roda
   com prioridade baixa (`nice`, `ionice`).
+- **Trava única:** subir/derrubar a pilha (`supabase start/stop/db reset/test db`), E2E e o nível b
+  passam todos pelo runner (`scripts/sl/run --nivel c -- supabase start`). A trava ad hoc
+  `/tmp/sinergica-supabase.lock` deixou de valer.
 
 ## Como contribuir (processo obrigatório)
 

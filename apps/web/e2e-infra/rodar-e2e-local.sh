@@ -6,11 +6,14 @@ set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$AQUI/../../.." && pwd)"
+# E00-S36: tudo que usa a pilha Supabase da VM passa pelo runner (trava anti-produção, CLI fixado,
+# fila da VM e trava do projeto). /tmp/sinergica-supabase.lock deixou de valer.
+if [[ -z "${SL_NIVEL:-}" ]]; then exec "$RAIZ/scripts/sl/run" --nivel c -- "$0" "$@"; fi
 SUPABASE_BIN="${SUPABASE_BIN:-supabase}"
 SUPABASE_WORKDIR="${SUPABASE_WORKDIR:-$RAIZ}"
 
 status_env="$("$SUPABASE_BIN" --workdir "$SUPABASE_WORKDIR" status -o env 2>/dev/null)" || {
-  echo "[E2E] Supabase local não está de pé. Rode 'supabase start' na raiz do repo." >&2
+  echo "[E2E] Supabase local não está de pé. Rode 'scripts/sl/run --nivel c -- supabase start' na raiz do repo." >&2
   exit 1
 }
 API_URL="$(sed -n 's/^API_URL="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' <<<"$status_env")"
