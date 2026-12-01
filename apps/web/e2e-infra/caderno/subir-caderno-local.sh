@@ -14,17 +14,23 @@
 #
 # Variáveis: SUPABASE_BIN (padrão supabase), CADERNO_PORTA_APP (5181), CADERNO_EDGE=1 (sobe o
 # edge-runtime, para INT-01), CADERNO_REALTIME=1, CADERNO_IGNORAR_CARGA=1, CADERNO_CARGA_MAX (12),
-# CADERNO_MEM_MIN_MB (4096). CLI: série 2.x do CI (SUPABASE_BIN=…/supabase-2.114.0).
+# CADERNO_MEM_MIN_MB (4096). Sempre via scripts/sl/run (CLI 2.114.0 fixado pelo shim).
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$AQUI/../../../.." && pwd)"
+# E00-S36: tudo que usa pilha Supabase na VM passa pelo runner (trava anti-produção, CLI fixado em
+# .tool-versions via shim, semáforo da VM, trava do projeto e admissão por memória).
+# --derrubar só libera recurso: nível a (anti-produção + CLI fixado, sem esperar a fila da VM).
+if [[ -z "${SL_NIVEL:-}" ]]; then
+  nivel=c; [[ " $* " == *" --derrubar "* ]] && nivel=a
+  exec "$RAIZ/scripts/sl/run" --nivel "$nivel" -- "$0" "$@"
+fi
 SUPABASE_BIN="${SUPABASE_BIN:-supabase}"
 PROJECT_ID="sso-caderno"
 WORKDIR="$RAIZ/.caderno-local"
 DB_CONTAINER="supabase_db_${PROJECT_ID}"
 PORTA_APP="${CADERNO_PORTA_APP:-5181}"
-LOCK="/tmp/sinergica-supabase-caderno.lock"
 
 # Nenhuma credencial de projeto remoto entra neste processo (a CLI e o psql não têm como achar produção).
 unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_URL SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF DATABASE_URL \
@@ -64,15 +70,16 @@ fi
 # --- CLI: a mesma série do CI (2.114.0, ver ci.yml). A 3.x recusa o config.toml do repo (inbucket).
 versao_cli="$("$SUPABASE_BIN" --version 2>/dev/null | head -1)"
 [[ "$versao_cli" == 2.* ]] || falha "CLI Supabase $versao_cli; use a 2.114.0 do CI: SUPABASE_BIN=/caminho/da/supabase-2.114.0 $0"
-# Wrappers que injetam token de projeto remoto não servem (e não seriam necessários: tudo é local).
+# Wrappers que injetam token de projeto remoto não servem (nada aqui precisa de token). O shim do
+# runner (scripts/sl/bin/supabase) é aceito: ele recusa comando remoto e credencial de produção.
 bin_cli="$(command -v "$SUPABASE_BIN")"
-if [[ "$(head -c2 "$bin_cli")" == "#!" ]] && grep -qs "SUPABASE_ACCESS_TOKEN" "$bin_cli"; then
+if [[ "$bin_cli" != "$RAIZ/scripts/sl/bin/supabase" && "$(head -c2 "$bin_cli")" == "#!" ]] \
+   && grep -qs "SUPABASE_ACCESS_TOKEN" "$bin_cli"; then
   falha "$SUPABASE_BIN injeta SUPABASE_ACCESS_TOKEN; aponte SUPABASE_BIN para o binário da CLI"
 fi
 
 # --- Convivência com outras pilhas (máquina compartilhada) -------------------------------------
-exec 9>"$LOCK"
-flock -n 9 || falha "outra sessão segura $LOCK (a pilha do caderno já está sendo usada)."
+# Fila da VM, trava do projeto e memória mínima vêm do scripts/sl/run (acima); aqui, mais a carga.
 # Outras pilhas podem estar de pé (E2E, shift-left): esta tem project_id, portas e volumes próprios
 # e nunca toca nelas. Só sobe com folga de máquina.
 outras="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | grep -v "_${PROJECT_ID}\$" || true)"
@@ -182,12 +189,14 @@ if [[ $APP -eq 1 ]]; then
   parar_app
   log "subindo o app em http://127.0.0.1:$PORTA_APP (log em $WORKDIR/app.log)…"
   # As variáveis do processo têm prioridade sobre os .env do Vite: o .env.local de produção não vale aqui.
-  # 9>&-: o app não herda o lock da pilha. setsid: grupo próprio, parado por parar_app.
+  # setsid: grupo próprio, parado por parar_app. Os fds de trava do runner são fechados abaixo, para o
+  # app (que fica de pé) não segurar a fila da VM nem a trava do projeto depois que o script sai.
   (
     cd "$RAIZ/apps/web"; set -a; . "$ENV_APP"; set +a
-    setsid sh -c 'echo $$ >"$1"; shift; exec "$@"' _ "$WORKDIR/app.pid" \
+    setsid bash -c 'for f in /proc/$$/fd/*; do n=${f##*/}; (( n > 2 )) && eval "exec $n>&-"; done 2>/dev/null
+      echo $$ >"$1"; shift; exec "$@"' _ "$WORKDIR/app.pid" \
       pnpm exec vite --host 127.0.0.1 --port "$PORTA_APP" --strictPort </dev/null >"$WORKDIR/app.log" 2>&1 &
-  ) 9>&-
+  )
 fi
 
 cat <<EOF

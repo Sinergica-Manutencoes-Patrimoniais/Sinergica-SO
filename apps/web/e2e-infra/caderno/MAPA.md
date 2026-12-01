@@ -104,7 +104,7 @@ O que bloqueia as partes "Parcial" é sempre um destes motivos:
 2. **Regra ainda não construída ou com decisão pendente**: estado por item e quantidade parcial de material (P-07/P-08), sistema distribuído (E01-S176), encerramento integral do Chamado 1:N (E01-S167 US2).
 3. **Portal de proposta e de materiais**: flags fora das jornadas abertas.
 
-## O que foi provado na pilha (01/12/2026, main dd0dedff, CLI 2.114.0)
+## O que foi provado na pilha (01/12/2026, main 0b5452a1 via scripts/sl/run, CLI 2.114.0)
 
 - `subir-caderno-local.sh --reset --jornadas todas --app`: migrations do zero, massa aplicada, gates
   abertos (rodada 4; estrutura 44, levantamento 60, backlog 63, plano 109, retorno 25, chamado-1n 12,

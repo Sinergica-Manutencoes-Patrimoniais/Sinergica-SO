@@ -15,14 +15,15 @@ apps/web/e2e-infra/caderno/simular-retorno-auvo.sh "Ruído na porta" <chamado_id
 apps/web/e2e-infra/caderno/subir-caderno-local.sh --derrubar            # ao terminar
 ```
 
-Pré-requisito: CLI Supabase **2.x** (a 2.114.0 do CI). A 3.x recusa o `config.toml` do repo. Se a
-`supabase` do PATH for outra versão, passe `SUPABASE_BIN=/caminho/da/supabase-2.114.0`. Wrapper que
-injeta `SUPABASE_ACCESS_TOKEN` é recusado: nada aqui precisa de token.
+O script se reexecuta por `scripts/sl/run --nivel c` (E00-S36), como os `rodar-e2e-*.sh`. O runner
+aplica a trava anti-produção do ambiente, fixa o CLI Supabase na 2.114.0 do CI pelo shim (que recusa
+comando remoto), entra na fila da VM e na trava do projeto e exige memória mínima. A 3.x do sistema
+recusaria o `config.toml` do repo. Wrapper que injeta `SUPABASE_ACCESS_TOKEN` é recusado.
 
 O script, em ordem:
-1. Segura `/tmp/sinergica-supabase-caderno.lock` (uma sessão por vez na pilha do caderno). Recusa se a
-   carga de 1 min estiver ≥ 12 ou a memória disponível ≤ 4 GB. Outras pilhas (E2E, shift-left) podem estar
-   de pé: esta tem project_id, portas e volumes próprios e nunca toca nelas.
+1. Recusa se a carga de 1 min estiver ≥ 12 ou a memória disponível ≤ 4 GB. Outras pilhas (E2E,
+   shift-left) podem estar de pé: esta tem project_id, portas e volumes próprios e nunca toca nelas.
+   O app (`--app`) não herda as travas do runner: depois que o script sai, a fila fica livre.
 2. Monta `.caderno-local/supabase/` (fora do git) com `project_id = "sso-caderno"`, portas 574xx e
    links para `supabase/migrations` e `supabase/functions` da árvore. Sobe a pilha mínima (sem studio,
    imgproxy, logflare, vector, supavisor, postgres-meta, realtime nem edge-runtime). O `supabase start`
