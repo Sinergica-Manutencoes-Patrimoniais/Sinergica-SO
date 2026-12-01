@@ -196,7 +196,7 @@ _75 concluídas no histórico · maior ID usado: E01-S209_
 | E01-S209 | Aviso "Avalie o atendimento" do Portal nunca dispara: gatilho `fn_portal_notificar_evento` (0143) compara `status_novo` com `concluida` em vez de `finalizado` | Claude (worker Devinho, 01/12) | Em PR draft — migration 1916, pgTAP 10 asserções; aviso único por OS | — |
 
 ### E02 — Atendimento · Zé
-_6 concluídas no histórico · maior ID usado: E02-S43_
+_6 concluídas no histórico · maior ID usado: E02-S44_
 
 | ID | Título | Owner | Status | Spec |
 |----|--------|-------|--------|------|
@@ -237,6 +237,7 @@ _6 concluídas no histórico · maior ID usado: E02-S43_
 | E02-S41 | Visão de conversa nova: workspace, fila com escopo, timeline tipada, contexto do cliente | — | Spec+design+plan+tasks escritos (2026-11-12). Tier arquitetural; design.md com 3 questões em aberto para o Lucas. Depende de S37 e S38 | [spec](../../specs/E02-S41-visao-de-conversa/spec.md) |
 | E02-S42 | Retirar a rota de prévia simulada `/preview-s41` do build de produção | — | Especificada — implementação não iniciada (2026-11-13) | [spec](../../specs/E02-S42-remover-preview-simulado/spec.md) |
 | E02-S43 | MCP controlado sobre a API de domínio | — | Especificada (2026-11-17) — BL 015, P2. **Bloqueada**: exige E01-S198 homologada. Substitui o design parado de E02-S30 | [spec](../../specs/E02-S43-mcp-controlado/spec.md) |
+| E02-S44 | Zé: erro do PostgREST legível na fila/log (não `[object Object]`), lead que falha deixa rastro na fila, Chamado do WhatsApp com origem `whatsapp` (achados da provisão do `ZE_SYSTEM_USER_ID`) | Claude (worker Devinho, 01/12) | Em PR — bug, sem spec | — |
 
 ### E03 — Comercial
 _7 concluídas no histórico · maior ID usado: E03-S14_

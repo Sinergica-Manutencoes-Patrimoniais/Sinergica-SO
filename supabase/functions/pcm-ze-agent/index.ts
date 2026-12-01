@@ -37,6 +37,7 @@ import {
   minutosAteAssumirPorInatividade,
 } from "../_shared/trigger-automatico.ts";
 import { urlBaseIntegracao } from "../_shared/integracao-url.ts";
+import { mensagemDeErro } from "../_shared/mensagem-erro.ts";
 
 const FN = "pcm-ze-agent";
 
@@ -95,7 +96,7 @@ serve(async (req) => {
   } catch (e) {
     if (e instanceof HttpError) return problem(e.status, e.message, reqId, cors);
     if (e instanceof z.ZodError) return problem(422, "Input inválido", reqId, cors);
-    console.error(JSON.stringify({ ts: new Date().toISOString(), fn: FN, reqId, nivel: "error", msg: "erro inesperado", detail: String(e) }));
+    console.error(JSON.stringify({ ts: new Date().toISOString(), fn: FN, reqId, nivel: "error", msg: "erro inesperado", detail: mensagemDeErro(e) }));
     return problem(500, "Erro interno", reqId, cors);
   }
 });
@@ -196,7 +197,7 @@ async function processarItem(db: UntypedSupabaseClient, item: QueueItem, forcar 
       forcar,
     );
   } catch (e) {
-    const detail = e instanceof Error ? e.message : String(e);
+    const detail = mensagemDeErro(e);
     await db
       .schema("atendimento")
       .from("wa_queue")
@@ -451,6 +452,8 @@ async function criarChamadosConfirmados(
       clienteId: clientId,
       titulo: chamadoExtraido.titulo,
       systemUserId: criadorId,
+      // E02-S44: Chamado aberto pelo WhatsApp, não pelo sync do Auvo (a OS já saía com origem=ze).
+      origem: "whatsapp",
     });
     const { data: os, error: osError } = await db
       .schema("pcm")
@@ -523,7 +526,7 @@ async function tentarMelhorarTituloOs(db: UntypedSupabaseClient, osId: string, d
 
     await db.schema("pcm").from("ordens_servico").update({ titulo }).eq("id", osId);
   } catch (e) {
-    console.error(JSON.stringify({ nivel: "warn", fn: FN, msg: "não foi possível melhorar título via IA — OS segue com título genérico", osId, detail: String(e) }));
+    console.error(JSON.stringify({ nivel: "warn", fn: FN, msg: "não foi possível melhorar título via IA — OS segue com título genérico", osId, detail: mensagemDeErro(e) }));
   }
 }
 
@@ -625,6 +628,7 @@ async function processarComercial(
     });
   if (clusterError) throw clusterError;
 
+  let oportunidadeNaoRegistrada: string | null = null;
   // E03-S09 AC-1/AC-8: RPC publicada pelo Comercial (ADR-0019 R1/R2) — resolve a Conta pelo
   // vínculo do contato (AC-2), é idempotente por conversa aberta (AC-6) e grava `conversa_id` na
   // própria oportunidade (AC-5). A tabela legada do Atendimento que este fluxo escrevia antes foi
@@ -647,6 +651,7 @@ async function processarComercial(
     });
     if (rpcError) throw rpcError;
   } catch (e) {
+    oportunidadeNaoRegistrada = mensagemDeErro(e);
     console.error(
       JSON.stringify({
         ts: new Date().toISOString(),
@@ -655,7 +660,7 @@ async function processarComercial(
         msg: "falha ao registrar oportunidade no Comercial — atendimento segue normalmente",
         instanceId,
         remoteJid,
-        detail: String(e),
+        detail: oportunidadeNaoRegistrada,
       }),
     );
   }
@@ -663,8 +668,18 @@ async function processarComercial(
   const confirmacao = "Obrigado! Já registrei suas informações — nosso time comercial vai te chamar em breve.";
   await responderEvolution(instanceId, remoteJid, confirmacao);
   await registrarMensagemAgente(db, instanceId, remoteJid, confirmacao, "agente");
-  await finalizarFila(db, item.id, "done", now);
-  return { queueId: item.id, status: "done" };
+  // E02-S44: o atendimento segue (AC-7 da E03-S09), mas a falha fica na fila — antes o lead perdido
+  // só aparecia no log. Recuperação: wa_queue com status 'done' e error_message 'oportunidade não registrada: …'.
+  await finalizarFila(
+    db,
+    item.id,
+    "done",
+    now,
+    oportunidadeNaoRegistrada ? `oportunidade não registrada: ${oportunidadeNaoRegistrada}` : null,
+  );
+  return oportunidadeNaoRegistrada
+    ? { queueId: item.id, status: "done", oportunidade: "nao_registrada" }
+    : { queueId: item.id, status: "done" };
 }
 
 function splitQueueKey(queueKey: string): [string, string] {
@@ -1313,11 +1328,18 @@ async function systemUserId(_db: UntypedSupabaseClient): Promise<string> {
   return userId;
 }
 
-async function finalizarFila(db: UntypedSupabaseClient, queueId: string, status: "done" | "skipped", processedAt: string): Promise<void> {
+async function finalizarFila(
+  db: UntypedSupabaseClient,
+  queueId: string,
+  status: "done" | "skipped",
+  processedAt: string,
+  /** E02-S44: falha não fatal a registrar (ex.: oportunidade não criada); `null` limpa. */
+  observacao: string | null = null,
+): Promise<void> {
   const { error } = await db
     .schema("atendimento")
     .from("wa_queue")
-    .update({ status, processed_at: processedAt, error_message: null })
+    .update({ status, processed_at: processedAt, error_message: observacao?.slice(0, 1000) ?? null })
     .eq("id", queueId);
   if (error) throw error;
 }
