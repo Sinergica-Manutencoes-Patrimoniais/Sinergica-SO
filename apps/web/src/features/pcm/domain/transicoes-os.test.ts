@@ -3,6 +3,7 @@ import {
   destinosPermitidos,
   ehStatusDoFluxoAprovado,
   ehStatusLegado,
+  mensagemFalhaStatusLote,
   transicaoManualOrdem,
   transicaoPermitida,
 } from "./transicoes-os";
@@ -119,5 +120,15 @@ describe("destinosPermitidos", () => {
   it("nenhum destino sugerido é um status legado", () => {
     for (const de of ["solicitacao", "planejamento", "em_execucao", "validacao_pcm"] as const)
       for (const destino of destinosPermitidos(de)) expect(ehStatusLegado(destino)).toBe(false);
+  });
+});
+
+describe("mensagemFalhaStatusLote — guarda I-2 do servidor (E01-S193 S0)", () => {
+  it("traduz a recusa de OS sem Chamado ao entrar em Planejamento", () => {
+    expect(mensagemFalhaStatusLote("os_sem_chamado_nao_planeja")).toMatch(/sem Chamado confirmado/);
+  });
+  it("mantém os demais erros e nomeia o ausente", () => {
+    expect(mensagemFalhaStatusLote("sem_acesso")).toBe("sem_acesso");
+    expect(mensagemFalhaStatusLote(null)).toBe("erro desconhecido");
   });
 });

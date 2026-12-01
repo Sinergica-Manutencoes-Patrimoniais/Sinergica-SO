@@ -88,7 +88,7 @@ import {
   statusOsColor,
 } from "../domain/ordens-servico";
 import { TIPO_MANUTENCAO_LABEL } from "../domain/pmoc";
-import { transicaoManualOrdem } from "../domain/transicoes-os";
+import { mensagemFalhaStatusLote, transicaoManualOrdem } from "../domain/transicoes-os";
 import { supabaseChamadosAdapter } from "../infrastructure/supabase-chamados-adapter";
 import { supabaseContagemOperacionalAdapter } from "../infrastructure/supabase-contagem-operacional-adapter";
 import { supabaseKanbanColunasAdapter } from "../infrastructure/supabase-kanban-colunas-adapter";
@@ -613,7 +613,7 @@ export function OrdensServicoPage({
         setSelecionados(new Set(falhas.map((f) => f.id)));
         setErroAcao(
           `${falhas.length} OS não atualizada(s): ${falhas
-            .map((f) => `${f.id} (${f.erro ?? "erro desconhecido"})`)
+            .map((f) => `${f.id} (${mensagemFalhaStatusLote(f.erro)})`)
             .join(", ")}`,
         );
       } else {
