@@ -60,8 +60,10 @@ pgTAP do CI nem em produção. Idempotente.
 
 - `calendario-contratual`, `capacidades-sso`, `estrutura-tecnica`, `plano-manutencao`: têm
   fixture e config próprias (`playwright.s1NN-isolado.config.ts`); ficam em `testIgnore`.
-- Testes desatualizados ou dependentes de dado de produção (43 na E00-S31): fora da suíte padrão,
-  listados com motivo em `pendentes.ts` (story E00-S32). Ao corrigir, tire a linha de lá.
+- `pendentes.ts`: os 43 testes que a E00-S31 deixou de fora voltaram na E00-S32 (PRs #152, #164,
+  #168, #175). Ficam lá só testes atualizados que falham por **defeito real do produto**
+  (categoria `defeito`), com o motivo; voltam quando o defeito for corrigido — tire a linha e rode
+  a suíte. Nunca afrouxe a asserção para tirá-los da lista.
 
 ## Backlog de escopo no ambiente isolado (E01-S193, fatia S1)
 
