@@ -29,8 +29,9 @@ alwaysApply: false
 ## Stories em aberto por épico
 
 ### E00 — Shell & Infra
-_15 concluídas no histórico · maior ID usado: E00-S38_| ID | Título | Owner | Status | Spec |
+_15 concluídas no histórico · maior ID usado: E00-S39_| ID | Título | Owner | Status | Spec |
 |----|--------|-------|--------|------|
+| E00-S39 | Testes do `apps/web` que falham só sob carga: converter os ~20 restantes (lista no PR da E00-S38) de `findBy*`/`waitFor` para `esperarElemento`/`esperarAte`; reproduzir com `taskset -c 0 vitest run <arquivos> --maxWorkers=5` (nunca com carga na VM inteira) | — (livre) | Proposta (2026-12-01) | — (chore, sem spec) |
 | E00-S38 | Shift-left: pre-push abaixo de 60 s — `tsc --incremental` com `.tsbuildinfo` em `~/.cache` (99 s → 15 s medido) + `vitest related` dos arquivos do push (23 s medido) no lugar do `turbo typecheck test` afetado (107–162 s); a bateria inteira vira o **selo** (`pnpm selo` = `ci:local`) obrigatório antes do ready. Cache do turbo sozinho não resolve (qualquer arquivo de `apps/web` invalida a tarefa inteira) | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec) |
 | E00-S37 | Shift-left nível b: Postgres local na imagem de produção, referência das migrations da `origin/main` em cache (incremental), merge sintético + só as migrations novas da branch, `check-acoes-sso`, `check-jornadas-flags` e pgTAP seletivo no pre-push | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec; relatório shift-left fatia 4) |
 | E00-S33 | react-router 8.3.0 → 8.5.1: fecha GHSA-2rq8-3rm6-2w8f e GHSA-qhgm-jj2j-75wj (high) e GHSA-mjj8-rxh9-q8f5 (moderate) do `pnpm audit --prod` | Claude (Devinho) | Em PR draft (2026-12-01) | — (chore, sem spec) |

@@ -156,6 +156,8 @@ scripts/sl/run --nivel b -- <comando>  # nível com container: entra na fila da 
   cadeia de dados mockados não termina a tempo e o teste falha sem defeito. Use
   `esperarElemento(() => screen.queryBy…)` / `esperarAte(cond)` de `apps/web/src/test-utils/esperar.ts`
   (avançam o loop de eventos até o estado valer, sem prazo de relógio). Não aumente timeout.
+  Para reproduzir sem afetar a VM: `taskset -c 0 pnpm exec vitest run <arquivos> --maxWorkers=5`
+  (5 workers num núcleo só). **Nunca** gere carga sintética na máquina inteira.
 
 ### Banco local incremental — nível b (E00-S37)
 
