@@ -57,6 +57,11 @@ jobs:
           node --test scripts/check-migrations-numeracao.test.mjs scripts/check-story-id.test.mjs scripts/gates-estaticos.test.mjs
           node scripts/check-migrations-numeracao.mjs --base "origin/${{ github.base_ref || 'main' }}" --sem-fetch
           node scripts/check-story-id.mjs --base "origin/${{ github.base_ref || 'main' }}" --sem-fetch
+      # E00-S36 — trava anti-produção do runner local (shim supabase incluso) e .tool-versions
+      # coerente com as versões fixadas aqui na CI (Supabase CLI, gitleaks).
+      - name: Ferramentas fixadas e trava anti-produção (E00-S36)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node --test scripts/sl/guarda-ambiente.test.mjs scripts/sl/ferramentas.test.mjs
       - name: Revogação imediata — policy nova sem releitura ao vivo (E00-S27)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/check-revogacao-coberta.mjs

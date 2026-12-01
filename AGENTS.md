@@ -17,6 +17,7 @@ alwaysApply: false
 4. Regras que valem sempre: `.specify/memory/constitution.md` (segurança OS-grade, migrations, DDD, TanStack Query, AC-N).
 5. **Fechar:** CI verde (`gh pr checks`, com `db-tests`), linha da story fora do ROADMAP. `Definition-of-Done.md`.
 - **Antes do push (E00-S35):** o `pre-push` roda `node scripts/gates-estaticos.mjs` (gates estáticos da CI só nos afetados + numeração de migration e ID de story contra a `origin/main`, com fetch). Vermelho ali = vermelho na CI: corrija, não use `--no-verify`. Migration: pegue `max(origin/main)+1`; story: o próximo ID livre depois de `git fetch`. Fluxo completo no `README.md` ("Validação local antes do push").
+- **Rodar local (E00-S36):** tudo que sobe container ou fala com o Supabase passa por `scripts/sl/run [--nivel b|c|d] -- <cmd>` (trava anti-produção, ferramentas fixadas de `.tool-versions`, fila da VM). Nunca contorne o shim `supabase`: comando remoto é só humano.
 - Não invoque skills de processo pesadas (brainstorming, planos longos, subagentes) em pedido comum. Rode teste focado; suíte cheia só no fim (`pnpm run ci:local`).
 
 ## Autoridade de comando (respeitar)

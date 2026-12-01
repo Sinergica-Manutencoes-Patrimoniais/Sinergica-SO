@@ -29,8 +29,9 @@ alwaysApply: false
 ## Stories em aberto por épico
 
 ### E00 — Shell & Infra
-_15 concluídas no histórico · maior ID usado: E00-S35_| ID | Título | Owner | Status | Spec |
+_15 concluídas no histórico · maior ID usado: E00-S36_| ID | Título | Owner | Status | Spec |
 |----|--------|-------|--------|------|
+| E00-S36 | Shift-left: ferramentas fixadas (`.tool-versions`: Supabase CLI 2.114.0, deno, gitleaks), trava anti-produção de todo runner local + shim `supabase`, runner `scripts/sl/run` com semáforo da VM e admissão por memória | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec; relatório shift-left fatia 3) |
 | E00-S35 | Shift-left: gates estáticos baratos no pre-push (`scripts/gates-estaticos.mjs`, só os afetados, tempo medido) + numeração de migration e ID de story contra `origin/main` | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec; relatório shift-left fatias 1 e 2) |
 | E00-S33 | react-router 8.3.0 → 8.5.1: fecha GHSA-2rq8-3rm6-2w8f e GHSA-qhgm-jj2j-75wj (high) e GHSA-mjj8-rxh9-q8f5 (moderate) do `pnpm audit --prod` | Claude (Devinho) | Em PR draft (2026-12-01) | — (chore, sem spec) |
 | E00-S32 | Atualizar os 43 testes E2E pendentes (desatualizados ou dependentes de produção), sem fixture de produção | Claude (worker Orca, Devinho) | Em andamento (2026-12-01), PRs por grupo — lista em `apps/web/e2e-infra/pendentes.ts` | [spec](../../specs/E00-S32-atualizar-specs-e2e-pendentes/spec.md) |

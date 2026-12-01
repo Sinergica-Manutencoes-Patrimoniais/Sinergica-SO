@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# E00-S36 — runner da validação local (shift-left). Tudo que sobe container ou roda pesado passa por aqui.
+#
+#   scripts/sl/run [--nivel a|b|c|d] [--] <comando…>
+#
+# O que ele garante, nesta ordem:
+#   1. trava anti-produção (scripts/sl/guarda-ambiente.mjs): credencial/ref de produção no ambiente → recusa;
+#   2. PATH com o shim `supabase` (comando remoto recusado) e as ferramentas FIXADAS em .tool-versions;
+#      versão faltando → recusa (instale com `node scripts/sl/ferramentas.mjs --instalar`);
+#   3. níveis b/c/d (container): semáforo GLOBAL da VM (todos os projetos, no máx. SL_SLOTS=2 ao mesmo
+#      tempo) + trava do projeto (1 suíte por vez na pilha do Sinérgica) + admissão por memória
+#      (MemAvailable ≥ SL_MEM_MIN_GB=3). Espera até SL_ESPERA_S=900 s e depois aborta, nunca segue sem trava;
+#   4. prioridade baixa (nice 10, ionice idle) para não disputar com o trabalho interativo.
+# Travas em ~/.cache/sl-locks/ (flock; soltas sozinhas se o processo morrer).
+set -euo pipefail
+
+AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RAIZ="$(cd "$AQUI/../.." && pwd)"
+NIVEL="a"
+if [[ "${1:-}" == "--nivel" ]]; then NIVEL="$2"; shift 2; fi
+[[ "${1:-}" == "--" ]] && shift
+[[ $# -gt 0 ]] || { echo "uso: scripts/sl/run [--nivel a|b|c|d] [--] <comando…>" >&2; exit 2; }
+case "$NIVEL" in a|b|c|d) ;; *) echo "nível inválido: $NIVEL (a|b|c|d)" >&2; exit 2 ;; esac
+
+LOCKS="${SL_LOCKS_DIR:-$HOME/.cache/sl-locks}"
+SLOTS="${SL_SLOTS:-2}"
+ESPERA="${SL_ESPERA_S:-900}"
+MEM_MIN_GB="${SL_MEM_MIN_GB:-3}"
+PROJETO="sinergica"
+
+log() { echo "[sl:$NIVEL] $*" >&2; }
+
+# 1. ambiente
+node "$RAIZ/scripts/sl/guarda-ambiente.mjs"
+
+# 2. ferramentas fixadas + shim
+if ! node "$RAIZ/scripts/sl/ferramentas.mjs" >/dev/null; then
+  node "$RAIZ/scripts/sl/ferramentas.mjs" >&2 || true
+  exit 1
+fi
+export PATH="$RAIZ/scripts/sl/bin:$(node "$RAIZ/scripts/sl/ferramentas.mjs" --path):$PATH"
+export SL_NIVEL="$NIVEL"
+
+# 3. travas e memória (só para quem sobe container)
+if [[ "$NIVEL" != "a" ]]; then
+  mkdir -p "$LOCKS"
+  inicio=$SECONDS
+  slot=""
+  while [[ -z "$slot" ]]; do
+    for i in $(seq 1 "$SLOTS"); do
+      exec {fd_slot}>"$LOCKS/vm-heavy.$i.lock"
+      if flock -n "$fd_slot"; then slot=$i; break; fi
+      exec {fd_slot}>&-
+    done
+    if [[ -z "$slot" ]]; then
+      (( SECONDS - inicio < ESPERA )) || { log "nenhuma vaga no semáforo global da VM em ${ESPERA}s — abortando (outros níveis pesados rodando)."; exit 75; }
+      [[ $(( (SECONDS - inicio) % 60 )) -lt 5 ]] && log "esperando vaga no semáforo global da VM ($SLOTS ocupadas)…"
+      sleep 5
+    fi
+  done
+  exec {fd_proj}>"$LOCKS/$PROJETO-stack.lock"
+  restante=$(( ESPERA - (SECONDS - inicio) )); (( restante > 0 )) || restante=1
+  flock -w "$restante" "$fd_proj" || { log "trava do projeto ($PROJETO-stack) ocupada há ${ESPERA}s — abortando."; exit 75; }
+
+  while :; do
+    disp_kb=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+    (( disp_kb >= MEM_MIN_GB * 1024 * 1024 )) && break
+    (( SECONDS - inicio < ESPERA )) || { log "memória disponível $((disp_kb/1024)) MB < ${MEM_MIN_GB} GB por ${ESPERA}s — abortando."; exit 75; }
+    log "memória disponível $((disp_kb/1024)) MB < ${MEM_MIN_GB} GB; esperando…"
+    sleep 10
+  done
+  log "vaga $slot/$SLOTS da VM + trava $PROJETO-stack em $((SECONDS - inicio))s; memória livre $((disp_kb/1024)) MB"
+fi
+
+# 4. prioridade baixa
+PRIO=(nice -n 10)
+command -v ionice >/dev/null && PRIO+=(ionice -c3)
+"${PRIO[@]}" "$@"

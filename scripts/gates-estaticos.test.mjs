@@ -1,7 +1,7 @@
 // E00-S35 — o seletor do pre-push: roda o gate quando o diff toca a área dele, pula quando não.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GATES, selecionar } from "./gates-estaticos.mjs";
+import { alvosDeno, GATES, selecionar } from "./gates-estaticos.mjs";
 
 const ids = (gates) => gates.map((g) => g.id).sort();
 const SEMPRE = ids(GATES.filter((g) => g.quando === null));
@@ -50,4 +50,16 @@ test("--tudo roda tudo mesmo sem diff", () => {
 
 test("edge-functions roda sempre (função não declarada só dá 404 em produção)", () => {
   assert.ok(ids(selecionar(["README.md"]).rodar).includes("edge-functions"));
+});
+
+test("deno: só as funções tocadas; _shared ou deno.json → todas; nada de functions → não roda", () => {
+  assert.equal(alvosDeno(["apps/web/src/x.tsx"]), null);
+  assert.deepEqual(alvosDeno(["supabase/functions/pcm-mcp/index.ts", "supabase/functions/pcm-mcp/lib.ts"]), {
+    check: ["supabase/functions/pcm-mcp/index.ts"],
+    test: ["supabase/functions/pcm-mcp"],
+  });
+  for (const f of ["supabase/functions/_shared/auth.ts", "deno.json", "deno.lock", ".tool-versions"]) {
+    assert.deepEqual(alvosDeno([f]).check, ["supabase/functions/*/index.ts"], f);
+  }
+  assert.deepEqual(alvosDeno([], { tudo: true }).test, ["supabase/functions"]);
 });
