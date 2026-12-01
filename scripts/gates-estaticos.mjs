@@ -56,6 +56,7 @@ export const GATES = [
   { id: "api-dominio", script: "check-api-dominio-cinco-camadas.mjs", quando: /^supabase\/functions\/(pcm-api-dominio|_shared)\//, motivo: "API de domínio em 5 camadas (E01-S198)" },
   { id: "mcp-ferramentas", script: "check-mcp-ferramentas-controladas.mjs", quando: /^supabase\/functions\/(pcm-mcp|_shared)\//, motivo: "MCP sem acesso direto ao banco (E02-S43)" },
   { id: "validate-mermaid", script: "validate-mermaid.mjs", quando: MARKDOWN, motivo: "diagramas Mermaid válidos" },
+  { id: "env-manifesto", script: "check-env-manifesto.mjs", quando: SEMPRE, motivo: "env das Edge Functions no manifesto; flags × netlify.toml × .env.example (E00-S42)" },
   { id: "edge-functions", script: "check-edge-functions.mjs", quando: SEMPRE, motivo: "função declarada no config.toml / invoke sem função (E00-S11)" },
   { id: "audit-esteira", script: "audit-esteira.mjs", quando: SEMPRE, motivo: "frontmatter, links, rastreio da esteira" },
   { id: "eval-spec", script: "eval-spec-fidelity.mjs", quando: SEMPRE, motivo: "fidelidade spec → implementação" },
