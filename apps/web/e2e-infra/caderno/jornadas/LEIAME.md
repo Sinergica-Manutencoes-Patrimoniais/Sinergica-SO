@@ -1,3 +1,9 @@
+---
+name: "apps-web-e2e-infra-caderno-jornadas-leiame-md"
+description: "Documento Sinérgica SO: jornadas condicionais da pilha local do caderno (gates e flags só locais, E00-S34)"
+alwaysApply: false
+---
+
 # Jornadas condicionais da pilha do caderno
 
 Cada jornada tem dois arquivos, aplicados só na pilha local `sso-caderno`:

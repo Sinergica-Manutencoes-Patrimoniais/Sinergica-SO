@@ -1,3 +1,9 @@
+---
+name: "apps-web-e2e-infra-caderno-mapa-md"
+description: "Documento Sinérgica SO: mapa caso do caderno do Fabrício → massa fictícia local → perfil → situação (E00-S34)"
+alwaysApply: false
+---
+
 # Mapa do caderno → massa local → perfil (E00-S34)
 
 Caderno: *SSO - Caderno de Teste de Negócio - 2026-12-01* (Fabrício). 27 casos, 10 módulos.
