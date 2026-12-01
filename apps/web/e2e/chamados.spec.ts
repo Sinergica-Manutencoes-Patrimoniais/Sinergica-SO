@@ -130,9 +130,9 @@ test("cria Chamado, gera OS a partir dele e o histórico continua acessível", a
   const linhaDepoisDeOs = linhaDoTitulo(page, tituloChamado);
   await expect(linhaDepoisDeOs).toBeVisible({ timeout: 10_000 });
   // E00-S32: a linha pode continuar selecionada depois de "Gerar OS"; clicar de novo
-  // desseleciona ("Selecione uma OS…"). Só clica se o painel não estiver mostrando o item.
+  // desseleciona (painel "Selecione uma OS."). Só clica se o painel não estiver mostrando o item.
   const resumoOs = page.getByText("Resumo da OS", { exact: true });
-  const semSelecao = page.getByText(/^Selecione uma OS/);
+  const semSelecao = page.getByText("Selecione uma OS.", { exact: true });
   await expect(resumoOs.or(semSelecao)).toBeVisible({ timeout: 10_000 });
   if (await semSelecao.isVisible()) await linhaDepoisDeOs.click();
   await expect(resumoOs).toBeVisible({ timeout: 10_000 });
@@ -227,7 +227,7 @@ test("bloqueia 'Enviar ao backlog' sem GUT completo e libera após preencher", a
   await expect(linhaDepoisDoBacklog).toBeVisible({ timeout: 10_000 });
   // E00-S32: mesma seleção persistente do teste acima — só clica se o painel não mostra o item.
   const resumoOsBacklog = page.getByText("Resumo da OS", { exact: true });
-  const semSelecaoBacklog = page.getByText(/^Selecione uma OS/);
+  const semSelecaoBacklog = page.getByText("Selecione uma OS.", { exact: true });
   await expect(resumoOsBacklog.or(semSelecaoBacklog)).toBeVisible({ timeout: 10_000 });
   if (await semSelecaoBacklog.isVisible()) await linhaDepoisDoBacklog.click();
   await expect(resumoOsBacklog).toBeVisible({ timeout: 10_000 });
