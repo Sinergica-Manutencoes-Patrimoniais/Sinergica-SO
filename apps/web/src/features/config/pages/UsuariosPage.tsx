@@ -40,6 +40,12 @@ const PAPEL_LABEL: Record<string, string> = Object.fromEntries(
   PAPEIS.map((p) => [p.value, p.label]),
 );
 
+// E01-S211: acesso de cliente-síndico nasce só pela Visão 360 do Cliente ("Criar acesso ao
+// portal"), que conhece o Cliente e cria o vínculo 1:1. Esta tela não sabe qual Cliente vincular
+// e a config-gerenciar-usuario recusa cliente-sindico sem clienteId (422), então a opção sai da
+// criação aqui. O rótulo continua em PAPEL_LABEL para exibir síndicos existentes na lista.
+const PAPEIS_CRIACAO = PAPEIS.filter((p) => p.value !== "cliente-sindico");
+
 interface FormCriacao {
   email: string;
   senha: string;
@@ -79,7 +85,9 @@ function descreverModo(usuario: UsuarioConfig): string {
 export function UsuariosPage() {
   const { user } = useAuth();
   const papeisDisponiveis =
-    user?.papel === "superadmin" ? PAPEIS : PAPEIS.filter((p) => p.value !== "superadmin");
+    user?.papel === "superadmin"
+      ? PAPEIS_CRIACAO
+      : PAPEIS_CRIACAO.filter((p) => p.value !== "superadmin");
 
   const [usuarios, setUsuarios] = useState<UsuarioConfig[]>([]);
   const [grupos, setGrupos] = useState<Grupo[]>([]);
@@ -333,6 +341,9 @@ export function UsuariosPage() {
                     </option>
                   ))}
                 </select>
+                <p className="mt-1.5 text-caption text-ink-3">
+                  Acesso de cliente-síndico: PCM → Clientes → Visão 360 → Criar acesso ao portal.
+                </p>
               </div>
             </div>
 

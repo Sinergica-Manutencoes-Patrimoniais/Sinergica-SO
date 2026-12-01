@@ -71,4 +71,28 @@ describe("criarUsuario", () => {
     await criarUsuario(gateway, { ...inputValido, modo: { tipo: "grupo", grupoId: "g1" } });
     expect(gateway.criarUsuario).toHaveBeenCalledOnce();
   });
+
+  // E01-S211: espelha o superRefine da config-gerenciar-usuario (antes virava 422 opaco).
+  it("rejeita cliente-síndico sem Cliente, sem chamar o gateway", async () => {
+    const gateway = gatewayMock();
+    await expect(
+      criarUsuario(gateway, { ...inputValido, papel: "cliente-sindico" }),
+    ).rejects.toThrow(/Visão 360/);
+    expect(gateway.criarUsuario).not.toHaveBeenCalled();
+  });
+
+  it("aceita cliente-síndico com Cliente (fluxo da Visão 360)", async () => {
+    const gateway = gatewayMock();
+    const input = { ...inputValido, papel: "cliente-sindico", clienteId: "c-1" };
+    await criarUsuario(gateway, input);
+    expect(gateway.criarUsuario).toHaveBeenCalledWith(input);
+  });
+
+  it("rejeita Cliente em papel interno", async () => {
+    const gateway = gatewayMock();
+    await expect(
+      criarUsuario(gateway, { ...inputValido, clienteId: "c-1" }),
+    ).rejects.toBeInstanceOf(DadosUsuarioInvalidosError);
+    expect(gateway.criarUsuario).not.toHaveBeenCalled();
+  });
 });
