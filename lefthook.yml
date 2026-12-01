@@ -52,6 +52,19 @@ pre-push:
       # migration e ID de story contra a origin/main (faz `git fetch` dela). Roda só os que o diff
       # da branch afeta, em paralelo, com o tempo de cada um. Todos: `node scripts/gates-estaticos.mjs --tudo`.
       run: node scripts/gates-estaticos.mjs
+    banco-nivel-b:
+      # E00-S37: só quando o push mexe em migration, pgTAP ou no espelho de ações do front. Postgres
+      # local (imagem de produção) clonado da referência da origin/main + migrations novas da branch
+      # (merge sintético), check-acoes-sso, check-jornadas-flags e pgTAP seletivo. ~20–40 s com a
+      # referência em cache; ~2 min quando a main ganhou migration e não há referência anterior.
+      # Suíte pgTAP inteira: SL_PGTAP=todos. Passa pela fila da VM (scripts/sl/run --nivel b).
+      glob:
+        - "supabase/migrations/**"
+        - "supabase/tests/**"
+        - "apps/web/src/features/pcm/domain/capacidades-sso.ts"
+      run: scripts/sl/run --nivel b -- node scripts/sl/db.mjs --sem-fetch
+      skip:
+        - run: "! command -v docker"
     gitleaks:
       # E00-S36: versão fixada em .tool-versions (8.18.4, a mesma da CI), só nos commits do push
       # (~0,1 s; o histórico inteiro leva ~30 s e a CI já varre). Sem o binário: aviso, não bloqueia.
