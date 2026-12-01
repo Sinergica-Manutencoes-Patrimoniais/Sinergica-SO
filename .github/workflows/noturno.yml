@@ -62,21 +62,31 @@ jobs:
         with:
           version: 2.114.0
       - run: pnpm install --frozen-lockfile
-      - name: Supabase local enxuto (sem studio, realtime, edge, analytics)
+      # Com edge-runtime e realtime: sem eles o Kong responde 503 e as telas que chamam Edge Function
+      # falham por "erro de console" (achado na 1ª execução, no PR do E00-S44). Integração externa
+      # continua fora: sem INTEGRACOES_STUB_URL, a chamada é recusada antes do fetch (ADR-1711).
+      - name: Supabase local (sem studio e analytics)
         run: |
           mkdir -p supabase/.temp
           awk '$1=="supabase-postgres"{print $2}' .tool-versions > supabase/.temp/postgres-version
-          supabase start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta,realtime,edge-runtime
+          supabase start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta
       - name: Chromium do Playwright
         working-directory: apps/web
         run: pnpm exec playwright install --with-deps chromium
-      - name: Suíte E2E inteira (seed fictício, trava anti-produção)
+      # Agendado/manual: a suíte inteira. Num PR que mexe neste arquivo: um spec, só para provar a
+      # montagem (pilha, seed, trava, Playwright) sem pôr no PR o vermelho que é da suíte.
+      - name: Suíte E2E (seed fictício, trava anti-produção)
         env:
           # O runner da VM (scripts/sl/run) não existe aqui: a CI é a própria fila. A trava
           # anti-produção do E2E (verificarBancoE2E) continua valendo dentro do script.
           SL_NIVEL: c
           CI: "true"
-        run: apps/web/e2e-infra/rodar-e2e-local.sh --reporter=line
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            apps/web/e2e-infra/rodar-e2e-local.sh --reporter=line e2e/header-sem-saudacao.spec.ts
+          else
+            apps/web/e2e-infra/rodar-e2e-local.sh --reporter=line
+          fi
       - name: Relatório do Playwright
         if: failure()
         uses: actions/upload-artifact@v4
