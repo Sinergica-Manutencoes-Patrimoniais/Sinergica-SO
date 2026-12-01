@@ -392,5 +392,11 @@ export function usePreviaIdentificador(
     },
     enabled: Boolean(input?.clienteId && input.categoriaId && input.nomeAtivo.trim()),
     placeholderData: keepPreviousData,
+    // E00-S32: a prévia nunca vem do cache ao abrir o formulário. Gravar um ativo grava siglas e
+    // consome o NN, e nem toda tela grava pelos hooks daqui (PCM > Componentes/Sistemas chamam o
+    // caso de uso direto); outro usuário também pode consumir o NN. Cache velho fazia o 2º
+    // cadastro pedir de novo as siglas já gravadas.
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 }
