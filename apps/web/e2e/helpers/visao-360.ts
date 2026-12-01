@@ -13,8 +13,10 @@ export async function abrirAba360(page: Page, nome: string): Promise<void> {
   await expect(nav).toBeVisible({ timeout: 15_000 });
   const aba = nav.getByRole("button", { name: nome, exact: true });
   if (!(await aba.isVisible())) {
-    const grupo = nav.getByRole("region").filter({ has: aba });
-    await grupo.locator("summary").click();
+    // Dentro de um `<details>` fechado a aba fica fora da árvore de acessibilidade: acha o grupo
+    // pela aba incluindo as ocultas e abre o "Mais" dele.
+    const abaOculta = page.getByRole("button", { name: nome, exact: true, includeHidden: true });
+    await nav.locator("section").filter({ has: abaOculta }).locator("summary").click();
   }
   await aba.click();
   await expect(aba).toHaveAttribute("aria-current", "page");
