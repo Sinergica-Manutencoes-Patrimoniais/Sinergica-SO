@@ -27,6 +27,8 @@ update pcm.sso_promocao_backlog_gate set habilitado = true where id;
 update pcm.sso_mediacao_pendencias_retorno_gate set habilitado = true where id;
 -- E01-S193 S3: criar OS a partir do Chamado em Demanda (1037/1861), a interface mediada.
 update pcm.sso_criacao_os_mediada_gate set habilitado = true where id;
+-- E01-S193 S4a: devolver OS em Planejamento (sem Auvo) a Demanda.
+update pcm.sso_devolucao_demanda_gate set habilitado = true where id;
 
 -- 2) Cadeia preventiva fictícia (mesmo desenho de E01-S193_demanda_liberacao_backlog.test.sql):
 --    plano aprovado → rotina no sistema → ocorrência → retorno com respostas Não OK → Pendências.

@@ -28,10 +28,8 @@ test("BKL-01 p.1: compor 2 de 4 Pendências não cria Chamado nem OS; as outras 
 }) => {
   test.setTimeout(240_000);
   const osAntes = contar(`select count(*) from pcm.ordens_servico where client_id='${clienteId}'`);
-  expect(
-    contar(`select count(*) from pcm.chamados where cliente_id='${clienteId}'`),
-    "o Cliente A nasce sem Chamado",
-  ).toBe(0);
+  // Outros specs do ambiente isolado criam Chamados no mesmo Cliente A: compara com a contagem inicial.
+  const chamadosAntes = contar(`select count(*) from pcm.chamados where cliente_id='${clienteId}'`);
 
   await page.goto("/");
   await page.getByText("PCM · Operação", { exact: true }).first().click();
@@ -82,7 +80,10 @@ test("BKL-01 p.1: compor 2 de 4 Pendências não cria Chamado nem OS; as outras 
     contar(`select count(*) from pcm.sso_backlog_pendencias b join pcm.sso_pendencias_tecnicas p
       on p.id=b.pendencia_id where p.cliente_id='${clienteId}'`),
   ).toBe(2);
-  expect(contar(`select count(*) from pcm.chamados where cliente_id='${clienteId}'`)).toBe(0);
+  expect(
+    contar(`select count(*) from pcm.chamados where cliente_id='${clienteId}'`),
+    "nenhum Chamado nasce da composição",
+  ).toBe(chamadosAntes);
   expect(
     contar(`select count(*) from pcm.ordens_servico where client_id='${clienteId}'`),
     "nenhuma OS nasce da composição",

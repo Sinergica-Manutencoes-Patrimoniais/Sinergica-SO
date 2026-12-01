@@ -100,6 +100,7 @@ import {
 } from "../infrastructure/supabase-operacao-adapter";
 import { supabaseOrdemServicoAdapter } from "../infrastructure/supabase-ordem-servico-adapter";
 import { supabasePmocAdapter } from "../infrastructure/supabase-pmoc-adapter";
+import { DevolverOsDemanda } from "../interfaces/chamados-os/DevolverOsDemanda";
 import { QuadroGerencial } from "../interfaces/chamados-os/QuadroGerencial";
 import { CentralMateriaisGlobal } from "../interfaces/listas-materiais/Central";
 import { TriagemCampoAConciliar } from "../interfaces/origem-campo/TriagemChamadoProvisorio";
@@ -1475,6 +1476,17 @@ function DetalheOs({
   // E01-S118 T7: card sintético de Chamado ainda sem OS — não faz sentido mostrar
   // status/GUT/Auvo/técnico (nada disso existe ainda); só o painel do Chamado (abaixo) importa.
   const ehChamadoSemOs = ehCardChamadoAberto(selecionada.id);
+  const { user: usuarioDetalhe } = useAuth();
+  // E01-S193 S4a: adiamento sem nova data — só OS em Planejamento, com Chamado e sem tarefa Auvo.
+  const podeDevolverDemanda =
+    !ehChamadoSemOs &&
+    temEscrita &&
+    flagLigada("VITE_SSO_DEVOLVER_OS_DEMANDA_ENABLED") &&
+    selecionada.status === "planejamento" &&
+    selecionada.chamadoId !== null &&
+    selecionada.auvoTaskId === null &&
+    Boolean(selecionada.clienteId) &&
+    Boolean(usuarioDetalhe);
 
   // E01-S192 AC-9: link de volta pro Plano (legado) que originou esta OS preventiva — lazy, só
   // dispara quando o card tem `ocorrenciaPreventivaId` e um Cliente específico está filtrado.
@@ -1494,6 +1506,14 @@ function DetalheOs({
 
   const corpo = (
     <>
+      {podeDevolverDemanda && usuarioDetalhe && selecionada.clienteId && (
+        <DevolverOsDemanda
+          key={`${usuarioDetalhe.id}:${selecionada.id}`}
+          userId={usuarioDetalhe.id}
+          clienteId={selecionada.clienteId}
+          osId={selecionada.id}
+        />
+      )}
       {!ehChamadoSemOs && (
         <>
           <div className="grid grid-cols-2 gap-2 text-body">

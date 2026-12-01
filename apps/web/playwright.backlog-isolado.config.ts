@@ -16,6 +16,8 @@ export const FLAGS_BACKLOG_E2E = {
   // S3: criar a OS a partir do Chamado em Demanda (1037/1861) — sem ela, o PCM arrasta o card para
   // Planejamento e o painel só diz "não ativado".
   VITE_SSO_CRIAR_OS_CHAMADO_ENABLED: "true",
+  // S4a: devolver OS em Planejamento (sem Auvo) a Demanda.
+  VITE_SSO_DEVOLVER_OS_DEMANDA_ENABLED: "true",
 } as const;
 
 if (!process.env.E2E_BACKLOG_CLIENTE_ID) {
@@ -30,6 +32,6 @@ if (!servidor) throw new Error("[E2E] playwright.config.ts sem webServer");
 export default defineConfig({
   ...base,
   testIgnore: [],
-  testMatch: /backlog-(escopo-compor|planejar-demanda)\.spec\.ts/, // o projeto "setup" mantém o próprio testMatch
+  testMatch: /backlog-(escopo-compor|planejar-demanda|devolver-os-demanda)\.spec\.ts/, // o projeto "setup" mantém o próprio testMatch
   webServer: { ...servidor, env: { ...servidor.env, ...FLAGS_BACKLOG_E2E } },
 });
