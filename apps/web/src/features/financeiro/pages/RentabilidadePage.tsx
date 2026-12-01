@@ -2,6 +2,7 @@ import { Skeleton } from "@sinergica/ui";
 import { AlertTriangle, ChevronDown, ChevronRight, PieChart, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { usePermissoes } from "../../../app/permissoes-context";
+import { formatarMesExtensoBr } from "../../../lib/data-br";
 import type { ClienteOpcao } from "../application/financeiro-gateway";
 import type { CustoOsItem } from "../application/financeiro-gateway";
 import { listarClientesOpcoes } from "../application/lancamentos";
@@ -215,9 +216,7 @@ function DetalheMensal({ cliente }: { cliente: ClienteAgregado }) {
             onClick={() => expandirMes(m.mes)}
             className="flex w-full items-center justify-between text-caption"
           >
-            <span className="text-ink-2">
-              {new Date(m.mes).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
-            </span>
+            <span className="text-ink-2">{formatarMesExtensoBr(m.mes)}</span>
             <span className={m.margemCentavos >= 0 ? "text-success" : "text-danger"}>
               R$ {centavosParaReais(m.margemCentavos)} (
               {m.margemPercentual !== null ? `${m.margemPercentual}%` : "—"})

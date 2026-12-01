@@ -11,7 +11,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
-import { dataIsoLocal } from "../../../lib/data-br";
+import { dataIsoLocal, formatarDataBr } from "../../../lib/data-br";
 import {
   buscarValorHoraTecnico,
   obterApontamentoHoras,
@@ -353,9 +353,7 @@ export function ApontamentoHorasPage({
                       <td className="px-4 py-2.5 text-ink-2">{item.clienteNome}</td>
                       <td className="px-4 py-2.5 text-ink-2">{item.tecnicoNome}</td>
                       <td className="px-4 py-2.5 text-ink-3">
-                        {item.dataAgendada
-                          ? new Date(item.dataAgendada).toLocaleDateString("pt-BR")
-                          : "—"}
+                        {item.dataAgendada ? formatarDataBr(item.dataAgendada) : "—"}
                       </td>
                       <td className="px-4 py-2.5 font-semibold text-ink">
                         {item.horas > 0 ? `${item.horas}h` : "sem apontamento"}

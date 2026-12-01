@@ -3,7 +3,7 @@ import { AlertCircle, Copy, QrCode, RefreshCw, TrendingUp, Wallet } from "lucide
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
-import { dataIsoLocal } from "../../../lib/data-br";
+import { dataIsoLocal, formatarDataBr } from "../../../lib/data-br";
 import { emitirCobranca, listarCobrancasPorLancamento } from "../application/cobranca";
 import { listarAgingRecebiveis } from "../application/contratos";
 import type { ClienteOpcao } from "../application/financeiro-gateway";
@@ -269,7 +269,7 @@ function FaixaSection({
                 {item.descricao ?? "Recebível"}
               </p>
               <p className="text-caption text-ink-3">
-                Vence {new Date(item.dataVencimento).toLocaleDateString("pt-BR")}
+                Vence {formatarDataBr(item.dataVencimento)}
                 {item.diasAtraso > 0 && ` · ${item.diasAtraso}d de atraso`}
               </p>
             </div>

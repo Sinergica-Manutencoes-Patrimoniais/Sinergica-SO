@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { flagLigada } from "../../../config/flags-sso";
+import { formatarDataBr } from "../../../lib/data-br";
 import { supabase } from "../../../lib/supabase-client";
 import {
   cancelarChamado,
@@ -457,7 +458,7 @@ function DetalheChamado({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div>
           <span className="block text-caption font-semibold text-ink-3">Abertura</span>
-          <p className="text-ink-2">{new Date(chamado.createdAt).toLocaleDateString("pt-BR")}</p>
+          <p className="text-ink-2">{formatarDataBr(chamado.createdAt)}</p>
         </div>
         <div>
           <span className="mb-1 block text-caption font-semibold text-ink-3">
@@ -493,9 +494,7 @@ function DetalheChamado({
             </div>
           ) : (
             <p className="text-ink-2">
-              {chamado.dataPlanejada
-                ? new Date(chamado.dataPlanejada).toLocaleDateString("pt-BR")
-                : "—"}
+              {chamado.dataPlanejada ? formatarDataBr(chamado.dataPlanejada) : "—"}
             </p>
           )}
         </div>
@@ -528,9 +527,7 @@ function DetalheChamado({
             </div>
           ) : (
             <p className="text-ink-2">
-              {chamado.dataExecucao
-                ? new Date(chamado.dataExecucao).toLocaleDateString("pt-BR")
-                : "—"}
+              {chamado.dataExecucao ? formatarDataBr(chamado.dataExecucao) : "—"}
             </p>
           )}
         </div>

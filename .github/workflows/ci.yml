@@ -116,6 +116,10 @@ jobs:
           done
           exit $fail
 
+      - name: Data civil sem parse por fuso (E04-S14)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/check-data-civil.mjs
+
       # E00-S28 task 14 — liga só depois dos 6 lotes fecharem (0 fuga em apps/web/src inteiro,
       # confirmado em 2026-11-17). Flag VITE_SSO_* lida fora do registro, registro com flag morta,
       # ou construção dinâmica de nome de flag quebram o build a partir de agora.

@@ -399,9 +399,10 @@ function VolumeTrendCard({ volumeDiario }: { volumeDiario: WidgetsAtendimento["v
 }
 
 function formatarDiaCurto(diaIso: string): string {
-  const data = new Date(diaIso);
-  if (Number.isNaN(data.getTime())) return "—";
-  return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" }).format(data);
+  // O balde é o dia UTC (`date_trunc('day', created_at)` → "AAAA-MM-DDT00:00:00+00:00"): o
+  // rótulo é esse dia de calendário. Pelo fuso do navegador, o dia 1º virava "30/11".
+  const dia = /^(\d{4})-(\d{2})-(\d{2})/.exec(diaIso);
+  return dia ? `${dia[3]}/${dia[2]}` : "—";
 }
 
 function SlaDeliveryCard({

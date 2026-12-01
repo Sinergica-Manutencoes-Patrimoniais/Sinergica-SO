@@ -3,6 +3,7 @@ import { CheckCircle2, EyeOff, Link2, RefreshCw, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
+import { formatarDataBr } from "../../../lib/data-br";
 import { listarCategorias } from "../application/categorias";
 import { listarContas } from "../application/contas";
 import type { ClienteOpcao } from "../application/financeiro-gateway";
@@ -332,7 +333,7 @@ function LinhaPendente({
         <div className="min-w-0">
           <p className="truncate text-body text-ink-2">{transacao.memo ?? "Sem memo"}</p>
           <p className="text-caption text-ink-3">
-            {new Date(transacao.data).toLocaleDateString("pt-BR")} · {transacao.tipoOfx ?? "—"}
+            {formatarDataBr(transacao.data)} · {transacao.tipoOfx ?? "—"}
           </p>
         </div>
         <span

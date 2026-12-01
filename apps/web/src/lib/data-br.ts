@@ -30,6 +30,28 @@ export function formatarDataBr(valor: string | null | undefined): string {
   }).format(parsed);
 }
 
+/**
+ * Competência ("AAAA-MM-DD" ou "AAAA-MM") em mm/aaaa, pelos componentes da string.
+ * Lançamentos, recorrências e provisões nascem no dia 1º: via `new Date("AAAA-MM-DD")` o dia 1º virava
+ * o mês anterior em America/Sao_Paulo.
+ */
+export function formatarCompetenciaBr(valor: string | null | undefined): string {
+  if (!valor) return "—";
+  const partes = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(valor);
+  if (!partes) return valor;
+  return `${partes[2]}/${partes[1]}`;
+}
+
+/** Mês de referência ("AAAA-MM-DD") por extenso — "dezembro de 2026" —, sem deslocar o mês. */
+export function formatarMesExtensoBr(valor: string | null | undefined): string {
+  if (!valor) return "—";
+  const partes = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(valor);
+  if (!partes) return valor;
+  // Construtor por componentes = meia-noite local do dia 1º: o mês exibido é o da string.
+  const data = new Date(Number(partes[1]), Number(partes[2]) - 1, 1);
+  return new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(data);
+}
+
 /** Data de calendário para campos date, no fuso local do navegador. */
 export function dataIsoLocal(data = new Date()): string {
   const mes = String(data.getMonth() + 1).padStart(2, "0");

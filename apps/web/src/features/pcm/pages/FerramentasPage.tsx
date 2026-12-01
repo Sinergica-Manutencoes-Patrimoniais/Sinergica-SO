@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
+import { formatarDataBr } from "../../../lib/data-br";
 import {
   cancelarReservaFerramenta,
   criarReservaFerramenta,
@@ -717,7 +718,7 @@ function FerramentaLinha({
                       ? ` com ${unidade.atribuidaANome}`
                       : ""}
                     {unidade.status === "atribuida" && unidade.atribuidaEm
-                      ? ` (desde ${new Date(unidade.atribuidaEm).toLocaleDateString("pt-BR")})`
+                      ? ` (desde ${formatarDataBr(unidade.atribuidaEm)})`
                       : ""}
                   </span>
                   <span className="flex shrink-0 items-center gap-2">

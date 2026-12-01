@@ -3,6 +3,7 @@ import { AlertTriangle, History, RefreshCw, Undo2, UserRound, Wrench } from "luc
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
+import { formatarDataBr } from "../../../lib/data-br";
 import {
   alocarFerramenta,
   devolverFerramenta,
@@ -379,9 +380,7 @@ export function FerramentasPorTecnicoPage() {
                               </p>
                               <p className="text-micro text-ink-3">
                                 desde{" "}
-                                {unidade.atribuidaEm
-                                  ? new Date(unidade.atribuidaEm).toLocaleDateString("pt-BR")
-                                  : "—"}
+                                {unidade.atribuidaEm ? formatarDataBr(unidade.atribuidaEm) : "—"}
                                 {divergencia?.divergente && (
                                   <span className="ml-2 inline-flex items-center gap-1 text-warning">
                                     <AlertTriangle className="h-3 w-3" />
@@ -692,8 +691,7 @@ function AbaPorCliente({ temEscrita }: { temEscrita: boolean }) {
               <div className="min-w-0">
                 <p className="truncate text-body font-medium text-ink">{alocacao.ferramentaNome}</p>
                 <p className="mt-0.5 truncate text-caption text-ink-3">
-                  {alocacao.clienteNome} · desde{" "}
-                  {new Date(alocacao.alocadaEm).toLocaleDateString("pt-BR")}
+                  {alocacao.clienteNome} · desde {formatarDataBr(alocacao.alocadaEm)}
                 </p>
               </div>
               {temEscrita && (
