@@ -8,7 +8,7 @@ apontarem para o projeto de produção.
 
 ```bash
 # 1. Supabase local de pé (Docker). Use a mesma CLI do CI (2.114.0, ver ci.yml).
-supabase start                    # aplica todas as migrations do zero
+scripts/sl/run --nivel c -- supabase start   # aplica todas as migrations do zero (E00-S36: sempre pelo runner)
 # 2. Suíte E2E (aplica e2e-infra/seed-e2e.sql e roda o Playwright)
 apps/web/e2e-infra/rodar-e2e-local.sh                 # suíte inteira
 apps/web/e2e-infra/rodar-e2e-local.sh e2e/kits.spec.ts   # um spec (args vão ao playwright)

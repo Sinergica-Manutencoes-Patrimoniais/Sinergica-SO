@@ -53,9 +53,9 @@ pre-push:
       # da branch afeta, em paralelo, com o tempo de cada um. Todos: `node scripts/gates-estaticos.mjs --tudo`.
       run: node scripts/gates-estaticos.mjs
     gitleaks:
-      run: gitleaks detect --source . --no-banner --redact --exit-code 1
-      skip:
-        - run: "! command -v gitleaks"
+      # E00-S36: versão fixada em .tool-versions (8.18.4, a mesma da CI), só nos commits do push
+      # (~0,1 s; o histórico inteiro leva ~30 s e a CI já varre). Sem o binário: aviso, não bloqueia.
+      run: node scripts/sl/ferramentas.mjs --exec gitleaks -- detect --source . --no-banner --redact --exit-code 1 --log-opts="origin/main..HEAD"
 
 # Gate completo, espelho da CI (pnpm run ci:local). Não é hook git: só roda sob demanda.
 ci:
@@ -73,8 +73,6 @@ ci:
       run: pnpm run build
     testes:
       run: pnpm test
-    # Secret scanning é best-effort local (o gate bloqueante é o da CI); só roda se instalado:
+    # Secret scanning no histórico inteiro, com a versão fixada (E00-S36); sem o binário, avisa.
     gitleaks:
-      run: gitleaks detect --source . --no-banner --redact --exit-code 1
-      skip:
-        - run: "! command -v gitleaks"
+      run: node scripts/sl/ferramentas.mjs --exec gitleaks -- detect --source . --no-banner --redact --exit-code 1

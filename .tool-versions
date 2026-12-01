@@ -1,0 +1,10 @@
+# E00-S36 — versões fixadas das ferramentas da validação local (formato asdf/mise).
+# `node scripts/sl/ferramentas.mjs` baixa (com checksum) as que faltam para ~/.cache/sl-tools e
+# recusa rodar com versão divergente. Mudar aqui = mudar junto com a CI (.github/workflows/ci.yml).
+#   supabase 2.114.0 — o mesmo do job db-tests (2.115–2.119 têm o bug 25P01, supabase/cli#6347)
+#   deno     — a CI usa v2.x; aqui fica a última 2.x verificada
+#   gitleaks 8.18.4 — o mesmo do passo "Secret scanning" da CI
+nodejs 22
+supabase 2.114.0
+deno 2.9.8
+gitleaks 8.18.4

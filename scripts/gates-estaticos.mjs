@@ -13,9 +13,10 @@
 //   opções: --base <ref> (padrão origin/main) · --sem-fetch · --listar (só mostra o que rodaria)
 import { spawn } from "node:child_process";
 import { availableParallelism } from "node:os";
-import { readdirSync } from "node:fs";
+import { existsSync, globSync, readdirSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { arquivosDaBranch, buscarBase, existeRef, opcoesBase } from "./_git-base.mjs";
+import { binarioFixado, lerFixadas } from "./sl/ferramentas.mjs";
 
 const META_SEGUNDOS = 60;
 
@@ -62,7 +63,22 @@ export const GATES = [
   { id: "story-id", script: "check-story-id.mjs", args: ["--sem-fetch"], quando: SEMPRE, motivo: "ID de story contra a origin/main (E00-S35)" },
 ];
 
-const MUDA_TUDO = /^(scripts\/(gates-estaticos|_git-base)\.mjs|lefthook\.yml|package\.json)$/;
+const FUNCOES = /^(supabase\/functions\/|deno\.(json|jsonc|lock)$|\.tool-versions$)/;
+
+/**
+ * E00-S36 — `deno check` + `deno test` só das Edge Functions afetadas (classe 11: só rodava na CI).
+ * `_shared`, `_template` ou config do deno mudou → todas. Retorna os alvos ou null (nada afetado).
+ */
+export function alvosDeno(arquivos, { tudo = false } = {}) {
+  const tocadas = arquivos.filter((f) => FUNCOES.test(f));
+  if (!tudo && tocadas.length === 0) return null;
+  const todas = tudo || tocadas.some((f) => /^(supabase\/functions\/(_shared|_template)\/|deno\.)/.test(f) || /^supabase\/functions\/[^/]+$/.test(f) || f === ".tool-versions");
+  if (todas) return { check: ["supabase/functions/*/index.ts"], test: ["supabase/functions"] };
+  const dirs = [...new Set(tocadas.map((f) => f.split("/")[2]))].sort();
+  return { check: dirs.map((d) => `supabase/functions/${d}/index.ts`), test: dirs.map((d) => `supabase/functions/${d}`) };
+}
+
+const MUDA_TUDO = /^(scripts\/(gates-estaticos|_git-base)\.mjs|scripts\/sl\/ferramentas\.mjs|\.tool-versions|lefthook\.yml|package\.json)$/;
 
 /**
  * Decide o que roda. Gate roda se: --tudo, ou é SEMPRE, ou o diff toca o padrão dele, ou o
@@ -126,7 +142,7 @@ async function main() {
   const { rodar, pular, testesDeScripts } = selecionar(arquivos, { tudo: forcarTudo });
 
   const titulo = forcarTudo ? "todos" : `${arquivos.length} arquivo(s) mudado(s) desde a merge-base com ${base}`;
-  console.log(`Gates estáticos (E00-S35) — ${titulo}`);
+  console.log(`Gates estáticos — ${titulo}`);
   if (argv.includes("--listar")) {
     for (const g of rodar) console.log(`  rodaria  ${g.id}`);
     for (const g of pular) console.log(`  pularia  ${g.id}`);
@@ -134,11 +150,38 @@ async function main() {
     return;
   }
 
-  const env = { ...process.env, SL_SEM_FETCH: "1", FORCE_COLOR: "0" };
+  const env = { ...process.env, SL_SEM_FETCH: "1", FORCE_COLOR: "0", NO_COLOR: "1" };
   const tarefas = rodar.map((g) => () => executar(g.id, process.execPath, [`scripts/${g.script}`, ...(g.args ?? [])], env));
   if (testesDeScripts) {
-    const testes = readdirSync("scripts").filter((n) => n.endsWith(".test.mjs")).map((n) => `scripts/${n}`);
+    const testes = ["scripts", "scripts/sl"].flatMap((d) =>
+      readdirSync(d).filter((n) => n.endsWith(".test.mjs")).map((n) => `${d}/${n}`),
+    );
     tarefas.push(() => executar("testes-dos-scripts", process.execPath, ["--test", ...testes], env));
+  }
+  const deno = alvosDeno(arquivos, { tudo: forcarTudo });
+  const avisos = [];
+  if (deno) {
+    const bin = binarioFixado("deno", lerFixadas());
+    const check = deno.check.flatMap((g) => (g.includes("*") ? globSync(g) : [g])).filter((f) => existsSync(f));
+    const testar = deno.test.filter((d) => existsSync(d));
+    if (!bin) {
+      avisos.push("deno-functions pulado: deno fixado não instalado (node scripts/sl/ferramentas.mjs --instalar)");
+    } else if (check.length || testar.length) {
+      // --no-lock: o deno.lock do repo é de outra versão do deno; reescrevê-lo no hook sujaria a árvore.
+      const comum = ["--node-modules-dir=auto", "--no-lock"];
+      const passos = [];
+      if (check.length) passos.push([bin, "check", ...comum, ...check]);
+      if (testar.length) passos.push([bin, "test", ...comum, "--permit-no-files", "--allow-env", "--allow-net", ...testar]);
+      tarefas.push(async () => {
+        let ultimo = { id: "deno-functions", ok: true, segundos: 0, saida: "" };
+        for (const [cmd, ...args] of passos) {
+          const r = await executar("deno-functions", cmd, args, env);
+          ultimo = { ...r, segundos: ultimo.segundos + r.segundos, saida: ultimo.saida + r.saida };
+          if (!r.ok) break;
+        }
+        return ultimo;
+      });
+    }
   }
   const limite = Math.max(2, Math.min(8, availableParallelism() - 1));
   const resultados = await emParalelo(tarefas, limite);
@@ -149,6 +192,7 @@ async function main() {
   }
   for (const g of pular) console.log(`  – ${g.id.padEnd(largura)}  pulado (o diff não toca ${area(g.quando)})`);
 
+  for (const a of avisos) console.log(`  ⚠ ${a}`);
   const falhas = resultados.filter((r) => !r.ok);
   for (const r of falhas) {
     console.log(`\n── ✗ ${r.id} ${"─".repeat(Math.max(0, 60 - r.id.length))}`);

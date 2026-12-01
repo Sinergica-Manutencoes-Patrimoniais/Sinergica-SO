@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# E00-S36 — shim do Supabase CLI para tudo que roda via scripts/sl/run (e o pre-push).
+# 1. trava anti-produção (scripts/sl/guarda-ambiente.mjs --supabase <args>): ambiente com
+#    credencial/ref de produção ou comando remoto (db push, functions deploy, --linked…) → recusa;
+# 2. executa a versão FIXADA em .tool-versions (~/.cache/sl-tools), nunca a do sistema.
+set -euo pipefail
+AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RAIZ="$(cd "$AQUI/../../.." && pwd)"
+node "$RAIZ/scripts/sl/guarda-ambiente.mjs" --supabase "$@"
+VERSAO="$(awk '$1=="supabase"{print $2}' "$RAIZ/.tool-versions")"
+BIN="${SL_TOOLS_DIR:-$HOME/.cache/sl-tools}/supabase/$VERSAO/supabase"
+if [[ ! -x "$BIN" ]]; then
+  echo "✗ supabase $VERSAO (fixado em .tool-versions) não instalado. Rode: node scripts/sl/ferramentas.mjs --instalar" >&2
+  exit 1
+fi
+exec "$BIN" "$@"

@@ -112,6 +112,33 @@ Sem rede, os checks contra a main usam a cópia local da `origin/main` e avisam.
 mesmos scripts (job `qualidade`), então o vermelho do push é o vermelho do PR. `db-tests` (pgTAP
 com Docker) continua só na CI.
 
+### Ferramentas fixadas e trava anti-produção (E00-S36)
+
+```bash
+pnpm ferramentas                       # baixa Supabase CLI, deno e gitleaks nas versões de .tool-versions
+scripts/sl/run -- supabase status      # qualquer comando local passa pelo runner
+scripts/sl/run --nivel b -- <comando>  # nível com container: entra na fila da VM
+```
+
+- **`.tool-versions`** fixa as versões da CI (Supabase CLI 2.114.0, gitleaks 8.18.4, deno 2.x). Os
+  binários vão para `~/.cache/sl-tools/<ferramenta>/<versão>/`, baixados do release oficial com o
+  SHA-256 conferido; nada é instalado no sistema. Com o deno instalado, o pre-push roda `deno check`
+  e `deno test` **só das Edge Functions afetadas** (`_shared` ou `deno.json` mudou → todas); com o
+  gitleaks, varre os commits do push.
+- **`scripts/sl/run`** é a porta de entrada de tudo que roda local: (1) recusa o ambiente que tiver
+  `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, qualquer valor com o ref de produção (inclusive
+  dentro da chave anon) ou URL de banco/API não local; (2) põe na frente do PATH as ferramentas fixadas
+  e o **shim `supabase`**, que recusa `db push`, `functions deploy`, `secrets`, `migration repair`,
+  `link`, `--linked`, `--db-url` remoto e os subcomandos que usam o projeto vinculado por padrão
+  (`db dump`, `inspect`, `gen`… sem `--local`); só um humano num terminal libera, com
+  `SL_PERMITIR_REMOTO=1`; (3) nos níveis com container (`--nivel b|c|d`), espera vaga no **semáforo
+  global da VM** (2 por vez, todos os projetos, `~/.cache/sl-locks/`), na trava do projeto e em
+  memória livre ≥ 3 GB, por até 15 min, e aborta com mensagem em vez de seguir sem trava; (4) roda
+  com prioridade baixa (`nice`, `ionice`).
+- **Trava única:** subir/derrubar a pilha (`supabase start/stop/db reset/test db`), E2E e o nível b
+  passam todos pelo runner (`scripts/sl/run --nivel c -- supabase start`). A trava ad hoc
+  `/tmp/sinergica-supabase.lock` deixou de valer.
+
 ## Como contribuir (processo obrigatório)
 
 Este projeto segue **SDD (Spec-Driven Development)** com múltiplas sessões/pessoas trabalhando em
