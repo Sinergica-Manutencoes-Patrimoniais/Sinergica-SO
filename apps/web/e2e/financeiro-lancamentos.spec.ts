@@ -1,6 +1,6 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -39,7 +39,7 @@ test("cria contrato, gera recebível do mês e dá baixa em contas a receber", a
   await expect(page.getByRole("heading", { name: "Contratos" })).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole("button", { name: "Novo contrato" }).click();
-  const modal = page.locator(".modal-backdrop");
+  const modal = page.getByRole("dialog");
   await modal.getByLabel("Cliente *").selectOption({ index: 1 });
   await modal.getByPlaceholder("0,00").fill("300,00");
   await modal.getByLabel("Descrição").fill(descricaoContrato);
@@ -113,7 +113,7 @@ test("cria despesa fixa, gera previsto e vê em contas a pagar", async ({ page }
   });
 
   await page.getByRole("button", { name: "Nova despesa fixa" }).click();
-  const modal = page.locator(".modal-backdrop");
+  const modal = page.getByRole("dialog");
   await modal.getByPlaceholder("Aluguel").fill(descricaoDespesa);
   await modal.getByPlaceholder("0,00").fill("120,00");
   await modal.getByLabel("Categoria *").selectOption({ index: 1 });
@@ -152,7 +152,7 @@ test("cadastra custo de funcionário e vê rentabilidade sem erro", async ({ pag
   const vigenteDesde = new Date(2020, 0, 1 + (Date.now() % 3000)).toISOString().slice(0, 10);
 
   await page.getByRole("button", { name: "Novo custo" }).click();
-  const modal = page.locator(".modal-backdrop");
+  const modal = page.getByRole("dialog");
   await modal.getByLabel("Funcionário *").selectOption({ index: 1 });
   await modal.getByPlaceholder("0,00").fill("4400,00");
   await modal.getByLabel("Vigente desde *").fill(vigenteDesde);
@@ -216,7 +216,7 @@ test("cria lançamento previsto, filtra e dá baixa", async ({ page }) => {
   // <select> aninhado dentro do <label> faz o texto do label incluir as <option> (ex.:
   // "Status *PrevistoRealizado") — getByLabel com exact:true nunca bate num select; usar
   // substring (exact:false, default) funciona porque "Status *" é prefixo único do texto real.
-  const modal = page.locator(".modal-backdrop");
+  const modal = page.getByRole("dialog");
   await modal.getByPlaceholder("0,00").fill("150,00");
   await modal.getByLabel("Status *").selectOption("previsto");
   await modal.getByLabel("Vencimento *", { exact: true }).fill("2026-12-31");
@@ -243,10 +243,12 @@ test("cria lançamento previsto, filtra e dá baixa", async ({ page }) => {
   await page.getByLabel("Status").selectOption("");
   await expect(linha.getByText("Realizado", { exact: true })).toBeVisible({ timeout: 10_000 });
 
-  // estorno reverte para previsto de novo — handler do confirm() nativo precisa estar registrado
-  // ANTES do clique, senão o diálogo já é auto-dismissado pelo Playwright.
-  page.once("dialog", (dialog) => dialog.accept());
+  // estorno reverte para previsto de novo. E00-S32: a confirmação era um `confirm()` nativo; hoje
+  // é o dialog "Estornar a baixa".
   await linha.getByRole("button", { name: "Estornar baixa" }).click();
+  const dialogoEstorno = page.getByRole("dialog", { name: "Estornar a baixa" });
+  await dialogoEstorno.getByRole("button", { name: "Estornar", exact: true }).click();
+  await expect(dialogoEstorno).toBeHidden({ timeout: 10_000 });
   await expect(linha.getByText("Previsto", { exact: true })).toBeVisible({ timeout: 10_000 });
 });
 
@@ -261,7 +263,7 @@ test("anexa comprovante e corrige valor de lançamento realizado", async ({ page
   await expect(page.getByRole("heading", { name: "Lançamentos" })).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole("button", { name: "Novo lançamento" }).click();
-  const modal = page.locator(".modal-backdrop");
+  const modal = page.getByRole("dialog");
   await modal.getByPlaceholder("0,00").fill("80,00");
   await modal.getByLabel("Categoria *").selectOption({ label: "Tarifas e juros bancários" });
   await modal.locator("textarea").fill(descricao);
@@ -278,37 +280,36 @@ test("anexa comprovante e corrige valor de lançamento realizado", async ({ page
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4 teste e2e"),
   });
-  await expect(linha.getByRole("button", { name: "Ver comprovante" })).toBeVisible({
-    timeout: 10_000,
-  });
-
-  // PDF fake (bytes inválidos) pode disparar download em vez de navegação no popup — em vez de
-  // depender do comportamento de renderização do browser, valida a própria chamada de geração da
-  // signed URL (é isso que a RLS do bucket privado está protegendo).
-  const [signResponse] = await Promise.all([
+  // E00-S32: "Ver comprovante" (signed URL do Storage aberta em popup) virou "Baixar comprovante":
+  // o arquivo passa pela Edge Function `financeiro-comprovante-seguro` (que confere a permissão no
+  // servidor) e é salvo como download. Valida a resposta da função e o download de fato.
+  const baixar = linha.getByRole("button", { name: "Baixar comprovante" });
+  await expect(baixar).toBeVisible({ timeout: 10_000 });
+  const [respostaComprovante, download] = await Promise.all([
     page.waitForResponse(
       (r) =>
-        r.url().includes("/storage/v1/object/sign/financeiro-comprovantes/") &&
+        r.url().includes("/functions/v1/financeiro-comprovante-seguro") &&
         r.request().method() === "POST",
     ),
-    linha.getByRole("button", { name: "Ver comprovante" }).click(),
+    page.waitForEvent("download"),
+    baixar.click(),
   ]);
-  expect(signResponse.status()).toBe(200);
-  for (const p of page.context().pages()) {
-    if (p !== page) await p.close();
-  }
+  expect(respostaComprovante.status()).toBe(200);
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
 
   // AC-2: corrige o valor — muda pra R$ 999,00, fica registrado em lancamentos_eventos
   await linha.getByRole("button", { name: "Corrigir" }).click();
-  const corrigirModal = page.locator(".modal-backdrop");
+  const corrigirModal = page.getByRole("dialog");
   await corrigirModal.getByPlaceholder("0,00").fill("999,00");
   await corrigirModal.getByRole("button", { name: "Salvar correção" }).click();
   await expect(corrigirModal).toBeHidden({ timeout: 10_000 });
   await expect(linha.getByText("R$ 999,00", { exact: true })).toBeVisible({ timeout: 10_000 });
 
-  // AC-2: exclui o lançamento realizado (auditoria antes de apagar) — some da lista
-  page.once("dialog", (dialog) => dialog.accept());
+  // AC-2: exclui o lançamento realizado (auditoria antes de apagar) — some da lista. E00-S32: a
+  // confirmação era um `confirm()` nativo; hoje é o dialog "Excluir lançamento realizado".
   await linha.getByRole("button", { name: "Excluir" }).click();
+  const dialogoExcluir = page.getByRole("dialog", { name: "Excluir lançamento realizado" });
+  await dialogoExcluir.getByRole("button", { name: "Excluir", exact: true }).click();
   await expect(page.getByText(descricao, { exact: true })).toBeHidden({ timeout: 10_000 });
 });
 
@@ -336,7 +337,7 @@ test("transferência entre contas move o saldo de origem pra destino", async ({ 
   await expect(page.getByText(nomeDestino, { exact: true })).toBeVisible({ timeout: 10_000 });
 
   await page.getByRole("button", { name: "Transferência" }).click();
-  const modal = page.locator(".modal-backdrop");
+  const modal = page.getByRole("dialog");
   await modal.getByLabel("Conta de origem *").selectOption({ label: nomeOrigem });
   await modal.getByLabel("Conta de destino *").selectOption({ label: nomeDestino });
   await modal.getByPlaceholder("0,00").fill("50,00");
@@ -361,7 +362,7 @@ test("cria, edita e desativa ponto da régua de cobrança", async ({ page }) => 
   const mensagem = `[TESTE E2E] Olá {{cliente}}, R$ {{valor}} vence em {{vencimento}} — ${Date.now()}`;
 
   await page.getByRole("button", { name: "Novo ponto" }).click();
-  const modal = page.locator(".modal-backdrop");
+  const modal = page.getByRole("dialog");
   await modal.locator('input[type="number"]').fill("-3");
   await modal.getByLabel("Canal *").selectOption("whatsapp");
   await modal.locator("textarea").fill(mensagem);
@@ -374,7 +375,7 @@ test("cria, edita e desativa ponto da régua de cobrança", async ({ page }) => 
 
   // edita pra D+7 / e-mail
   await linha.getByRole("button", { name: "Editar" }).click();
-  const editModal = page.locator(".modal-backdrop");
+  const editModal = page.getByRole("dialog");
   await editModal.locator('input[type="number"]').fill("7");
   await editModal.getByLabel("Canal *").selectOption("email");
   await editModal.getByRole("button", { name: "Salvar" }).click();
@@ -382,9 +383,12 @@ test("cria, edita e desativa ponto da régua de cobrança", async ({ page }) => 
   await expect(linha.getByText("D+7", { exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(linha.getByText("E-mail", { exact: true })).toBeVisible();
 
-  // desativa — status muda pra "Inativo", ponto continua na lista (histórico)
-  page.once("dialog", (dialog) => dialog.accept());
+  // desativa — status muda pra "Inativo", ponto continua na lista (histórico). E00-S32: a
+  // confirmação era um `confirm()` nativo; hoje é o dialog "Desativar o ponto …".
   await linha.getByRole("button", { name: "Desativar" }).click();
+  const dialogoDesativar = page.getByRole("dialog", { name: /Desativar o ponto/ });
+  await dialogoDesativar.getByRole("button", { name: "Desativar", exact: true }).click();
+  await expect(dialogoDesativar).toBeHidden({ timeout: 10_000 });
   await expect(linha.getByText("Inativo", { exact: true })).toBeVisible({ timeout: 10_000 });
 });
 
@@ -400,8 +404,9 @@ test("emitir cobrança sem integração Mercado Pago ativa mostra erro claro", a
   await expect(page.getByRole("heading", { name: "Contratos" })).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole("button", { name: "Novo contrato" }).click();
-  const modal = page.locator(".modal-backdrop");
-  await modal.getByLabel("Cliente *").selectOption({ index: 1 });
+  const modal = page.getByRole("dialog");
+  // E00-S32: cliente fictício do seed com e-mail de contato (a emissão o exige).
+  await modal.getByLabel("Cliente *").selectOption({ label: "Condomínio Fictício Alfa (E2E)" });
   await modal.getByPlaceholder("0,00").fill("400,00");
   await modal.getByLabel("Descrição").fill(descricaoContrato);
   await modal.getByRole("button", { name: "Salvar" }).click();
@@ -424,7 +429,7 @@ test("emitir cobrança sem integração Mercado Pago ativa mostra erro claro", a
   const linha = page.locator("div", { hasText: "R$ 400,00" }).last();
   await linha.getByRole("button", { name: "Cobrança" }).click();
 
-  const cobrancaModal = page.locator(".modal-backdrop");
+  const cobrancaModal = page.getByRole("dialog");
   await expect(cobrancaModal.getByRole("heading", { name: /Cobrança/ })).toBeVisible({
     timeout: 10_000,
   });
@@ -437,7 +442,12 @@ test("emitir cobrança sem integração Mercado Pago ativa mostra erro claro", a
   // (Netlify), o mesmo clique bateria a Edge Function de verdade e mostraria o `detail` do
   // problem+json (ex.: "Integração Mercado Pago não está ativa") via `erroDetalhado` no adapter —
   // por isso o teste aceita as duas mensagens possíveis, não finge que uma cobrança foi emitida.
-  await expect(cobrancaModal.getByText(/não|Failed to send/i)).toBeVisible({ timeout: 15_000 });
+  // E00-S32: contra o Supabase local a Edge Function roda de verdade (sem o CORS de produção). O
+  // cliente fictício do seed tem e-mail de contato, então a recusa é a da integração inativa —
+  // nunca o código PIX.
+  await expect(
+    cobrancaModal.getByText("Integração Mercado Pago não está ativa", { exact: false }),
+  ).toBeVisible({ timeout: 15_000 });
   await expect(cobrancaModal.getByText("Código PIX (copia e cola)")).toHaveCount(0);
 });
 
@@ -493,18 +503,26 @@ test("fecha e reabre um mês (competência antiga, nunca o mês atual)", async (
       .isVisible()
       .catch(() => false)
   ) {
-    page.once("dialog", (dialog) => dialog.accept("reset de estado do teste e2e"));
-    await linha.getByRole("button", { name: "Reabrir" }).click();
-    await expect(linha.getByText("Aberto", { exact: true })).toBeVisible({ timeout: 10_000 });
+    await reabrirMes(page, linha, "reset de estado do teste e2e");
   }
 
   await linha.getByRole("button", { name: "Fechar mês" }).click();
   await expect(linha.getByText("Fechado", { exact: true })).toBeVisible({ timeout: 10_000 });
 
-  page.once("dialog", (dialog) => dialog.accept("[TESTE E2E] ajuste retroativo"));
-  await linha.getByRole("button", { name: "Reabrir" }).click();
-  await expect(linha.getByText("Aberto", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await reabrirMes(page, linha, "[TESTE E2E] ajuste retroativo");
 });
+
+// E00-S32: o motivo da reabertura era um `window.prompt`; hoje é o dialog "Reabrir mês", que não
+// deixa confirmar sem motivo (o motivo vai para a auditoria do fechamento).
+async function reabrirMes(page: Page, linha: Locator, motivo: string): Promise<void> {
+  await linha.getByRole("button", { name: "Reabrir" }).click();
+  const dialogo = page.getByRole("dialog", { name: "Reabrir mês" });
+  await expect(dialogo.getByRole("button", { name: "Reabrir mês" })).toBeDisabled();
+  await dialogo.getByLabel(/Motivo da reabertura/).fill(motivo);
+  await dialogo.getByRole("button", { name: "Reabrir mês" }).click();
+  await expect(dialogo).toBeHidden({ timeout: 10_000 });
+  await expect(linha.getByText("Aberto", { exact: true })).toBeVisible({ timeout: 10_000 });
+}
 
 // E04-S11 AC-1: exporta CSV (client-side, mesma fonte da tela de Lançamentos).
 test("exporta CSV de lançamentos", async ({ page }) => {
