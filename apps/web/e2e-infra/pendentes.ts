@@ -11,6 +11,8 @@
  * - `dado-local`: precisa de dado que o banco local ainda não tem (fictício, a criar).
  * - `ambiente`: depende de integração externa (Edge Function/Auvo) indisponível no local.
  * - `a-confirmar`: falha na tela; sem evidência de dependência de produção, causa a apurar.
+ * - `defeito`: o teste está atualizado e falha por defeito real do produto, reportado à parte
+ *   (E00-S32 AC-5). Volta quando o defeito for corrigido; a asserção não é afrouxada.
  *
  * Ao corrigir um teste, tire a linha daqui: ele volta sozinho para a suíte padrão.
  */
@@ -20,7 +22,8 @@ export type CategoriaPendente =
   | "producao"
   | "dado-local"
   | "ambiente"
-  | "a-confirmar";
+  | "a-confirmar"
+  | "defeito";
 
 export interface TestePendente {
   arquivo: string;
@@ -37,39 +40,13 @@ export const TESTES_PENDENTES: TestePendente[] = [
     categoria: "producao",
     motivo: "busca o cliente real 'Portal Recantos de Rimini'",
   },
-  {
-    arquivo: "ordens-servico-kanban-status.spec.ts",
-    categoria: "producao",
-    motivo: "move a OS real 'CH-0061 / teste titulo' no Kanban",
-  },
-  {
-    arquivo: "manual-pcm.spec.ts",
-    teste: "AC-5: ajuda contextual do 360 e dos cadastros chega aos roteiros sem salvar",
-    categoria: "producao",
-    motivo: "exige a fixture E2E_CLIENTE_360_NOME_A (cliente de produção)",
-  },
 
   // ── desatualizados: a tela mudou ──
   {
-    arquivo: "kits.spec.ts",
-    categoria: "desatualizado",
-    motivo: "campo 'Quantidade total' não existe mais no formulário de ferramenta",
-  },
-  {
-    arquivo: "refinamento-ux.spec.ts",
-    teste: "Ferramentas: histórico de unidade abre e mostra o rótulo da unidade",
-    categoria: "desatualizado",
-    motivo: "campo 'Quantidade total' não existe mais no formulário de ferramenta",
-  },
-  {
     arquivo: "backlog-gut.spec.ts",
-    categoria: "desatualizado",
-    motivo: "botão 'Novo item de backlog' não existe mais (Operação tem Novo Chamado/Nova OS)",
-  },
-  {
-    arquivo: "backlog-pre-triagem.spec.ts",
-    categoria: "desatualizado",
-    motivo: "botão 'Novo item de backlog' não existe mais",
+    categoria: "defeito",
+    motivo:
+      "defeito de produto (E00-S32): o tooltip da fila do Backlog não mostra a Observação; resumoParaOrdem (operacao-queries.ts) zera descricao/observacao desde 705c0ae8 (E01-S145). Seletor do botão já atualizado",
   },
   {
     arquivo: "arvore-ativos.spec.ts",
@@ -110,49 +87,9 @@ export const TESTES_PENDENTES: TestePendente[] = [
     motivo: "nome da marcação editada aparece 2 vezes (strict mode)",
   },
   {
-    arquivo: "kanban-colunas.spec.ts",
-    categoria: "desatualizado",
-    motivo:
-      "filtro padrão 'Ativos' esconde a coluna Cancelado; coluna Preventiva não está entre Corretiva e Planejamento",
-  },
-  {
-    arquivo: "nav-pcm-reorg.spec.ts",
-    categoria: "desatualizado",
-    motivo: "o menu do PCM ainda tem 'Preventivas'; o spec espera que não tenha",
-  },
-  {
-    arquivo: "apontamento-horas-visualizacoes.spec.ts",
-    categoria: "dado-local",
-    motivo: "sem apontamentos no período ('Sem dados no período'); precisa de horas fictícias",
-  },
-  {
-    arquivo: "refinamento-ux.spec.ts",
-    teste: "OS: expandir abre modal grande, fecha por X e por Esc",
-    categoria: "dado-local",
-    motivo: "pressupõe uma OS já existente na lista; o banco local começa vazio",
-  },
-  {
     arquivo: "assessment.spec.ts",
     categoria: "ambiente",
     motivo: "importação de questionário chama Edge Function/Auvo; local devolve non-2xx genérico",
-  },
-  {
-    arquivo: "chamados.spec.ts",
-    teste: "cria Chamado, gera OS a partir dele e o histórico continua acessível",
-    categoria: "a-confirmar",
-    motivo: "'Confirmar' de Gerar OS fica desabilitado (falta campo novo obrigatório ou dado)",
-  },
-  {
-    arquivo: "chamados.spec.ts",
-    teste: "bloqueia 'Enviar ao backlog' sem GUT completo e libera após preencher",
-    categoria: "a-confirmar",
-    motivo: "'Confirmar' fica desabilitado (mesma causa do teste acima)",
-  },
-  {
-    arquivo: "ordens-servico.spec.ts",
-    teste: "cria OS, abre detalhe e edita",
-    categoria: "a-confirmar",
-    motivo: "botão 'Criar OS' não aparece após 'Nova OS' (formulário mudou)",
   },
   {
     arquivo: "importacao-estrutura.spec.ts",

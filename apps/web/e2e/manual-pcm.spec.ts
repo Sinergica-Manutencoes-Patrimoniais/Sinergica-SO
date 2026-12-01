@@ -56,9 +56,9 @@ test("AC-5: ajuda contextual do 360 e dos cadastros chega aos roteiros sem salva
   page,
 }) => {
   test.setTimeout(60_000);
-  const nomeCliente = process.env.E2E_CLIENTE_360_NOME_A;
-  if (!nomeCliente)
-    throw new Error("Configure a fixture E2E_CLIENTE_360_NOME_A para conferir a ajuda no 360.");
+  // E00-S32: cliente fictício do `e2e-infra/seed-e2e.sql` (antes, fixture de produção
+  // E2E_CLIENTE_360_NOME_A). O teste só abre telas e modais, sem salvar.
+  const nomeCliente = "Condomínio Fictício Alfa (E2E)";
 
   await page.goto("/");
   await page.getByRole("button", { name: "PCM · Operação", exact: true }).first().click();

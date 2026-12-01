@@ -17,7 +17,7 @@ test("Backlog: item nasce sem Chamado, Confirmar chamado promove pra CH-XXXX rea
     timeout: 15_000,
   });
 
-  await page.getByRole("button", { name: "Novo item de backlog" }).click();
+  await page.getByRole("button", { name: "Cadastrar OS para o backlog" }).click();
   await expect(page.getByRole("heading", { name: "Nova Ordem de Serviço" })).toBeVisible();
 
   const clienteSelect = page.locator("div:has(> span:text-is('Cliente *')) select");
@@ -31,7 +31,9 @@ test("Backlog: item nasce sem Chamado, Confirmar chamado promove pra CH-XXXX rea
   });
 
   await page.getByPlaceholder("Buscar por número, cliente ou título").fill(titulo);
-  const linha = page.getByRole("row", { name: new RegExp(titulo.replace(/[[\]]/g, "\\$&")) });
+  // E00-S32: a fila do Backlog deixou de ser tabela; cada item é um elemento role=button cujo
+  // nome inclui o título (os botões internos, "Confirmar chamado"/"Descartar", não).
+  const linha = page.getByRole("button", { name: new RegExp(titulo.replace(/[[\]]/g, "\\$&")) });
   await expect(linha).toBeVisible({ timeout: 10_000 });
   await expect(linha.getByText("Aguardando triagem")).toBeVisible();
   await expect(linha.getByRole("button", { name: "Confirmar chamado" })).toBeVisible();
