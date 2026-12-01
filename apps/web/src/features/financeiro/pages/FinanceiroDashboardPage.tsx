@@ -2,6 +2,7 @@ import { Skeleton } from "@sinergica/ui";
 import { RefreshCw, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { usePermissoes } from "../../../app/permissoes-context";
+import { formatarDataBr } from "../../../lib/data-br";
 import { listarCategorias } from "../application/categorias";
 import { obterProjecaoCaixa } from "../application/contas-pagar";
 import { listarAgingRecebiveis } from "../application/contratos";
@@ -188,8 +189,7 @@ export function FinanceiroDashboardPage() {
         <h4 className="mb-3 text-body font-semibold text-ink">Projeção de caixa</h4>
         {pontoNegativo && (
           <p className="mb-3 rounded-md border border-danger-line bg-danger-soft px-3 py-2 text-body font-semibold text-danger">
-            Saldo projetado fica negativo em{" "}
-            {new Date(pontoNegativo.dataLimite).toLocaleDateString("pt-BR")} (+
+            Saldo projetado fica negativo em {formatarDataBr(pontoNegativo.dataLimite)} (+
             {pontoNegativo.diasHorizonte}d)
           </p>
         )}
@@ -204,9 +204,7 @@ export function FinanceiroDashboardPage() {
               >
                 R$ {centavosParaReais(p.saldoProjetadoCentavos)}
               </p>
-              <p className="mt-0.5 text-micro text-ink-3">
-                {new Date(p.dataLimite).toLocaleDateString("pt-BR")}
-              </p>
+              <p className="mt-0.5 text-micro text-ink-3">{formatarDataBr(p.dataLimite)}</p>
             </div>
           ))}
         </div>

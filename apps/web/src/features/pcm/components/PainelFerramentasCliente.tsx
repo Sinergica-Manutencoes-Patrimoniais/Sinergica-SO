@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { useFormularioSujo } from "../../../app/use-formulario-sujo";
+import { formatarDataBr } from "../../../lib/data-br";
 import {
   useAlocarFerramenta,
   useDevolverFerramenta,
@@ -179,7 +180,7 @@ export function PainelFerramentasCliente({
               <div className="min-w-0">
                 <p className="truncate text-body font-medium text-ink">{alocacao.ferramentaNome}</p>
                 <p className="mt-0.5 text-caption text-ink-3">
-                  Alocada em {new Date(alocacao.alocadaEm).toLocaleDateString("pt-BR")}
+                  Alocada em {formatarDataBr(alocacao.alocadaEm)}
                 </p>
               </div>
               {temEscrita && user && (
@@ -200,8 +201,8 @@ export function PainelFerramentasCliente({
             <div key={alocacao.id} className="px-5 py-3 opacity-60">
               <p className="truncate text-body text-ink-2">{alocacao.ferramentaNome}</p>
               <p className="mt-0.5 text-caption text-ink-3">
-                {new Date(alocacao.alocadaEm).toLocaleDateString("pt-BR")} até{" "}
-                {alocacao.devolvidaEm && new Date(alocacao.devolvidaEm).toLocaleDateString("pt-BR")}
+                {formatarDataBr(alocacao.alocadaEm)} até{" "}
+                {alocacao.devolvidaEm && formatarDataBr(alocacao.devolvidaEm)}
               </p>
             </div>
           ))}

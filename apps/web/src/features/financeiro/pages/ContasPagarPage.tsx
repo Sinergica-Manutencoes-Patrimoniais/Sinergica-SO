@@ -3,7 +3,7 @@ import { AlertCircle, Pencil, Plus, RefreshCw, Wallet, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
-import { dataIsoLocal } from "../../../lib/data-br";
+import { dataIsoLocal, formatarDataBr } from "../../../lib/data-br";
 import { listarCategorias } from "../application/categorias";
 import { listarContas } from "../application/contas";
 import {
@@ -253,7 +253,7 @@ export function ContasPagarPage() {
                         {item.descricao ?? "Pagável"}
                       </p>
                       <p className="text-caption text-ink-3">
-                        Vence {new Date(item.dataVencimento).toLocaleDateString("pt-BR")}
+                        Vence {formatarDataBr(item.dataVencimento)}
                         {item.diasAtraso > 0 && ` · ${item.diasAtraso}d de atraso`}
                       </p>
                     </div>

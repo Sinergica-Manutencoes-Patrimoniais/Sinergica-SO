@@ -12,7 +12,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
-import { dataIsoLocal } from "../../../lib/data-br";
+import { dataIsoLocal, formatarCompetenciaBr } from "../../../lib/data-br";
 import { listarCategorias } from "../application/categorias";
 import { listarContas } from "../application/contas";
 import type { ClienteOpcao, FiltroLancamentos } from "../application/financeiro-gateway";
@@ -403,11 +403,7 @@ function LancamentosPageContexto() {
             {
               chave: "competencia",
               cabecalho: "Competência",
-              render: (lancamento) =>
-                new Date(lancamento.dataCompetencia).toLocaleDateString("pt-BR", {
-                  month: "2-digit",
-                  year: "numeric",
-                }),
+              render: (lancamento) => formatarCompetenciaBr(lancamento.dataCompetencia),
             },
             {
               chave: "tipo",

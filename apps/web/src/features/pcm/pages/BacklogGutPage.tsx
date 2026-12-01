@@ -3,6 +3,7 @@ import { Plus, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
+import { formatarDataBr } from "../../../lib/data-br";
 import { confirmarChamadoBacklog } from "../application/abrir-ordem-servico";
 import {
   alterarStatusOrdemServico,
@@ -465,7 +466,7 @@ export function BacklogGutPage({
                     <p className="mt-1 text-micro text-ink-3">
                       {ordem.tecnicoNome ?? "sem técnico"}
                       {ordem.dataAgendada
-                        ? ` · prevista ${new Date(ordem.dataAgendada).toLocaleDateString("pt-BR")}`
+                        ? ` · prevista ${formatarDataBr(ordem.dataAgendada)}`
                         : ""}
                     </p>
                   </div>

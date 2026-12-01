@@ -2,6 +2,7 @@ import { Button, Skeleton } from "@sinergica/ui";
 import { ExternalLink, Puzzle, RefreshCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
+import { formatarDataBr } from "../../../lib/data-br";
 import {
   useCadastroSistema,
   useComponentesSistema,
@@ -24,6 +25,8 @@ import { DrawerDetalheAtivo } from "./DrawerDetalheAtivo";
 
 function dataBr(valor: string | null | undefined, comHora = false): string {
   if (!valor) return "—";
+  // Coluna date (vencimento, próximo vencimento) é dia de calendário: sem passar pelo fuso.
+  if (!comHora) return formatarDataBr(valor);
   const data = new Date(valor);
   if (Number.isNaN(data.getTime())) return "—";
   return new Intl.DateTimeFormat("pt-BR", {

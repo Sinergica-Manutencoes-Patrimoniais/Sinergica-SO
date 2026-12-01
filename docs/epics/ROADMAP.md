@@ -247,11 +247,12 @@ _7 concluídas no histórico · maior ID usado: E03-S14_
 | E03-S07 | Contratos | Claude (sessão Lucas) | Implementado (2026-08-11). Migrations 0… | [spec](../../specs/E03-S07-contratos/spec.md) |
 
 ### E04 — Financeiro
-_12 concluídas no histórico · maior ID usado: E04-S13_
+_12 concluídas no histórico · maior ID usado: E04-S14_
 
 | ID | Título | Owner | Status | Spec |
 |----|--------|-------|--------|------|
 | E04-S02 | Import de extrato OFX — parser puro (fixtures reais), dedupe por FITID, regras de classif… | Claude (sessão Lucas) | Implementado e em produção (2026-07-21)… | [spec](../../specs/E04-S02-import-ofx/spec.md) |
+| E04-S14 | Data civil exibida sem parse por fuso (competência do dia 1º aparecia como mês anterior) | Claude (worker Devinho, 01/12) | PR draft aberto (2026-12-01) — fix de exibição + `scripts/check-data-civil.mjs` no CI | — (bug, sem spec) |
 
 ### E05 — Operação · Estoque
 _0 concluídas no histórico · maior ID usado: E05-S00_

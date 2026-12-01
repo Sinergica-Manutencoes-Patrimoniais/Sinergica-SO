@@ -1796,11 +1796,6 @@ function PainelMemoriaResumo({ clienteId }: { clienteId: string }) {
 }
 
 function formatarData(data: string): string {
-  const d = new Date(data);
-  if (Number.isNaN(d.getTime())) return data;
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(d);
+  // dataVistoria e periodoInicio/Fim podem ser coluna date: dia de calendário, sem fuso.
+  return formatarDataBr(data);
 }
