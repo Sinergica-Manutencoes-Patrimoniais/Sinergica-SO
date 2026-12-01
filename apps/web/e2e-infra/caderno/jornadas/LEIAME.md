@@ -1,0 +1,37 @@
+---
+name: "apps-web-e2e-infra-caderno-jornadas-leiame-md"
+description: "Documento Sinérgica SO: jornadas condicionais da pilha local do caderno (gates e flags só locais, E00-S34)"
+alwaysApply: false
+---
+
+# Jornadas condicionais da pilha do caderno
+
+Cada jornada tem dois arquivos, aplicados só na pilha local `sso-caderno`:
+
+- `<nome>.gates`: gates de banco abertos (`update … set habilitado = true`).
+- `<nome>.flags`: flags `VITE_*` ligadas no app local (somam-se às do `netlify.toml`).
+
+`rodada.gates` entra sempre (gates que produção já abriu fora de migration).
+
+Como as listas foram geradas (01/12/2026, main b0415d91): para cada pasta de tela
+(`apps/web/src/features/pcm/interfaces/<pasta>`), as flags são todas as `VITE_SSO_*` citadas na pasta, e
+os gates são todos os `*_gate` citados no código das RPCs que a pasta chama, com fecho transitivo de
+até 4 níveis por nome de função (catálogo `pg_proc` de um banco com as migrations da main). Ficam
+de fora os gates que produzem efeito externo: `t24_produtor`, `t24_cancelamento`, `outbox`,
+`reserva_equipment`, `_sync_`. Mesmo os que entraram não alcançam integração: Vault vazio, sem
+credenciais, edge-runtime desligado.
+
+| Jornada | Pastas de origem | Casos |
+|---|---|---|
+| estrutura | estrutura-tecnica, codigos-publicos | EST-01 (visão por local), EST-02 (QR, códigos) |
+| levantamento | levantamentos, importacao-plano | EST-03, INT-01 |
+| backlog | pendencias-tecnicas + os 9 gates do E2E isolado (seed-backlog-e2e.sql) | BKL-01, BKL-02, PLN-02 (cartão) |
+| plano | plano-manutencao, calendario-contratual | PLN-01, PMO-01 |
+| retorno | retorno-campo | PLN-02 |
+| chamado-1n | chamados-os + jornada `chamado-multiplas-os` | OS-02 (Chamado com escopo restante), OS-03 |
+| visita | visitas, capacidade-agenda | VIS-01, VIS-02, VIS-03 |
+| despesas | despesas-visita | DSP-01 |
+
+Abrir uma jornada aqui **não** é decisão de ativação em produção: é o "ambiente isolado" que o
+caderno pede para os casos Condicionais. Só a jornada `backlog` foi exercitada por E2E; as demais
+estão abertas, não provadas (ver MAPA.md).

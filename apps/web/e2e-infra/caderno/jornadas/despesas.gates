@@ -1,0 +1,8 @@
+pcm.conferencia_despesa_gate
+pcm.sso_consulta_realizacao_despesa_gate
+pcm.sso_correcao_despesa_gate
+pcm.sso_correcao_ingestao_gate
+pcm.sso_ingestao_comprovante_gate
+pcm.sso_recibo_correcao_mediada_gate
+pcm.sso_resumo_despesa_gate
+pcm.sso_upload_comprovante_gate

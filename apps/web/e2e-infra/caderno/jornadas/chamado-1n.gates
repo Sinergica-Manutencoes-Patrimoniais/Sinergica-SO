@@ -1,0 +1,12 @@
+pcm.chamado_os_gate
+pcm.sso_cancelamento_chamado_gate
+pcm.sso_canonicalizacao_chamado_gate
+pcm.sso_continuacao_os_parcela_gate
+pcm.sso_criacao_os_mediada_gate
+pcm.sso_devolucao_demanda_gate
+pcm.sso_diagnostico_continuacao_devolvida_gate
+pcm.sso_encerramento_chamado_gate
+pcm.sso_guarda_multiplas_os_gate
+pcm.sso_leitura_os_chamado_gate
+pcm.sso_quadro_chamados_gate
+pcm.sso_reabrir_chamado_gate
