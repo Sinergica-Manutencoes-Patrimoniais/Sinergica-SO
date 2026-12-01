@@ -6,6 +6,18 @@
 
 export const CODIGO_SESSAO_REVOGADA = "sessao_revogada";
 
+export const MENSAGEM_SESSAO_REVOGADA =
+  "Seu acesso foi revogado por um administrador. Fale com a gestão se precisar voltar.";
+
+/** Erro do PostgREST/supabase-js que indica sessão revogada (código vem no corpo do 401). */
+export function erroIndicaRevogacao(erro: unknown): boolean {
+  return (
+    typeof erro === "object" &&
+    erro !== null &&
+    (erro as { code?: unknown }).code === CODIGO_SESSAO_REVOGADA
+  );
+}
+
 type Ouvinte = () => void;
 const ouvintes = new Set<Ouvinte>();
 

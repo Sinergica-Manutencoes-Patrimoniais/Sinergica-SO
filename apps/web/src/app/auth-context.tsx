@@ -10,13 +10,12 @@ import { signIn } from "../features/auth/application/sign-in";
 import { signOut } from "../features/auth/application/sign-out";
 import { type UsuarioAutenticado, mesmoUsuario } from "../features/auth/domain/role";
 import {
-  encerrarSessaoLocal,
+  encerrarSessaoRevogada,
   supabaseAuthAdapter,
 } from "../features/auth/infrastructure/supabase-auth-adapter";
-import { aoSessaoRevogada } from "../lib/sessao-revogada";
+import { MENSAGEM_SESSAO_REVOGADA, aoSessaoRevogada } from "../lib/sessao-revogada";
 
-export const MENSAGEM_SESSAO_REVOGADA =
-  "Seu acesso foi revogado por um administrador. Fale com a gestão se precisar voltar.";
+export { MENSAGEM_SESSAO_REVOGADA };
 
 export type StatusSessao = "carregando" | "autenticado" | "nao-autenticado";
 
@@ -136,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       aplicarUsuario(null);
       setStatus("nao-autenticado");
       setErroSessao(MENSAGEM_SESSAO_REVOGADA);
-      void encerrarSessaoLocal().catch(() => undefined);
+      void encerrarSessaoRevogada().catch(() => undefined);
     });
 
     return () => {

@@ -44,6 +44,7 @@ Achado do caderno do Fabrício: a parte 1 não encerrava a sessão e a maioria d
 | 10 | Migration `1922`: carimbo `sessoes_revogadas_em`, trigger apaga `auth.sessions`, trava de UPDATE cru, `public.sso_verificar_sessao` como `pgrst.db_pre_request` | AC-1, AC-2, AC-3, AC-6, AC-7 | `npx supabase@2.114.0 test db supabase/tests/E00-S27_encerra_sessao_gate_request.test.sql` | **done** — 20/20 |
 | 11 | Front: `fetch` do client reconhece 401 `sessao_revogada`; `AuthProvider` derruba a sessão local, limpa cache e explica no login | AC-1, AC-5 | `cd apps/web && pnpm vitest run src/lib/sessao-revogada.test.ts src/app/auth-cache-seguranca.test.tsx` | **done** |
 | 12 | Prova HTTP + Chromium em stack local, com contraprova (gate desligado → falha detectada) | AC-1, AC-2, AC-3, AC-7 | `node apps/web/e2e/e00-s27-revogacao/jornada.mjs` (variáveis no cabeçalho) | **done** — 21/21; sem gate: 15/21 |
+| 13 | Revisão adversarial (PASS, sem alto/médio) — incorporados: pgTAP confere o `pgrst.db_pre_request` do `authenticator`; gate falha fechado para JWT com `user_role` sem linha em `config.usuarios`; login de desativado mostra a mensagem de revogado e encerra a sessão nova no servidor (`signOut` global); runbook `runbooks/revogacao-sessao.md` | AC-1, AC-7 | pgTAP acima (23) + `pnpm vitest run src/features/auth src/app/auth-cache-seguranca.test.tsx` | **done** |
 
 Cliente-síndico: mesma regra, nada além. Síndico ativo não muda; síndico desativado perde a sessão.
 Pendência que fica: Storage e Realtime fora do gate (SEC-004).

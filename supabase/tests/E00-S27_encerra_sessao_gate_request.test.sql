@@ -3,7 +3,7 @@
 -- request (public.sso_verificar_sessao, pre-request do PostgREST) nega o MESMO JWT ainda válido;
 -- usuário ativo, síndico ativo, anon e service_role passam (contraprova).
 begin;
-select plan(20);
+select plan(23);
 
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values
  ('e0027100-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','s27b-superadmin@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now()),
@@ -34,6 +34,8 @@ insert into jwt_s27b values
  ('sindico',      json_build_object('sub','e0027100-0000-4000-8000-000000000003','role','authenticated','user_role','cliente-sindico','iat',extract(epoch from now())::bigint - 60)::text),
  ('sem_perfil',   json_build_object('sub','e0027100-0000-4000-8000-000000000004','role','authenticated','iat',extract(epoch from now())::bigint - 60)::text),
  ('superadmin',   json_build_object('sub','e0027100-0000-4000-8000-000000000001','role','authenticated','user_role','superadmin','iat',extract(epoch from now())::bigint - 60)::text),
+ ('papel_nulo',   json_build_object('sub','e0027100-0000-4000-8000-000000000004','role','authenticated','user_role',null,'iat',extract(epoch from now())::bigint - 60)::text),
+ ('perfil_apagado', json_build_object('sub','e0027100-0000-4000-8000-000000000005','role','authenticated','user_role','superadmin','iat',extract(epoch from now())::bigint - 60)::text),
  ('anon',         '{"role":"anon"}'),
  ('service',      '{"role":"service_role"}');
 
@@ -103,6 +105,25 @@ select set_config('request.jwt.claims',json_build_object('sub','e0027100-0000-40
 set local role authenticated;
 select lives_ok($$select public.sso_verificar_sessao()$$,'login novo depois de reativar passa');
 reset role;
+
+-- Revisão adversarial: JWT com papel carimbado e SEM linha em config.usuarios (perfil apagado
+-- depois do login) falha fechado; o token do hook para quem nunca teve perfil (papel nulo) passa.
+select set_config('request.jwt.claims',(select claims from jwt_s27b where nome='perfil_apagado'),true);
+set local role authenticated;
+select throws_like($$select public.sso_verificar_sessao()$$,'%sessao_revogada%','perfil apagado com user_role carimbado no JWT é negado (falha fechado)');
+reset role;
+select set_config('request.jwt.claims',(select claims from jwt_s27b where nome='papel_nulo'),true);
+set local role authenticated;
+select lives_ok($$select public.sso_verificar_sessao()$$,'sem perfil e user_role nulo (como o hook emite): nada a revogar, passa');
+reset role;
+
+-- Revisão adversarial: o gate só existe se o PostgREST o chama. Um reset futuro de
+-- pgrst.db_pre_request desligaria tudo com a CI verde — este teste quebra nesse caso.
+select ok(
+  exists (select 1 from pg_roles r
+          where r.rolname = 'authenticator'
+            and 'pgrst.db_pre_request=public.sso_verificar_sessao' = any(r.rolconfig)),
+  'authenticator tem pgrst.db_pre_request = public.sso_verificar_sessao (gate ligado)');
 
 select * from finish();
 rollback;

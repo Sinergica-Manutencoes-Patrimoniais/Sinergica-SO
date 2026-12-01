@@ -22,7 +22,7 @@ vi.mock("../features/auth/application/sign-in", () => ({ signIn: mocks.entrar })
 vi.mock("../features/auth/application/sign-out", () => ({ signOut: mocks.sair }));
 vi.mock("../features/auth/infrastructure/supabase-auth-adapter", () => ({
   supabaseAuthAdapter: { onAuthStateChange: mocks.registrar, signOut: mocks.sairAdapter },
-  encerrarSessaoLocal: mocks.encerrarLocal,
+  encerrarSessaoRevogada: mocks.encerrarLocal,
 }));
 
 const a = { id: "A", email: "a@teste", nome: "A", papel: "superadmin" as const };

@@ -93,8 +93,10 @@ create trigger usuarios_encerra_sessao_ao_desativar
 -- 4. Gate por request. Fica em `public` de propósito: o PostgREST chama o pre-request já no papel
 -- do request, e `anon` não tem USAGE em `config` — em `config`, todo request anônimo quebraria
 -- (achado do pgTAP). Exposta como RPC é inofensiva: só devolve void ou o mesmo 401.
--- Só olha JWT de usuário (`role = authenticated`); anon e service_role passam sem consulta. Usuário sem linha em config.usuarios não tem o que revogar (o hook já
--- emite user_role nulo para ele).
+-- Só olha JWT de usuário (`role = authenticated`); anon e service_role passam sem consulta.
+-- Sem linha em config.usuarios: JWT com `user_role` carimbado é negado (perfil apagado depois
+-- do login — falha fechado, achado da revisão adversarial); sem `user_role` passa, porque o
+-- hook só emite papel nulo para quem não tem perfil e esse token não concede nada.
 create or replace function public.sso_verificar_sessao()
 returns void language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -111,7 +113,10 @@ begin
   select u.ativo, u.sessoes_revogadas_em into v_ativo, v_revogadas_em
     from config.usuarios u where u.user_id = v_uid;
   if not found then
-    return;
+    if coalesce(v_claims ->> 'user_role', '') = '' then
+      return;
+    end if;
+    v_ativo := false;
   end if;
   v_iat := to_timestamp(nullif(v_claims ->> 'iat', '')::double precision);
   if not v_ativo
