@@ -148,8 +148,10 @@ test("cadastra custo de funcionário e vê rentabilidade sem erro", async ({ pag
     timeout: 15_000,
   });
 
-  // vigente_desde varia por execução (unique funcionario_id+vigente_desde) pra reruns não colidirem
-  const vigenteDesde = new Date(2020, 0, 1 + (Date.now() % 3000)).toISOString().slice(0, 10);
+  // vigente_desde varia por execução (unique funcionario_id+vigente_desde) pra reruns não colidirem.
+  // E00-S32: sempre no passado — com `% 3000` dias a data podia cair em 2027/2028, a tela mostrava
+  // "Sem custo vigente" e o "/hora" não aparecia (falha intermitente). 2000 dias = até mid-2025.
+  const vigenteDesde = new Date(2020, 0, 1 + (Date.now() % 2000)).toISOString().slice(0, 10);
 
   await page.getByRole("button", { name: "Novo custo" }).click();
   const modal = page.getByRole("dialog");
