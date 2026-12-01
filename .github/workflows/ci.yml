@@ -79,6 +79,9 @@ jobs:
           if [ -z "$alvos" ]; then echo "nenhuma Edge Function afetada"; exit 0; fi
           echo "deno check em $(echo $alvos | wc -w) função(ões)"
           deno check --node-modules-dir=auto $alvos
+      - name: Teste Deno não abre a porta 8000 ao importar index.ts (E00-S44)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/check-serve-importado.mjs
       - name: Testes Deno das Edge Functions (afetadas)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |

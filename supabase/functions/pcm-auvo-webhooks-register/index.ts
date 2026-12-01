@@ -98,98 +98,102 @@ export function descriptorsParaRegistrar(
   });
 }
 
-serve(async (req) => {
-  const cors = corsHeaders(req.headers.get("Origin"));
-  if (req.method === "OPTIONS") return new Response(null, { headers: cors, status: 204 });
+// Só serve quando é o ponto de entrada (no runtime). Importado por teste, não abre a porta 8000
+// (AddrInUse com outro deno de pé na VM); mesmo padrão de pcm-auvo-push e outras 7.
+if (import.meta.main) {
+  serve(async (req) => {
+    const cors = corsHeaders(req.headers.get("Origin"));
+    if (req.method === "OPTIONS") return new Response(null, { headers: cors, status: 204 });
 
-  const reqId = crypto.randomUUID().slice(0, 8);
-  const now = new Date().toISOString();
-  console.log(JSON.stringify({ ts: now, nivel: "info", fn: FN, reqId, method: req.method }));
+    const reqId = crypto.randomUUID().slice(0, 8);
+    const now = new Date().toISOString();
+    console.log(JSON.stringify({ ts: now, nivel: "info", fn: FN, reqId, method: req.method }));
 
-  try {
-    if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
-    requireServiceRole(req);
+    try {
+      if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
+      requireServiceRole(req);
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-    const serviceKey = getSupabaseServiceKey();
-    if (!supabaseUrl || !serviceKey) throw new HttpError(500, "Ambiente Supabase incompleto");
-    const targetUrl = `${supabaseUrl.replace(/\/$/, "")}/functions/v1/pcm-auvo-webhook`;
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = getSupabaseServiceKey();
+      if (!supabaseUrl || !serviceKey) throw new HttpError(500, "Ambiente Supabase incompleto");
+      const targetUrl = `${supabaseUrl.replace(/\/$/, "")}/functions/v1/pcm-auvo-webhook`;
 
-    const existing = await loadExistingWebhooks();
+      const existing = await loadExistingWebhooks();
 
-    // 1) Deleta qualquer webhook cuja URL não seja a atual — stale, independente de qual entidade
-    // for (é o problema real que causou o incidente: nenhum apontava pro projeto certo).
-    const stale = encontrarWebhooksStale(existing, targetUrl);
-    const deleted: Array<{ id: number; entity?: string; action?: string }> = [];
-    const deleteFailures: Array<{ id: number; error: string }> = [];
-    for (const webhook of stale) {
-      try {
-        await auvoDelete(`/webHooks/${webhook.id}`);
-        deleted.push({ id: webhook.id as number, entity: webhook.entity, action: webhook.action });
-      } catch (e) {
-        deleteFailures.push({ id: webhook.id as number, error: e instanceof Error ? e.message : String(e) });
-        console.error(JSON.stringify({ ts: now, nivel: "error", fn: FN, reqId, msg: "falha ao deletar webhook stale", id: webhook.id, entity: webhook.entity }));
-      }
-    }
-
-    // 2) Registra os descriptors do registry genérico + Task explícito (entity=4, fora do
-    // registry — ver comentário no topo). Reconsulta o estado atual (pós-delete) pra não duplicar
-    // o que sobrou íntegro.
-    const aindaExistentes = deleted.length > 0 ? await loadExistingWebhooks() : existing;
-    const descriptors = listEntities().map((entity) => getDescriptor(entity));
-    const paraRegistrar: Array<{ key: string; webhookEntity: number }> = [
-      ...descriptorsParaRegistrar(descriptors, aindaExistentes, targetUrl).map((d) => ({
-        key: d.key,
-        webhookEntity: d.webhookEntity as number,
-      })),
-    ];
-    const taskJaTemUrlCerta = aindaExistentes.some((webhook) =>
-      (webhook.entity === String(TASK_WEBHOOK_ENTITY) || webhook.entity === "Task") &&
-      normalizeUrl(webhook.urlResponse) === normalizeUrl(targetUrl)
-    );
-    if (!taskJaTemUrlCerta) {
-      paraRegistrar.push({ key: TASK_DESCRIPTOR_KEY, webhookEntity: TASK_WEBHOOK_ENTITY });
-    }
-    const jaTinhamUrlCerta = [
-      ...descriptors
-        .filter((d): d is AuvoEntityDescriptor<unknown, unknown> => d?.webhookEntity != null)
-        .filter((d) => !paraRegistrar.some((p) => p.key === d.key))
-        .map((d) => d.key),
-      ...(taskJaTemUrlCerta ? [TASK_DESCRIPTOR_KEY] : []),
-    ];
-
-    const registered: string[] = [];
-    const skipped: string[] = [...jaTinhamUrlCerta];
-
-    for (const item of paraRegistrar) {
-      try {
-        await auvoPost("/webhooks", {
-          entity: item.webhookEntity,
-          targetUrl,
-        });
-        registered.push(item.key);
-      } catch (e) {
-        if (e instanceof AuvoApiError && e.status === 400 && /already|registrad|existe/i.test(e.message)) {
-          skipped.push(item.key);
-          continue;
+      // 1) Deleta qualquer webhook cuja URL não seja a atual — stale, independente de qual entidade
+      // for (é o problema real que causou o incidente: nenhum apontava pro projeto certo).
+      const stale = encontrarWebhooksStale(existing, targetUrl);
+      const deleted: Array<{ id: number; entity?: string; action?: string }> = [];
+      const deleteFailures: Array<{ id: number; error: string }> = [];
+      for (const webhook of stale) {
+        try {
+          await auvoDelete(`/webHooks/${webhook.id}`);
+          deleted.push({ id: webhook.id as number, entity: webhook.entity, action: webhook.action });
+        } catch (e) {
+          deleteFailures.push({ id: webhook.id as number, error: e instanceof Error ? e.message : String(e) });
+          console.error(JSON.stringify({ ts: now, nivel: "error", fn: FN, reqId, msg: "falha ao deletar webhook stale", id: webhook.id, entity: webhook.entity }));
         }
-        throw e;
       }
-    }
 
-    const result = { ok: deleteFailures.length === 0, deleted, deleteFailures, registered, skipped };
-    console.log(JSON.stringify({ ts: now, nivel: "info", fn: FN, reqId, msg: "registro de webhooks concluído", ...result }));
-    return json(200, result, cors);
-  } catch (e) {
-    if (e instanceof HttpError) return problem(e.status, e.message, reqId, cors);
-    if (e instanceof AuvoApiError) {
-      console.error(JSON.stringify({ ts: now, nivel: "error", fn: FN, reqId, msg: "falha Auvo", status: e.status, requestId: e.requestId }));
-      return problem(502, `Auvo indisponível ou erro: ${e.message}`, reqId, cors);
+      // 2) Registra os descriptors do registry genérico + Task explícito (entity=4, fora do
+      // registry — ver comentário no topo). Reconsulta o estado atual (pós-delete) pra não duplicar
+      // o que sobrou íntegro.
+      const aindaExistentes = deleted.length > 0 ? await loadExistingWebhooks() : existing;
+      const descriptors = listEntities().map((entity) => getDescriptor(entity));
+      const paraRegistrar: Array<{ key: string; webhookEntity: number }> = [
+        ...descriptorsParaRegistrar(descriptors, aindaExistentes, targetUrl).map((d) => ({
+          key: d.key,
+          webhookEntity: d.webhookEntity as number,
+        })),
+      ];
+      const taskJaTemUrlCerta = aindaExistentes.some((webhook) =>
+        (webhook.entity === String(TASK_WEBHOOK_ENTITY) || webhook.entity === "Task") &&
+        normalizeUrl(webhook.urlResponse) === normalizeUrl(targetUrl)
+      );
+      if (!taskJaTemUrlCerta) {
+        paraRegistrar.push({ key: TASK_DESCRIPTOR_KEY, webhookEntity: TASK_WEBHOOK_ENTITY });
+      }
+      const jaTinhamUrlCerta = [
+        ...descriptors
+          .filter((d): d is AuvoEntityDescriptor<unknown, unknown> => d?.webhookEntity != null)
+          .filter((d) => !paraRegistrar.some((p) => p.key === d.key))
+          .map((d) => d.key),
+        ...(taskJaTemUrlCerta ? [TASK_DESCRIPTOR_KEY] : []),
+      ];
+
+      const registered: string[] = [];
+      const skipped: string[] = [...jaTinhamUrlCerta];
+
+      for (const item of paraRegistrar) {
+        try {
+          await auvoPost("/webhooks", {
+            entity: item.webhookEntity,
+            targetUrl,
+          });
+          registered.push(item.key);
+        } catch (e) {
+          if (e instanceof AuvoApiError && e.status === 400 && /already|registrad|existe/i.test(e.message)) {
+            skipped.push(item.key);
+            continue;
+          }
+          throw e;
+        }
+      }
+
+      const result = { ok: deleteFailures.length === 0, deleted, deleteFailures, registered, skipped };
+      console.log(JSON.stringify({ ts: now, nivel: "info", fn: FN, reqId, msg: "registro de webhooks concluído", ...result }));
+      return json(200, result, cors);
+    } catch (e) {
+      if (e instanceof HttpError) return problem(e.status, e.message, reqId, cors);
+      if (e instanceof AuvoApiError) {
+        console.error(JSON.stringify({ ts: now, nivel: "error", fn: FN, reqId, msg: "falha Auvo", status: e.status, requestId: e.requestId }));
+        return problem(502, `Auvo indisponível ou erro: ${e.message}`, reqId, cors);
+      }
+      console.error(JSON.stringify({ ts: now, nivel: "error", fn: FN, reqId, msg: "erro inesperado", detail: String(e) }));
+      return problem(500, "Erro interno", reqId, cors);
     }
-    console.error(JSON.stringify({ ts: now, nivel: "error", fn: FN, reqId, msg: "erro inesperado", detail: String(e) }));
-    return problem(500, "Erro interno", reqId, cors);
-  }
-});
+  });
+}
 
 async function loadExistingWebhooks(): Promise<ExistingWebhook[]> {
   try {
