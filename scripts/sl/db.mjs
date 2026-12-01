@@ -15,7 +15,7 @@
 //      delta), senão aplica do zero. cron.launch_active_jobs = off (nada de job local disparando);
 //   3. clona a referência (≈1 s), sobe só o Postgres e aplica SÓ as migrations novas da árvore
 //      mesclada com `supabase migration up` — a mesma regra de ordem da Integration;
-//   4. check-acoes-sso + check-jornadas-flags contra esse banco;
+//   4. check-acoes-sso + check-jornadas-flags + check-rpcs-sso contra esse banco;
 //   5. pgTAP seletivo: testes que a branch tocou + os que citam objetos das migrations novas
 //      (--completo: a suíte inteira, como a CI);
 //   6. derruba tudo (--manter deixa o banco de pé na porta 57322).
@@ -326,6 +326,7 @@ async function main() {
     const envBanco = { ...process.env, SUPABASE_DB_URL: urlBanco, PGHOST: "127.0.0.1", PGPORT: String(PORTA_DB), PGPASSWORD: "postgres", PGUSER: "postgres" };
     await passo("check-acoes-sso (ACOES_SSO do front = config.sso_acoes)", () => sh("node", ["scripts/check-acoes-sso.mjs"], { env: envBanco }));
     await passo("check-jornadas-flags (flags do registro existem no front)", () => sh("node", ["scripts/check-jornadas-flags.mjs"], { env: envBanco }));
+    await passo("check-rpcs-sso (RPC ambígua 42702; .rpc() do front sem GRANT)", () => sh("node", ["scripts/check-rpcs-sso.mjs"], { env: envBanco }));
 
     const dirTestes = join(trabalho, "supabase/tests");
     const testes = new Map(

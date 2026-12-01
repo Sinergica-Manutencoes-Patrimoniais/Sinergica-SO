@@ -27,6 +27,7 @@
     "arch:check": "depcruise apps/web/src --config .dependency-cruiser.cjs",
     "lint:migrations": "node scripts/lint-migrations.mjs",
     "check:jornadas-flags": "node scripts/check-jornadas-flags.mjs",
+    "check:rpcs-sso": "node --test scripts/check-rpcs-sso.test.mjs && node scripts/check-rpcs-sso.mjs",
     "ci:local": "lefthook run ci",
     "gates": "node scripts/gates-estaticos.mjs",
     "selo": "scripts/selo.sh",
