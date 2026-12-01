@@ -1,4 +1,4 @@
--- E00-S27_encerra_sessao_gate_request.test.sql — pgTAP (migration 1919, ADR-1707).
+-- E00-S27_encerra_sessao_gate_request.test.sql — pgTAP (migration 1922, ADR-1707).
 -- Prova: desativar encerra TODAS as sessões (auth.sessions + refresh tokens) e o gate por
 -- request (public.sso_verificar_sessao, pre-request do PostgREST) nega o MESMO JWT ainda válido;
 -- usuário ativo, síndico ativo, anon e service_role passam (contraprova).

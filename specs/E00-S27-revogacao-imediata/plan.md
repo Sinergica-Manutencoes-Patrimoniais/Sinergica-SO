@@ -49,7 +49,7 @@ formato exigiria mudar a migration só pra caber na UI). Idempotência própria 
 `sessionStorage`, mesmo padrão usado em outros componentes autônomos da sessão (ex.:
 `PromoverComposicao.tsx`). Teste novo em `Workspace.test.tsx` prova o caminho feliz.
 
-## Parte 2 — migration `1919_E00-S27_encerra_sessao_e_gate_por_request.sql` (ADR-1707)
+## Parte 2 — migration `1922_E00-S27_encerra_sessao_e_gate_por_request.sql` (ADR-1707)
 
 - `config.usuarios.sessoes_revogadas_em` + trigger `usuarios_encerra_sessao_ao_desativar` (true→false: carimba e `delete from auth.sessions`; audita `usuario.sessoes_encerradas`, ou `usuario.sessoes_nao_encerradas` se faltar privilégio).
 - Trigger `usuarios_ativo_so_por_comando`: `authenticated`/`anon` não mudam `ativo` nem o carimbo por UPDATE cru → `42501 use_sso_revogar_usuario`.

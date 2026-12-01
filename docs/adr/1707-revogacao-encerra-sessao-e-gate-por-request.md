@@ -63,4 +63,4 @@ agora vale também nas policies que confiavam no JWT. Não há regra nova para o
   passa pelo PostgREST) e Realtime aceitam o access token até expirar (≤ 1 h), sem renovação possível.
   Registrado em `docs/SECURITY_DEBT.md` (SEC-004).
 - `service_role` e `anon` nunca são afetados (integrações não caem por engano).
-- Reverso no cabeçalho de `1919_E00-S27_encerra_sessao_e_gate_por_request.sql`.
+- Reverso no cabeçalho de `1922_E00-S27_encerra_sessao_e_gate_por_request.sql`.
