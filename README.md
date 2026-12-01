@@ -139,6 +139,24 @@ scripts/sl/run --nivel b -- <comando>  # nível com container: entra na fila da 
   passam todos pelo runner (`scripts/sl/run --nivel c -- supabase start`). A trava ad hoc
   `/tmp/sinergica-supabase.lock` deixou de valer.
 
+### Pre-push rápido e selo antes do ready (E00-S38)
+
+- **pre-push** (`scripts/pre-push-rapido.mjs`): `tsc --noEmit --incremental` só dos pacotes afetados
+  (o `.tsbuildinfo` fica em `<pacote>/node_modules/.cache/` e tem cópia em `~/.cache/sl-tsc/` para
+  semear worktree nova) + `vitest related` com os arquivos do push. Medido: `tsc` do `apps/web` 99 s
+  do zero, 15 s incremental; `vitest related` de um arquivo 23 s. Mudança de dependência/config
+  recompila tudo e deixa os testes para o selo.
+- **selo** (`pnpm selo`): a bateria da CI na VM — gates `--tudo`, Biome com baseline, typecheck,
+  testes e build afetados, arquitetura, prévia fora do bundle e, se a branch mexe em `supabase/`, o
+  nível b com o pgTAP inteiro. Grava o SHA do HEAD em `.git/sinergica-selo`.
+- **`scripts/pr-pronto.sh`** tira o PR de draft só com o selo do HEAD, árvore limpa e HEAD publicado.
+- **Paralelismo pela carga**: `scripts/sl/run` exporta `SL_WORKERS` (núcleos livres / 2, mínimo 1);
+  vitest e turbo usam esse valor. Com load ≥ núcleos, 1 worker e uma tarefa por vez.
+- **Teste sob carga**: `findBy*`/`waitFor` desistem após 1 s de relógio; com a VM carregada a
+  cadeia de dados mockados não termina a tempo e o teste falha sem defeito. Use
+  `esperarElemento(() => screen.queryBy…)` / `esperarAte(cond)` de `apps/web/src/test-utils/esperar.ts`
+  (avançam o loop de eventos até o estado valer, sem prazo de relógio). Não aumente timeout.
+
 ### Banco local incremental — nível b (E00-S37)
 
 ```bash

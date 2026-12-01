@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { esperarAte } from "../../../test-utils/esperar";
 import type { OrdemServicoOperacional } from "../domain/ordens-servico";
 import { RelatorioClientePage } from "./RelatorioClientePage";
 
@@ -86,7 +87,7 @@ async function abrir() {
       <RelatorioClientePage />
     </QueryClientProvider>,
   );
-  await screen.findByRole("option", { name: "Condominio Alfa" });
+  await esperarAte(() => screen.queryByRole("option", { name: "Condominio Alfa" }) !== null);
   alterar("Cliente", "a");
   alterar("Início", "2026-11-01");
   alterar("Fim", "2026-11-26");
@@ -128,7 +129,7 @@ function capturarPdf() {
   return {
     downloads,
     async texto() {
-      await waitFor(() => expect(bytes).toBeDefined());
+      await esperarAte(() => bytes !== undefined);
       return textoPdf(bytes as Uint8Array);
     },
   };
@@ -150,7 +151,7 @@ describe("Relatório do Cliente", () => {
     const pdf = capturarPdf();
     await abrir();
     fireEvent.click(botao("Gerar relatório"));
-    await screen.findByText(/Inspecao recente/);
+    await esperarAte(() => screen.queryByText(/Inspecao recente/) !== null);
 
     alterar("Fim", "2026-11-20");
     expect(screen.queryByRole("article")).toBeNull();
@@ -160,7 +161,7 @@ describe("Relatório do Cliente", () => {
       screen.getByText("Gere o relatório com os filtros atuais para exportar ou publicar."),
     ).toBeVisible();
     fireEvent.click(botao("Gerar relatório"));
-    await screen.findByText(/Inspecao antiga/);
+    await esperarAte(() => screen.queryByText(/Inspecao antiga/) !== null);
     expect(screen.queryByText(/Inspecao recente/)).toBeNull();
 
     fireEvent.click(botao("Exportar PDF"));
@@ -179,7 +180,7 @@ describe("Relatório do Cliente", () => {
     const pdf = capturarPdf();
     await abrir();
     fireEvent.click(botao("Gerar relatório"));
-    await screen.findByText(/Inspecao antiga/);
+    await esperarAte(() => screen.queryByText(/Inspecao antiga/) !== null);
     expect(screen.queryByText(/Inspecao aberta/)).toBeNull();
     expect(screen.queryByText(/Inspecao Beta/)).toBeNull();
     fireEvent.click(botao("Exportar PDF"));
@@ -215,7 +216,7 @@ describe("Relatório do Cliente", () => {
       );
       await abrir();
       fireEvent.click(botao("Gerar relatório"));
-      await screen.findByText(/Vistoria preventiva/);
+      await esperarAte(() => screen.queryByText(/Vistoria preventiva/) !== null);
       expect(screen.getByText(/Foram realizados/)).toHaveTextContent(
         `Foram realizados ${total + 1} atendimento(s), incluindo ${total} preventiva(s).`,
       );

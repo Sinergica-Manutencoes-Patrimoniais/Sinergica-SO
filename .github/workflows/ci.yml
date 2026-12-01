@@ -54,7 +54,7 @@ jobs:
       - name: Numeração de migration e ID de story contra a base (E00-S35)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
-          node --test scripts/check-migrations-numeracao.test.mjs scripts/check-story-id.test.mjs scripts/gates-estaticos.test.mjs
+          node --test scripts/check-migrations-numeracao.test.mjs scripts/check-story-id.test.mjs scripts/gates-estaticos.test.mjs scripts/pre-push-rapido.test.mjs
           node scripts/check-migrations-numeracao.mjs --base "origin/${{ github.base_ref || 'main' }}" --sem-fetch
           node scripts/check-story-id.mjs --base "origin/${{ github.base_ref || 'main' }}" --sem-fetch
       # E00-S36 — trava anti-produção do runner local (shim supabase incluso) e .tool-versions
