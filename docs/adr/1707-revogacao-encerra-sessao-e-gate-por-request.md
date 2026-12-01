@@ -1,10 +1,10 @@
 ---
-name: "docs-adr-1706-revogacao-encerra-sessao-e-gate-por-request-md"
-description: "Documento Sinérgica SO: ADR-1706 — E00-S27 parte 2: desativar encerra as sessões e um gate por request (pre-request do PostgREST) nega JWT ainda válido"
+name: "docs-adr-1707-revogacao-encerra-sessao-e-gate-por-request-md"
+description: "Documento Sinérgica SO: ADR-1707 — E00-S27 parte 2: desativar encerra as sessões e um gate por request (pre-request do PostgREST) nega JWT ainda válido"
 alwaysApply: false
 ---
 
-# ADR-1706 — Desativar encerra a sessão e o banco nega no próximo request (E00-S27, parte 2)
+# ADR-1707 — Desativar encerra a sessão e o banco nega no próximo request (E00-S27, parte 2)
 
 **Status:** decidida (01/12/2026). Complementa a ADR-1691; não a substitui.
 
@@ -63,4 +63,4 @@ agora vale também nas policies que confiavam no JWT. Não há regra nova para o
   passa pelo PostgREST) e Realtime aceitam o access token até expirar (≤ 1 h), sem renovação possível.
   Registrado em `docs/SECURITY_DEBT.md` (SEC-004).
 - `service_role` e `anon` nunca são afetados (integrações não caem por engano).
-- Reverso no cabeçalho de `1918_E00-S27_encerra_sessao_e_gate_por_request.sql`.
+- Reverso no cabeçalho de `1920_E00-S27_encerra_sessao_e_gate_por_request.sql`.

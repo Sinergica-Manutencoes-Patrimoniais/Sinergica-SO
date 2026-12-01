@@ -1,4 +1,4 @@
-// E00-S27 — sessão revogada no servidor (ADR-1706).
+// E00-S27 — sessão revogada no servidor (ADR-1707).
 // O banco recusa todo request de usuário desativado com HTTP 401 e `code = "sessao_revogada"`
 // (`public.sso_verificar_sessao`, pre-request do PostgREST). Este fetch embrulha o do client
 // Supabase e avisa quem estiver ouvindo, para a UI encerrar a sessão local na mesma hora — a

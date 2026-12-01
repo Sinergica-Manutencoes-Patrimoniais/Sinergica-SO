@@ -1,4 +1,4 @@
--- E00-S27 — Revogação imediata, parte 2: encerra a sessão e nega já no próximo request (ADR-1706).
+-- E00-S27 — Revogação imediata, parte 2: encerra a sessão e nega já no próximo request (ADR-1707).
 --
 -- O que 1859 deixou aberto (caso ADM-01 do caderno do Fabrício, 01/12/2026):
 --  * `sso_revogar_usuario` grava `ativo=false`, mas não encerra a sessão: o refresh token segue

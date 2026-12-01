@@ -1,4 +1,4 @@
-// E00-S27 — prova ponta a ponta da revogação imediata (ADR-1706). SÓ em stack LOCAL descartável.
+// E00-S27 — prova ponta a ponta da revogação imediata (ADR-1707). SÓ em stack LOCAL descartável.
 //
 // Atores sintéticos com senha aleatória gerada aqui (nunca digitada em tela: a sessão é injetada
 // no localStorage). Nada toca produção, Auvo ou Atendimento.
