@@ -88,7 +88,10 @@ não há duas linhas para o mesmo par composição × Pendência.
 - e2e `apps/web/e2e/backlog-devolver-demanda-backlog.spec.ts` no ambiente isolado.
 - Em produção nada muda até a S8: gate fechado, flag `VITE_SSO_DEVOLVER_DEMANDA_BACKLOG_ENABLED`
   `"false"`. Para a jornada ficar utilizável: abrir `sso_devolucao_demanda_backlog_gate` além dos
-  gates da S8, e ligar a flag.
+  gates da S8, e ligar a flag. Achado no e2e: a lista "Composições de Backlog" só carrega pelo
+  ranking consistente (`sso_listar_composicoes_backlog`/0377 não tem grant), então a S8 também
+  precisa de `sso_ranking_consistente_gate` + `VITE_SSO_RANKING_BACKLOG_CONSISTENTE_ENABLED` e de
+  `sso_pendencias_sem_parcela_gate` (lista do "Liberar escopo").
 - Reversão (migration) só é segura enquanto a trilha estiver vazia (gate nunca aberto em produção):
   procedimento no cabeçalho da `1927`.
 - O "Item de Backlog" do operador passa a ser a **raiz** da linhagem; quem consumir composições para
