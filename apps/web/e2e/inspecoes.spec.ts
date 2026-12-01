@@ -15,6 +15,11 @@ function fieldInput(page: Page, label: string) {
 // E01-S73: reconstrução ABNT NBR 16747 — cabeçalho rico, tipo/checklist pré-carregando itens,
 // edição de cabeçalho e item (grau de risco, resultado "não aplicável"), exclusão de item (AC-1,
 // gap de RLS corrigido nesta story — antes não existia policy de DELETE em inspecao_itens).
+
+// E00-S32: jornada longa (cria cliente, estrutura, componentes…); sob carga da VM passava dos 30s
+// padrão e falhava onde o tempo acabasse. Só o tempo muda; as asserções são as mesmas.
+test.describe.configure({ timeout: 60_000 });
+
 test("cria tipo+checklist, cria inspeção com template pré-carregado, edita cabeçalho e item, exclui item", async ({
   page,
 }) => {
@@ -94,8 +99,13 @@ test("cria tipo+checklist, cria inspeção com template pré-carregado, edita ca
   });
 
   // 5. Excluir item (AC-1 — gap de RLS corrigido nesta story: antes não existia policy DELETE)
-  await itemCard.getByRole("button", { name: "Expandir detalhes" }).click();
+  // E00-S32: depois de salvar a edição o card continua expandido ("Recolher detalhes"), então só
+  // expande se estiver recolhido; e a exclusão agora confirma no dialog "Excluir item de inspeção".
+  const expandir = itemCard.getByRole("button", { name: "Expandir detalhes" });
+  if (await expandir.isVisible()) await expandir.click();
   await itemCard.getByRole("button", { name: "Excluir" }).click();
+  const dialogoExcluir = page.getByRole("dialog", { name: "Excluir item de inspeção" });
+  await dialogoExcluir.getByRole("button", { name: "Excluir", exact: true }).click();
   await expect(page.locator("article", { hasText: "Viga de sustentação" })).toHaveCount(0, {
     timeout: 10_000,
   });
