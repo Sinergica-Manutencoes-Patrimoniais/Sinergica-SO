@@ -155,14 +155,14 @@ select is(pcm.sso_declarar_evento_vinculo_parcela(gen_random_uuid(),pg_temp.id('
 select is((select parcela_id from pcm.sso_eventos_vinculo_parcela where pendencia_id=pg_temp.id('p1')),(select parcela_id from pcm.sso_backlog_parcelas where pendencia_id=pg_temp.id('p1') and devolvida_em is null),'0898 ativa: o evento aponta a parcela ATIVA, não a devolvida');
 select lives_ok($$select pcm.sso_inicializar_ciclo_backlog(gen_random_uuid(),pg_temp.id('cli'),pg_temp.id('p1'),'19340000-0000-4000-8000-000000000f01')$$,'1106 ativa: ciclo inicializa sobre o vínculo novo');
 select throws_ok($$select pcm.sso_devolver_demanda_backlog(gen_random_uuid(),pg_temp.id('cli'),pg_temp.id('ch2'),'adiar')$$,'23514','ciclo_backlog_existente','Chamado com ciclo de Backlog: devolução recusada (fora deste caminho)');
-select throws_ok($$insert into pcm.sso_ciclos_backlog(id,pendencia_id,cliente_id,composicao_id,chamado_id,parcela_id,legado_pendencia_id,estado)
-  select gen_random_uuid(),pendencia_id,cliente_id,composicao_id,chamado_id,parcela_id,pendencia_id,'concluido' from pcm.sso_backlog_parcelas where chamado_id=pg_temp.id('ch1')$$,
-  '23503','legado_pendencia_sem_vinculo_ativo','FK de ciclos virou trigger: legado só aponta vínculo ativo');
 
 -- B) Liberação INTEGRAL de c2 (p4) → CH3; devolução → SUCESSORA do Item original.
 select pcm.sso_liberar_escopo_backlog(gen_random_uuid(),pg_temp.id('cli'),pg_temp.id('c2'),pg_temp.rev(pg_temp.id('c2')),pg_temp.id('ch3'),'Aterramento',null);
 select is((select count(*)::int from pcm.sso_listar_pendencias_sem_parcela(pg_temp.id('c2'),null,100)),0,'0643 em uso (integral): nada sem parcela');
 insert into ids select 's2',(pcm.sso_devolver_demanda_backlog(gen_random_uuid(),pg_temp.id('cli'),pg_temp.id('ch3'),'Sem verba este mês')->>'composicaoDestinoId')::uuid;
+select throws_ok($$insert into pcm.sso_ciclos_backlog(id,pendencia_id,cliente_id,composicao_id,chamado_id,parcela_id,legado_pendencia_id,estado)
+  select gen_random_uuid(),pendencia_id,cliente_id,composicao_id,chamado_id,parcela_id,pendencia_id,'concluido' from pcm.sso_backlog_parcelas where chamado_id=pg_temp.id('ch3')$$,
+  '23503','legado_pendencia_sem_vinculo_ativo','FK de ciclos virou trigger: legado só aponta vínculo ativo');
 select is((select sucessora from pcm.sso_devolucoes_demanda_backlog where chamado_id=pg_temp.id('ch3')),true,'integral: Pendência vai para a sucessora (C fica histórica)');
 select is((select composicao_original_id from pcm.sso_backlog_composicoes where id=pg_temp.id('s2')),pg_temp.id('c2'),'sucessora aponta o Item original');
 select is((select array[gravidade,urgencia,tendencia]::int[] from pcm.sso_backlog_composicoes where id=pg_temp.id('s2')),array[3,4,5],'sucessora herda o GUTD do Item original');

@@ -349,6 +349,8 @@ grant execute on function pcm.sso_item_backlog_composicao(uuid, uuid) to authent
 -- pcm.sso_itens_para_vinculo_backlog (última definição: 0444_E01-S174_seletores_vinculo.sql)
 create or replace function pcm.sso_itens_para_vinculo_backlog(p_composicao_id uuid,p_tipo text,p_apos uuid,p_limite integer)
 returns table(id uuid,descricao text) language plpgsql stable security definer set search_path='' as $$
+-- 1927: a coluna de retorno "id" colidia com pcm.sso_backlog_composicoes.id (42702 em toda chamada desde a 0444).
+#variable_conflict use_column
 declare v_b pcm.sso_backlog_composicoes%rowtype;v_v pcm.sso_backlog_chamado_vinculos%rowtype;
 begin
   if p_composicao_id is null or p_tipo is null or p_tipo not in ('pendencia','parcela') or p_limite is null or p_limite not between 1 and 100 then raise exception 'parametros_invalidos' using errcode='22023'; end if;

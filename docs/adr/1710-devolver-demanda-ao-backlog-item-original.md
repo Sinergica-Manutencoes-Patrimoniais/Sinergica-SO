@@ -66,6 +66,8 @@ original**, fiel ao BKL-02 e ao I-3.
 parcela), `0646` (retirar da composição), `0653` (guarda e exceção da última Pendência), `0895`
 (dividir: composição vinculada e item indisponível), `0898` (histórico de vínculo), `1106`
 (inicializar ciclo), `0656` (composições vazias vinculadas: a liberada e devolvida não é anomalia).
+Achado no caminho: a `0444` falhava em toda chamada (`42702`, coluna de retorno `id` ambígua com a
+tabela) — nunca tinha sido exercitada por teste; a reescrita leva `#variable_conflict use_column`.
 `0441` não muda: o `insert` passa a valer pelo índice parcial. `0375` já olhava só
 `sso_backlog_pendencias`.
 
