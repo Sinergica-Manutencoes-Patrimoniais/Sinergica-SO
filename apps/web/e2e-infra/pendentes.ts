@@ -50,13 +50,6 @@ export const TESTES_PENDENTES: TestePendente[] = [
     motivo:
       "regressão da E01-S91: a marcação saiu do cabeçalho da Visão 360 no redesign da E01-S163 (commit f4a71152)",
   },
-  {
-    arquivo: "identificador-ativo.spec.ts",
-    teste: "Identificador: 2º componente do mesmo prefixo recebe o NN seguinte",
-    categoria: "defeito",
-    motivo:
-      "o 2º cadastro na mesma sessão volta a pedir as siglas já gravadas no 1º (prévia '—') até recarregar a página",
-  },
 ];
 
 function escaparRegex(s: string): string {
