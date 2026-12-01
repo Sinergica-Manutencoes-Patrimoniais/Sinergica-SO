@@ -351,7 +351,7 @@ async function main() {
     console.error(`\n✗ nível b: ${e instanceof Falha ? e.message : e.stack}`);
     process.exitCode = 1;
   } finally {
-    if (manter && !process.exitCode) {
+    if (manter) { // também na falha: é quando mais se precisa inspecionar o banco
       console.log(`  banco mantido de pé: postgresql://postgres:postgres@127.0.0.1:${PORTA_DB}/postgres (derrube: docker rm -f supabase_db_${PROJETO_TRABALHO})`);
     } else {
       derrubar(PROJETO_TRABALHO);

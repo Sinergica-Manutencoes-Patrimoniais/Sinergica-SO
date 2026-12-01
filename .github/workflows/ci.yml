@@ -167,6 +167,11 @@ jobs:
           node-version: "22"
       - name: Convenções de migration (DROP sem reverso, CREATE POLICY sem GRANT)
         run: node scripts/lint-migrations.mjs
+      # E00-S43 — policy de SELECT/ALL que chega a FOR SHARE/UPDATE quebra todo GET com 25006.
+      - name: Policy de leitura sem trava de linha (E00-S43)
+        run: |
+          node --test scripts/check-policy-readonly.test.mjs
+          node scripts/check-policy-readonly.mjs
 
   db-tests:
     # Roda migrations + pgTAP contra um Postgres local via Docker — runners do GitHub Actions já
