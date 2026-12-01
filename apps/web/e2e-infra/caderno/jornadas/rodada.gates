@@ -1,0 +1,6 @@
+# Gates que PRODUÇÃO já abriu fora de migration (netlify.toml + runbooks/ativacao-homologacao-2026-11.md).
+# Abertos sempre na pilha do caderno para o app local se comportar como o de produção.
+pcm.sso_consulta_estado_campo_gate
+pcm.sso_trechos_deslocamento_gate
+pcm.capacidade_agenda_tecnico_gate
+pcm.sso_eventos_materiais_mediados_gate
