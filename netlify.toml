@@ -43,6 +43,8 @@
   VITE_SSO_DEVOLVER_OS_DEMANDA_ENABLED = "false"
   # E01-S193 S4b: devolver ao Backlog o escopo do Chamado em Demanda. DESLIGADA até a S8.
   VITE_SSO_DEVOLVER_DEMANDA_BACKLOG_ENABLED = "false"
+  # E01-S193 S4b: lista de Composições de Backlog pelo ranking consistente (1111). DESLIGADA até a S8.
+  VITE_SSO_RANKING_BACKLOG_CONSISTENTE_ENABLED = "false"
   # E01-S190: navegacao agrupada em Trabalho, Gestao e Administracao (BL 013). LIGADA em
   # 24/11/2026 para a homologação. Desligar volta ao menu anterior, sem deploy de código.
   VITE_SSO_NAVEGACAO_POR_FUNCAO_ENABLED = "true"

@@ -59,7 +59,13 @@ async function liberar(page: Page, total: number, chaves: string[], titulo: stri
   await form.getByLabel("Motivo da liberação").fill("PCM escolheu liberar");
   await form.getByRole("checkbox", { name: /Confirmo a liberação/ }).check();
   await form.getByRole("button", { name: "Liberar escopo" }).click();
-  await expect(form).toContainText("criado em Demanda", { timeout: 30_000 });
+  // A confirmação na tela se perde: o form é remontado quando a revisão do Item muda (achado da
+  // S2, registrado no PR). A prova é o banco: o Chamado nasceu em Demanda.
+  await expect
+    .poll(() => sql(`select status from pcm.chamados where titulo='${titulo}'`), {
+      timeout: 30_000,
+    })
+    .toBe("demanda");
 }
 
 test("BKL-02 p.2: devolver o Chamado em Demanda ao Backlog leva a Pendência ao Item original e permite liberar de novo", async ({

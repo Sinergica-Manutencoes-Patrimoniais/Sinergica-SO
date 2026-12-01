@@ -20,6 +20,10 @@ export const FLAGS_BACKLOG_E2E = {
   VITE_SSO_DEVOLVER_OS_DEMANDA_ENABLED: "true",
   // S4b: devolver ao Backlog o escopo do Chamado em Demanda (T6).
   VITE_SSO_DEVOLVER_DEMANDA_BACKLOG_ENABLED: "true",
+  // S4b: a lista "Composições de Backlog" só carrega pelo ranking consistente (a RPC sem ranking,
+  // sso_listar_composicoes_backlog/0377, não tem grant para authenticated). Sem ela, "Liberar
+  // escopo" não é alcançável pela tela.
+  VITE_SSO_RANKING_BACKLOG_CONSISTENTE_ENABLED: "true",
 } as const;
 
 if (!process.env.E2E_BACKLOG_CLIENTE_ID) {
