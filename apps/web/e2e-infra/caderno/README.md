@@ -15,13 +15,20 @@ apps/web/e2e-infra/caderno/simular-retorno-auvo.sh "Ruído na porta" <chamado_id
 apps/web/e2e-infra/caderno/subir-caderno-local.sh --derrubar            # ao terminar
 ```
 
+Pré-requisito: CLI Supabase **2.x** (a 2.114.0 do CI). A 3.x recusa o `config.toml` do repo. Se a
+`supabase` do PATH for outra versão, passe `SUPABASE_BIN=/caminho/da/supabase-2.114.0`. Wrapper que
+injeta `SUPABASE_ACCESS_TOKEN` é recusado: nada aqui precisa de token.
+
 O script, em ordem:
-1. Recusa se outra sessão segura `/tmp/sinergica-supabase.lock`, se há outra pilha `supabase_*` de pé
-   ou se a carga de 1 min está ≥ 12.
+1. Segura `/tmp/sinergica-supabase-caderno.lock` (uma sessão por vez na pilha do caderno). Recusa se a
+   carga de 1 min estiver ≥ 12 ou a memória disponível ≤ 4 GB. Outras pilhas (E2E, shift-left) podem estar
+   de pé: esta tem project_id, portas e volumes próprios e nunca toca nelas.
 2. Monta `.caderno-local/supabase/` (fora do git) com `project_id = "sso-caderno"`, portas 574xx e
    links para `supabase/migrations` e `supabase/functions` da árvore. Sobe a pilha mínima (sem studio,
-   imgproxy, logflare, vector, supavisor, postgres-meta nem edge-runtime). O `supabase start` aplica
-   **todas as migrations da árvore do zero**. Se HEAD não for `origin/main`, o script avisa.
+   imgproxy, logflare, vector, supavisor, postgres-meta, realtime nem edge-runtime). O `supabase start`
+   aplica **todas as migrations da árvore do zero**. Se HEAD não for `origin/main`, o script avisa.
+   Sem realtime, telas que escutam mudanças ao vivo só atualizam ao recarregar. `CADERNO_REALTIME=1`
+   sobe o realtime e `CADERNO_EDGE=1` sobe o edge-runtime (INT-01).
 3. Passa pela trava anti-produção (`guarda-banco.ts`, a mesma da suíte E2E) e confere o rótulo do container.
 4. Aplica `seed-caderno.sql`, abre os gates de `jornadas/rodada.gates` e os das jornadas pedidas.
 5. Gera `.caderno-local/app.env` (URL e chave locais + flags do `netlify.toml` + flags das jornadas)

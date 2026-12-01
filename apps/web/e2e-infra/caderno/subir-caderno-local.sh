@@ -183,10 +183,11 @@ if [[ $APP -eq 1 ]]; then
   log "subindo o app em http://127.0.0.1:$PORTA_APP (log em $WORKDIR/app.log)…"
   # As variáveis do processo têm prioridade sobre os .env do Vite: o .env.local de produção não vale aqui.
   # 9>&-: o app não herda o lock da pilha. setsid: grupo próprio, parado por parar_app.
-  (cd "$RAIZ/apps/web" && set -a && . "$ENV_APP" && set +a && \
+  (
+    cd "$RAIZ/apps/web"; set -a; . "$ENV_APP"; set +a
     setsid sh -c 'echo $$ >"$1"; shift; exec "$@"' _ "$WORKDIR/app.pid" \
-      pnpm exec vite --host 127.0.0.1 --port "$PORTA_APP" --strictPort \
-      </dev/null >"$WORKDIR/app.log" 2>&1 9>&- &)
+      pnpm exec vite --host 127.0.0.1 --port "$PORTA_APP" --strictPort </dev/null >"$WORKDIR/app.log" 2>&1 &
+  ) 9>&-
 fi
 
 cat <<EOF

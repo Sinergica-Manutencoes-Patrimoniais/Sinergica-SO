@@ -49,7 +49,7 @@ OS e Chamados do Cliente A (criados como o Gestor PCM, fases pelo RPC do Kanban;
 
 Visitas do Cliente A: `…a1001` T (mista: preventiva + corretiva + levantamento, 9 h de estimativa numa janela de 8 h, equipe Ana + Bruno); `…a1002` agora+7 d (AUV-01 A); `…a1003` agora+12 h, `planejada` (AUV-01 B e "visita não confirmada" no Monitor); `…a1004` hoje 08–17 `em_execucao` (REL-01); `…a1005` T+2 d, natureza `extra` (VIS-02).
 
-Retorno de campo simulado (pelo mesmo processador do webhook, sem Auvo): "Fixar placa no hall" sem referência → OS + Chamado provisório (Campo a conciliar, tarefa órfã); "Ruído na porta" com referência ao Chamado `…c1020` → OS vinculada. Mais retornos: `simular-retorno-auvo.sh "Título" [chamado_id]`.
+Retorno de campo simulado (pelo mesmo processador do webhook, sem Auvo): "Fixar placa no hall" sem referência → OS + Chamado provisório (Campo a conciliar, tarefa órfã); "Ruído na porta" com referência ao Chamado `…c1020` → OS vinculada. Para repetir ao vivo com referência válida, use o Chamado `…c1021` (aberto, sem OS): `simular-retorno-auvo.sh "Ruído na porta da garagem" cade0000-0000-4000-8000-0000000c1021`. Chamado que já tem OS recusa a segunda (`novo_vinculo_exige_comando_chamado_os`, regra do 1:N).
 
 ## Casos
 
@@ -97,6 +97,28 @@ O que bloqueia as partes "Parcial" é sempre um destes motivos:
 1. **Sem Auvo de teste**: envio T−24, questionário de campo, horário externo, contingência efetiva, vínculo Equipment.
 2. **Regra ainda não construída ou com decisão pendente**: estado por item e quantidade parcial de material (P-07/P-08), sistema distribuído (E01-S176), encerramento integral do Chamado 1:N (E01-S167 US2).
 3. **Portal de proposta e de materiais**: flags fora das jornadas abertas.
+
+## O que foi provado na pilha (01/12/2026, main dd0dedff, CLI 2.114.0)
+
+- `subir-caderno-local.sh --reset --jornadas todas --app`: migrations do zero, massa aplicada, gates
+  abertos (rodada 4; estrutura 44, levantamento 60, backlog 63, plano 109, retorno 25, chamado-1n 12,
+  visita 33, despesas 8; nenhum pulado), app em :5181 apontando para `127.0.0.1:57421` (sem o ref de
+  produção) com as flags do `netlify.toml` + jornadas.
+- Login pela API local: as 9 contas entram.
+- Portal: Síndico A só vê OS do Cliente A (15); Síndico B só vê as do B (2).
+- Monitor T−24 (Gestor, Cliente A): `falha_envio`, `tarefa_orfa` e `visita_nao_confirmada`. Gestor no
+  Cliente B e Operador no A recebem `sem_acesso`. Campo a conciliar: "Fixar placa no hall".
+- OS-02 (em transação desfeita): Operador finaliza → `sem_acesso`; Gestor finaliza a OS em Validação
+  PCM; Gestor tenta Solicitação → Finalizado → "A OS só é finalizada depois da validação do PCM.";
+  devolver Validação PCM → Em execução passa.
+- Travas: seed sem `app.caderno_permitir_seed` recusa; banco com usuário fora de `.invalid` recusa;
+  segunda execução não recria nada (idempotente). Simulador: sem referência → provisório; com o
+  `…c1021` → `referencia_chamado`.
+- Auvo morto por construção: cada cadastro gera `fn_auvo_enqueue: secrets do Vault ausentes — drain
+  imediato pulado`. O outbox acumula (23 linhas) e nada sai.
+
+Não provado aqui: as telas das jornadas condicionais (exceto o que o E2E do backlog já cobre) e o
+roteiro de navegação em si, que é a fase seguinte.
 
 ## Integrações na pilha local
 
