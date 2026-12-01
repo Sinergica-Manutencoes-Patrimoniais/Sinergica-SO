@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# E00-S41 — atalho do nível c: subir/reset/rodar entram na fila da VM (nível c); o resto, não.
+set -euo pipefail
+RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+case "${1:-}" in
+  subir|reset|rodar|auvo-retorno) nivel=c ;;
+  *) nivel=a ;;
+esac
+exec "$RAIZ/scripts/sl/run" --nivel "$nivel" -- node "$RAIZ/scripts/sl/e2e.mjs" "$@"

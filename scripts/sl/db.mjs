@@ -116,16 +116,16 @@ export function selecionarTestes(testes, { tocados, objetos }) {
 }
 
 /** Reescreve o config.toml para um projeto isolado (project_id próprio, portas deslocadas). */
-export function isolarConfig(toml, projectId) {
+export function isolarConfig(toml, projectId, deslocamento = DESLOCAMENTO_PORTAS) {
   return toml
     .replace(/^project_id = ".*"/m, `project_id = "${projectId}"`)
-    .replace(/^(\s*(?:port|shadow_port|inspector_port)\s*=\s*)(\d+)/gm, (_, p, n) => `${p}${Number(n) + DESLOCAMENTO_PORTAS}`);
+    .replace(/^(\s*(?:port|shadow_port|inspector_port)\s*=\s*)(\d+)/gm, (_, p, n) => `${p}${Number(n) + deslocamento}`);
 }
 
 // ───────────────────────────── execução ─────────────────────────────
 
 const tempos = [];
-async function passo(nome, fn) {
+export async function passo(nome, fn) {
   const t0 = performance.now();
   process.stdout.write(`▸ ${nome}… `);
   try {
@@ -142,9 +142,9 @@ async function passo(nome, fn) {
   }
 }
 
-class Falha extends Error {}
+export class Falha extends Error {}
 
-function sh(cmd, args, { cwd = RAIZ, env = process.env, mostrar = false } = {}) {
+export function sh(cmd, args, { cwd = RAIZ, env = process.env, mostrar = false } = {}) {
   const r = spawnSync(cmd, args, { cwd, env, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   if (r.status !== 0) {
     const saida = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").slice(-40).join("\n");
@@ -154,22 +154,22 @@ function sh(cmd, args, { cwd = RAIZ, env = process.env, mostrar = false } = {}) 
   return r.stdout;
 }
 
-const docker = (...args) => sh("docker", args);
-const volumeExiste = (nome) => spawnSync("docker", ["volume", "inspect", nome], { stdio: "ignore" }).status === 0;
-const supabase = (workdir, ...args) => sh("supabase", ["--workdir", workdir, ...args], { cwd: workdir });
+export const docker = (...args) => sh("docker", args);
+export const volumeExiste = (nome) => spawnSync("docker", ["volume", "inspect", nome], { stdio: "ignore" }).status === 0;
+export const supabase = (workdir, ...args) => sh("supabase", ["--workdir", workdir, ...args], { cwd: workdir });
 
-function exportarArvore(arvore, destino, imagem, projectId) {
+export function exportarArvore(arvore, destino, imagem, projectId, deslocamento = DESLOCAMENTO_PORTAS, caminhos = ["supabase"]) {
   rmSync(destino, { recursive: true, force: true });
   mkdirSync(destino, { recursive: true });
-  const tar = execFileSync("git", ["archive", "--format=tar", arvore, "supabase"], { cwd: RAIZ, maxBuffer: 512 * 1024 * 1024 });
+  const tar = execFileSync("git", ["archive", "--format=tar", arvore, ...caminhos], { cwd: RAIZ, maxBuffer: 512 * 1024 * 1024 });
   execFileSync("tar", ["-x", "-C", destino], { input: tar });
   const toml = join(destino, "supabase/config.toml");
-  writeFileSync(toml, isolarConfig(readFileSync(toml, "utf8"), projectId));
+  writeFileSync(toml, isolarConfig(readFileSync(toml, "utf8"), projectId, deslocamento));
   mkdirSync(join(destino, "supabase/.temp"), { recursive: true });
   writeFileSync(join(destino, "supabase/.temp/postgres-version"), imagem); // imagem de produção
 }
 
-function copiarVolume(de, para, imagem) {
+export function copiarVolume(de, para, imagem) {
   if (volumeExiste(para)) docker("volume", "rm", "-f", para);
   docker("volume", "create", "--label", "sl.projeto=sinergica", para);
   docker("run", "--rm", "-v", `${de}:/de:ro`, "-v", `${para}:/para`, "--entrypoint", "sh", `public.ecr.aws/supabase/postgres:${imagem}`, "-c", "cp -a /de/. /para/");
@@ -178,13 +178,13 @@ function copiarVolume(de, para, imagem) {
 // Sem `supabase stop`: ele faz `docker container prune` global, que falha ("a prune operation is
 // already running") quando outra pilha da VM está parando ao mesmo tempo. Aqui só o que tem o
 // rótulo deste projeto é tocado.
-const doProjeto = (tipo, projectId) =>
+export const doProjeto = (tipo, projectId) =>
   sh("docker", [tipo, "ls", "-q", ...(tipo === "container" ? ["-a"] : []), "--filter", `label=com.supabase.cli.project=${projectId}`])
     .split("\n").filter(Boolean);
 
 // O PID 1 do container do banco é um `sh -c` que não repassa SIGTERM: `docker stop` esperaria o
 // timeout e mataria o Postgres (cópia só "crash-consistent"). Desliga o Postgres por dentro, limpo.
-function parar(projectId) {
+export function parar(projectId) {
   const db = `supabase_db_${projectId}`;
   // Quando o Postgres sai, o container para junto e o `docker exec` morre com ele: o status do
   // exec não diz nada. O que vale é o container ter parado e o log dizer "database system is shut down".
@@ -200,7 +200,7 @@ function parar(projectId) {
   if (ids.length) docker("stop", "-t", "10", ...ids);
 }
 
-function derrubar(projectId) {
+export function derrubar(projectId) {
   const conts = doProjeto("container", projectId);
   if (conts.length) spawnSync("docker", ["rm", "-f", "-v", ...conts], { stdio: "ignore" });
   for (const v of [...doProjeto("volume", projectId), `supabase_db_${projectId}`]) {
@@ -238,7 +238,7 @@ async function construirReferencia({ dir, base, chave, volume, migrations, image
 }
 
 /** Garante a referência da árvore `arvore` (main ou, com --do-zero, a mesclada). */
-async function garantirReferencia({ arvore, migrations, cli, imagem, doZero }) {
+export async function garantirReferencia({ arvore, migrations, cli, imagem, doZero }) {
   const chave = chaveReferencia(migrations, cli, imagem);
   const volume = `sl-ref-sinergica-${chave}`;
   if (volumeExiste(volume)) {

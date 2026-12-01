@@ -162,6 +162,30 @@ por isso, com Edge Functions locais, use o `stub-container.sh`.
   real de cada integração pelo stub, no `deno test` da CI. Mudança de formato vista em produção vira
   fixture nova + teste.
 
+### Pilha E2E enxuta e persistente — nível c (E00-S41)
+
+```bash
+pnpm e2e:sl subir                       # massa E2E (seed-e2e.sql); ~40 s com a referência do nível b em cache
+pnpm e2e:sl subir --massa caderno --jornadas backlog,visita --edge   # massa do caderno + Edge Functions + stub
+pnpm e2e:sl rodar -- e2e/chamados.spec.ts   # reset para o snapshot + suíte Playwright nesta pilha
+pnpm e2e:sl reset                       # volta ao estado pós-massa (4–13 s)
+pnpm e2e:sl auvo-retorno "Título" [chamado_id]   # simulador do Auvo do caderno, nesta pilha
+pnpm e2e:sl chamadas                    # o que as Edge Functions mandaram para o stub (--edge)
+pnpm e2e:sl status | derrubar [--tudo]
+```
+
+- Projeto `sl-e2e-sinergica`, portas 575xx: não colide com o caderno (`sso-caderno`, 574xx), com o
+  nível b (573xx) nem com a pilha padrão. Só mexe no que tem o rótulo dele.
+- Banco: clona a referência do nível b (migrations da `origin/main`, imagem de produção, `pg_cron`
+  desligado) e aplica só as migrations novas da branch, sobre o merge sintético com a main.
+- Enxuto: sem studio, realtime, imgproxy, logflare, vector, supavisor, postgres-meta; edge-runtime só
+  com `--edge`, e aí com o stub das integrações (E00-S40) na rede da pilha e credenciais fictícias.
+  Memória e CPU limitadas por container (`LIMITES` em `scripts/sl/e2e.mjs`); em uso, ~520 MiB.
+- Persistente: `subir` com a pilha de pé não recria (`--recriar` força). Logo depois da massa, o
+  volume do banco vira um **snapshot**; `reset` e `rodar` restauram dele, sem reaplicar migration nem massa.
+- A massa, os gates e o simulador do Auvo vêm de `apps/web/e2e-infra/caderno/` (só leitura): o
+  `subir-caderno-local.sh` continua sendo o do caderno.
+
 ### Pre-push rápido e selo antes do ready (E00-S38)
 
 - **pre-push** (`scripts/pre-push-rapido.mjs`): `tsc --noEmit --incremental` só dos pacotes afetados
