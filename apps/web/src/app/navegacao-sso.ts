@@ -150,8 +150,10 @@ export interface AtendimentoNavGroup {
 export interface FinanceiroNavItem {
   label: string;
   icon: LucideIcon;
-  view: FinanceiroView;
+  view: FinanceiroView | "faturaveis";
 }
+
+export const ROTA_FATURAVEIS = "/financeiro/faturaveis";
 
 export interface FinanceiroNavGroup {
   titulo: string;
@@ -252,6 +254,7 @@ export const FINANCEIRO_NAV: FinanceiroNavGroup[] = [
   {
     titulo: "RECEBIMENTOS",
     items: [
+      { label: "A Faturar", icon: ClipboardList, view: "faturaveis" },
       { label: "Contas a Receber", icon: TrendingUp, view: "receber" },
       { label: "Contratos", icon: FileText, view: "contratos" },
       { label: "Cobrança", icon: BellRing, view: "cobranca" },
