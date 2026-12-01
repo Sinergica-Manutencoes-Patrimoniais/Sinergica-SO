@@ -18,7 +18,7 @@ test("Tela de Precificação mostra a alíquota vigente vinda do Financeiro", as
   await expect(page.getByText(/Não foi possível carregar/)).toHaveCount(0);
 });
 
-test("Cadastra nível de técnico vinculado a um cargo real do PCM", async ({ page }) => {
+test("Cadastra nível de técnico vinculado a um cargo do PCM", async ({ page }) => {
   const nome = `[TESTE E2E] Nível ${Date.now()}`;
 
   await page.goto("/");
@@ -39,10 +39,29 @@ test("Cadastra nível de técnico vinculado a um cargo real do PCM", async ({ pa
   const linhaDoNivel = page.locator("li", { hasText: nome });
   await expect(linhaDoNivel.getByRole("combobox")).toHaveValue("");
 
-  // AC-4 real: a grafia real do cargo em produção é inconsistente ("Of. de Manutenção" ×
-  // "Oficial de Manutenção") — confirma que a UI oferece os cargos como lista, não campo livre.
-  await expect(linhaDoNivel.getByRole("option", { name: "Of. de Manutenção" })).toHaveCount(1);
-  await expect(linhaDoNivel.getByRole("option", { name: "Oficial de Manutenção" })).toHaveCount(1);
+  // AC-4: a grafia do cargo nos funcionários do PCM é inconsistente — a UI oferece os cargos
+  // como lista (não campo livre), deduplicada e só de funcionário ativo. E00-S32: os cargos vêm
+  // dos funcionários fictícios do `e2e-infra/seed-e2e.sql` (duas grafias variantes, uma delas
+  // repetida com espaço sobrando, e um cargo de funcionário inativo).
+  await expect(linhaDoNivel.getByRole("option", { name: "Téc. Fictício E2E" })).toHaveCount(1);
+  await expect(
+    linhaDoNivel.getByRole("option", { name: "Técnico Fictício E2E", exact: true }),
+  ).toHaveCount(1);
+  await expect(linhaDoNivel.getByRole("option", { name: "Cargo Inativo E2E" })).toHaveCount(0);
+
+  // Vincular o cargo grava: o valor selecionado continua depois de recarregar a lista.
+  const gravou = page.waitForResponse(
+    (r) => r.request().method() === "PATCH" && r.url().includes("/rest/v1/niveis_tecnico"),
+  );
+  await linhaDoNivel.getByRole("combobox").selectOption("Técnico Fictício E2E");
+  expect((await gravou).ok()).toBe(true);
+  await page.reload();
+  await page.getByText("Comercial", { exact: true }).first().click();
+  await page.getByTitle("Precificação", { exact: true }).click();
+  await expect(page.locator("li", { hasText: nome }).getByRole("combobox")).toHaveValue(
+    "Técnico Fictício E2E",
+    { timeout: 15_000 },
+  );
 });
 
 test("Cadastra material com markup e ele aparece no catálogo", async ({ page }) => {

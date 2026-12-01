@@ -41,15 +41,24 @@ O script lê `API_URL`/`ANON_KEY` de `supabase status`, confere a trava, aplica 
 6. **Seed** — `seed-e2e.sql` recusa rodar sem `app.e2e_permitir_seed=sim` (só o script define)
    e só é aplicado via `docker exec` no container local.
 
+## Flags de produção no dev server (E00-S32)
+
+O dev server da suíte recebe as mesmas flags `VITE_*` que o build de produção liga em
+`[build.environment]` do `netlify.toml` (`flags-producao.ts`). Sem isso ele subia com todas as
+flags desligadas enquanto o banco local tem os gates ligados pelas migrations, e o teste provava um
+app que não existe em produção. Só entram valores `"true"`/`"false"`; `VITE_SUPABASE_*` nunca
+entra por aqui (URL e chave vêm sempre da trava).
+
 ## Seed fictício
 
 `seed-e2e.sql`: usuário `e2e-superadmin@sinergica.invalid` (papel `superadmin`, senha só local
-`e2e-local-somente`) e dois clientes fictícios; o resto cada teste cria. Não é migration nem `db.seed`: não entra no
+`e2e-local-somente`) com as concessões de capacidade que a suíte exercita, clientes fictícios
+(dois ativos e um inativo) e funcionários fictícios (só cargos, sem Auvo); o resto cada teste cria. Não é migration nem `db.seed`: não entra no
 pgTAP do CI nem em produção. Idempotente.
 
 ## Specs fora da suíte padrão
 
 - `calendario-contratual`, `capacidades-sso`, `estrutura-tecnica`, `plano-manutencao`: têm
   fixture e config próprias (`playwright.s1NN-isolado.config.ts`); ficam em `testIgnore`.
-- 43 testes desatualizados ou dependentes de dado de produção: fora da suíte padrão,
+- Testes desatualizados ou dependentes de dado de produção (43 na E00-S31): fora da suíte padrão,
   listados com motivo em `pendentes.ts` (story E00-S32). Ao corrigir, tire a linha de lá.

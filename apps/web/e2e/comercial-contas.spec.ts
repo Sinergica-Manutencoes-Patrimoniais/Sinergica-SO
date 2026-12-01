@@ -4,6 +4,8 @@ import { expect, test } from "@playwright/test";
 // (AC-7 — é o que diferencia do PCM), a criação de oportunidade (AC-4), a aba Comercial dentro da
 // Visão 360 (AC-9) e o motivo de perda barrado pelo banco (AC-6).
 
+const CONTA_INATIVA = "Condomínio Fictício Inativo (E2E)";
+
 test("Lista de Contas mostra contas inativas — o que a Lista de Clientes do PCM esconde", async ({
   page,
 }) => {
@@ -14,15 +16,35 @@ test("Lista de Contas mostra contas inativas — o que a Lista de Clientes do PC
 
   await expect(page.getByRole("heading", { name: "Contas" })).toBeVisible({ timeout: 15_000 });
 
-  // Sem filtro, a lista traz ativas e inativas juntas. Em produção há 49 contas vivas, com
-  // inativas entre elas — se este filtro voltar a existir, o AC-7 quebrou.
-  await page.getByLabel("Situação").selectOption("inativas");
-  await expect(page.getByRole("cell", { name: "Inativa" }).first()).toBeVisible({
+  // Sem filtro, a lista traz ativas e inativas juntas — se um filtro de "só ativas" voltar a
+  // existir, o AC-7 quebrou. E00-S32: a conta inativa é a fictícia do `e2e-infra/seed-e2e.sql`.
+  const linhaInativa = page.getByRole("row").filter({ hasText: CONTA_INATIVA });
+  await expect(linhaInativa.getByRole("cell", { name: "Inativa" })).toBeVisible({
     timeout: 15_000,
   });
 
-  await page.getByLabel("Situação").selectOption("todas");
-  await expect(page.getByRole("heading", { name: "Contas" })).toBeVisible();
+  await page.getByLabel("Situação").selectOption("inativas");
+  await expect(linhaInativa.getByRole("cell", { name: "Inativa" })).toBeVisible({
+    timeout: 15_000,
+  });
+
+  await page.getByLabel("Situação").selectOption("ativas");
+  await expect(
+    page.getByRole("row").filter({ hasText: "Condomínio Fictício Alfa (E2E)" }),
+  ).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(linhaInativa).toHaveCount(0);
+
+  // A Lista de Clientes do PCM esconde a mesma conta (e mostra a ativa).
+  await page.getByText("PCM · Operação", { exact: true }).first().click();
+  await page.getByText("Clientes", { exact: true }).click();
+  await expect(
+    page.getByRole("row").filter({ hasText: "Condomínio Fictício Alfa (E2E)" }),
+  ).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByRole("row").filter({ hasText: CONTA_INATIVA })).toHaveCount(0);
 });
 
 test("Configuração do funil traz o seed e recusa desativar a última etapa aberta", async ({
