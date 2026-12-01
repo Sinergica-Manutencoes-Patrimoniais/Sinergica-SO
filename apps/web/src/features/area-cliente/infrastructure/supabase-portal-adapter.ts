@@ -84,14 +84,18 @@ export const supabasePortalAdapter: PortalGateway = {
       contagemR,
     ] = await Promise.all([
       pcm.from("clientes").select("id,nome,cnpj").eq("id", clienteId).single(),
+      // E01-S210: registro apagado (soft delete) não aparece no Portal. A RLS também esconde
+      // (1917), o filtro aqui é a segunda camada e deixa a intenção explícita.
       pcm
         .from("ordens_servico")
         .select("id,numero,titulo,status,categoria,created_at")
+        .is("deleted_at", null)
         .order("created_at", { ascending: false })
         .limit(100),
       pcm
         .from("chamados")
         .select("id,numero,titulo,descricao,status,created_at")
+        .is("deleted_at", null)
         .order("created_at", { ascending: false }),
       pcm.from("chamados_eventos").select("id,chamado_id,tipo,created_at").order("created_at"),
       pcm
@@ -106,11 +110,13 @@ export const supabasePortalAdapter: PortalGateway = {
         .from("inspecoes")
         .select("id,titulo,data_inspecao,status")
         .eq("e_assessment", true)
+        .is("deleted_at", null)
         .order("data_inspecao", { ascending: false }),
-      pcm.from("pmoc_properties").select("id").eq("client_id", clienteId),
+      pcm.from("pmoc_properties").select("id").eq("client_id", clienteId).is("deleted_at", null),
       pcm
         .from("laudos_spda")
         .select("id,numero,data_vistoria,status")
+        .is("deleted_at", null)
         .order("data_vistoria", { ascending: false }),
       pcm
         .from("portal_notificacoes")
@@ -242,7 +248,8 @@ export const supabasePortalAdapter: PortalGateway = {
           pcm
             .from("pmoc_contracts")
             .select("id,art_number,end_date,status")
-            .in("property_id", propertyIds),
+            .in("property_id", propertyIds)
+            .is("deleted_at", null),
           pcm
             .from("pmoc_schedules")
             .select("id,scheduled_date,maintenance_type,status")
