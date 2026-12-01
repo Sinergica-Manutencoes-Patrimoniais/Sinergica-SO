@@ -11,6 +11,12 @@ test("cria OS, abre detalhe e edita", async ({ page }) => {
   await page.getByTitle("Chamados", { exact: true }).click();
 
   await page.getByRole("button", { name: "Nova OS" }).click();
+  // E00-S32: Cliente é obrigatório e não vem mais pré-selecionado (DEF-43); usa o fictício do seed.
+  await page
+    .getByRole("dialog", { name: "Nova Ordem de Serviço" })
+    .getByRole("combobox")
+    .filter({ has: page.getByRole("option", { name: "Selecione o Cliente" }) })
+    .selectOption({ label: "Condomínio Fictício Alfa (E2E)" });
   await page.getByPlaceholder("Ex: Reparo vazamento tubulação — Térreo").fill(titulo);
   await page
     .getByPlaceholder("Descreva o problema, evidências, restrições de acesso e contexto relevante.")

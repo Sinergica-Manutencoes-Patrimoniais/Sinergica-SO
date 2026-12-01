@@ -101,3 +101,34 @@ update pcm.clientes set contato_email = 'contato-alfa@condominio-ficticio.invali
 where id = 'e2e00000-0000-4000-8000-0000000000c1' and contato_email is null;
 update pcm.clientes set contato_email = 'contato-beta@condominio-ficticio.invalid'
 where id = 'e2e00000-0000-4000-8000-0000000000c2' and contato_email is null;
+
+-- E00-S32: tipo de tarefa fictício. Nova OS/Chamado exige ao menos um tipo de tarefa ativo (em
+-- produção vêm do Auvo); sem ele o "Criar OS" fica desabilitado. Sem auvo_id: o trigger só
+-- enfileira no outbox local.
+insert into pcm.tipos_tarefa (id, nome, ativo, created_by)
+values ('e2e00000-0000-4000-8000-0000000000a1', 'Manutenção fictícia (E2E)', true,
+        'e2e00000-0000-4000-8000-000000000001')
+on conflict (id) do nothing;
+
+-- E00-S32: duas OS fictícias finalizadas HOJE, com check-in/check-out, no cliente Alfa e com o
+-- técnico fictício Um. Dão horas ao Apontamento de Horas (sem elas a tela mostra "Sem dados no
+-- período"). Uma é curta (10 min), para a consistência apontar OS abaixo do mínimo. Datas regravadas a cada seed (são fictícias e só locais).
+insert into pcm.ordens_servico (
+  id, numero, titulo, client_id, status, categoria, prioridade, tipo_tarefa_id, tecnico_funcionario_id,
+  data_agendada, check_in_at, check_out_at, created_by
+)
+values
+  ('e2e00000-0000-4000-8000-0000000000e1', 'E2E-OS-01', 'OS fictícia com horas (E2E)',
+   'e2e00000-0000-4000-8000-0000000000c1', 'finalizado', 'corretiva', 'media',
+   'e2e00000-0000-4000-8000-0000000000a1', 'e2e00000-0000-4000-8000-0000000000f1',
+   date_trunc('day', now()) + interval '12 hours', date_trunc('day', now()) + interval '12 hours',
+   date_trunc('day', now()) + interval '14 hours 30 minutes', 'e2e00000-0000-4000-8000-000000000001'),
+  ('e2e00000-0000-4000-8000-0000000000e2', 'E2E-OS-02', 'OS fictícia curta (E2E)',
+   'e2e00000-0000-4000-8000-0000000000c1', 'finalizado', 'corretiva', 'media',
+   'e2e00000-0000-4000-8000-0000000000a1', 'e2e00000-0000-4000-8000-0000000000f1',
+   date_trunc('day', now()) + interval '15 hours', date_trunc('day', now()) + interval '15 hours',
+   date_trunc('day', now()) + interval '15 hours 10 minutes', 'e2e00000-0000-4000-8000-000000000001')
+on conflict (id) do update
+  set data_agendada = excluded.data_agendada,
+      check_in_at = excluded.check_in_at,
+      check_out_at = excluded.check_out_at;
