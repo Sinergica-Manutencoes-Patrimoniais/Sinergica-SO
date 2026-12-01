@@ -32,7 +32,7 @@ export function formatarDataBr(valor: string | null | undefined): string {
 
 /**
  * Competência ("AAAA-MM-DD" ou "AAAA-MM") em mm/aaaa, pelos componentes da string.
- * Lançamentos, recorrências e provisões nascem no dia 1º: via `new Date(...)` o dia 1º virava
+ * Lançamentos, recorrências e provisões nascem no dia 1º: via `new Date("AAAA-MM-DD")` o dia 1º virava
  * o mês anterior em America/Sao_Paulo.
  */
 export function formatarCompetenciaBr(valor: string | null | undefined): string {
