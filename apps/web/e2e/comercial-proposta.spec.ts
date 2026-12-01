@@ -4,6 +4,9 @@ import { abrirAba360 } from "./helpers/visao-360";
 // E03-S04. Fluxo completo do editor de proposta: criar, compor item, ver o cálculo ao vivo,
 // salvar (persiste via RPC) e tentar avançar sem item primeiro (deve barrar, AC-1 caso de borda).
 test("Cria proposta, monta composição, vê cálculo ao vivo e salva", async ({ page }) => {
+  // E00-S32: jornada longa (oportunidade → 360 → proposta…); sob carga passava dos 30s padrão e
+  // falhava onde o tempo acabasse (visto 1 em 11 e depois 3 numa suíte com carga ~22).
+  test.setTimeout(60_000);
   await page.goto("/");
   await page.getByText("Comercial", { exact: true }).first().click();
   // Dashboard é a view padrão do módulo desde a E03-S08 — precisa navegar pra Contas explicitamente.

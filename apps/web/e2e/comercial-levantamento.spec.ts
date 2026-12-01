@@ -6,6 +6,9 @@ import { abrirAba360 } from "./helpers/visao-360";
 // importar itens acrescenta à composição (AC-5). O preenchimento em campo (AC-3) reusa a tela do
 // PCM e não é coberto aqui — é o mesmo Assessment já testado em `inspecao-gutd.spec.ts` (E01-S143).
 test("Cria levantamento a partir da oportunidade e ele aparece na Visão 360", async ({ page }) => {
+  // E00-S32: jornada longa (oportunidade → 360 → proposta…); sob carga passava dos 30s padrão e
+  // falhava onde o tempo acabasse (visto 1 em 11 e depois 3 numa suíte com carga ~22).
+  test.setTimeout(60_000);
   await page.goto("/");
   await page.getByText("Comercial", { exact: true }).first().click();
   // Dashboard é a view padrão do módulo desde a E03-S08 — precisa navegar pra Contas explicitamente.

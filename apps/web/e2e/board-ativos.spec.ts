@@ -1,5 +1,11 @@
 import { type Locator, expect, test } from "@playwright/test";
 import { softDeletePorNome } from "./helpers/limpeza-e2e";
+import {
+  abrirAba360,
+  abrirMenuModulo,
+  completarCategoriaESiglas,
+  textoForaDeOpcao,
+} from "./helpers/visao-360";
 
 // E01-S78 — Board de ativos por Local + drawer de detalhe. Reusa o setup de E01-S76 (cliente >
 // Área "Torre A" > Local "3º andar" > sub-local "Sala 302" > item instalado) e valida a aba Board:
@@ -31,6 +37,10 @@ test.afterEach(async ({ page }) => {
   if (itemAtual) await softDeletePorNome(page, "pcm", "equipamentos", itemAtual);
 });
 
+// E00-S32: jornada longa (cria cliente, estrutura, componentes…); sob carga da VM passava dos 30s
+// padrão e falhava onde o tempo acabasse. Só o tempo muda; as asserções são as mesmas.
+test.describe.configure({ timeout: 60_000 });
+
 test("Board: colunas por Local, card do ativo e drawer de detalhe", async ({ page }) => {
   const sufixo = Date.now();
   const nomeCliente = `[TESTE E2E] Cliente S78 ${sufixo}`;
@@ -41,7 +51,7 @@ test("Board: colunas por Local, card do ativo e drawer de detalhe", async ({ pag
   // ── Setup: cliente + Área > Local > sub-local + item instalado no sub-local ──────────────────
   await page.goto("/");
   await page.getByText("PCM · Operação", { exact: true }).first().click();
-  await page.getByText("Clientes", { exact: true }).click();
+  await abrirMenuModulo(page, "Clientes");
   await page.getByRole("button", { name: "Novo cliente" }).click();
   await page.getByLabel("Nome *").fill(nomeCliente);
   await page.getByRole("button", { name: "Salvar" }).click();
@@ -53,43 +63,55 @@ test("Board: colunas por Local, card do ativo e drawer de detalhe", async ({ pag
   });
   await page.getByText(nomeCliente, { exact: true }).first().click();
 
-  await page.getByText("Estrutura", { exact: true }).click();
+  await abrirAba360(page, "Estrutura");
   await page.getByRole("button", { name: "Nova Área" }).click();
   await page.getByLabel("Nome *").fill("Torre A");
   await page.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText("Torre A", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(textoForaDeOpcao(page, "Torre A")).toBeVisible({ timeout: 10_000 });
 
   await page.getByRole("button", { name: "Local", exact: true }).click();
   await page.getByLabel("Nome *").fill("3º andar");
   await page.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText("3º andar", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(textoForaDeOpcao(page, "3º andar")).toBeVisible({ timeout: 10_000 });
 
   await page.getByRole("button", { name: "Novo sub-local" }).click();
   await page.getByLabel("Nome *").fill("Sala 302");
   await page.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText("Sala 302", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(textoForaDeOpcao(page, "Sala 302")).toBeVisible({ timeout: 10_000 });
 
   await page.getByText("PCM · Operação", { exact: true }).first().click();
-  await page.getByText("Componentes", { exact: true }).click();
+  await abrirMenuModulo(page, "Componentes");
   await page.getByRole("button", { name: "Novo componente" }).click();
   await page.getByLabel("Nome *").fill(nomeItem);
-  await selecionarPorTexto(page.getByLabel("Cliente"), nomeCliente);
-  await selecionarPorTexto(page.getByLabel("Local (AC-4)"), "Sala 302");
+  await selecionarPorTexto(
+    page.getByRole("dialog").getByRole("combobox", { name: "Cliente *" }),
+    nomeCliente,
+  );
+  // E00-S32: o Local agora depende da Área escolhida (cascata Área > Local).
+  await selecionarPorTexto(
+    page.getByRole("dialog").getByRole("combobox", { name: "Área", exact: true }),
+    "Torre A",
+  );
+  await selecionarPorTexto(
+    page.getByRole("dialog").getByRole("combobox", { name: "Local", exact: true }),
+    "Sala 302",
+  );
+  await completarCategoriaESiglas(page);
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText(nomeItem, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
 
   // ── AC-1/AC-2: abre a Visão do Cliente → aba Board ───────────────────────────────────────────
-  await page.getByText("Clientes", { exact: true }).click();
+  await abrirMenuModulo(page, "Clientes");
   await page
     .getByPlaceholder("Buscar por cliente, cidade, contato, CNPJ ou ID Auvo")
     .fill(nomeCliente);
   await page.getByText(nomeCliente, { exact: true }).first().click();
-  await page.getByRole("button", { name: "Board", exact: true }).click();
+  await abrirAba360(page, "Board");
 
   // AC-1: seletor de Área. AC-2: coluna do Local nível-1 + subgrupo do sub-local + card do item.
   await expect(page.getByRole("button", { name: "Torre A" })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole("heading", { name: "3º andar" })).toBeVisible();
-  await expect(page.getByText("Sala 302", { exact: true })).toBeVisible();
+  await expect(textoForaDeOpcao(page, "Sala 302")).toBeVisible();
   await expect(page.getByText(nomeItem, { exact: true })).toBeVisible();
 
   // ── AC-4/AC-5/AC-6: clica no card → drawer com breadcrumb + histórico de OS ──────────────────
@@ -124,6 +146,6 @@ test("Board: colunas por Local, card do ativo e drawer de detalhe", async ({ pag
   await expect(zonaSolteAqui).toBeVisible();
   await page.getByText(nomeEditado, { exact: true }).dragTo(zonaSolteAqui);
   await expect(zonaSolteAqui).toHaveCount(0, { timeout: 10_000 });
-  await expect(page.getByText("Sala 302", { exact: true })).toHaveCount(0);
+  await expect(textoForaDeOpcao(page, "Sala 302")).toHaveCount(0);
   await expect(page.getByText(nomeEditado, { exact: true })).toBeVisible();
 });

@@ -35,11 +35,6 @@ export interface TestePendente {
 
 export const TESTES_PENDENTES: TestePendente[] = [
   // ── dependem de dado de produção ──
-  {
-    arquivo: "inspecao-gutd.spec.ts",
-    categoria: "producao",
-    motivo: "busca o cliente real 'Portal Recantos de Rimini'",
-  },
 
   // ── desatualizados: a tela mudou ──
   {
@@ -49,57 +44,18 @@ export const TESTES_PENDENTES: TestePendente[] = [
       "defeito de produto (E00-S32): o tooltip da fila do Backlog não mostra a Observação; resumoParaOrdem (operacao-queries.ts) zera descricao/observacao desde 705c0ae8 (E01-S145). Seletor do botão já atualizado",
   },
   {
-    arquivo: "arvore-ativos.spec.ts",
-    categoria: "desatualizado",
-    motivo: "a Visão 360 não tem mais o botão/aba 'Árvore'",
+    arquivo: "clientes-marcacoes.spec.ts",
+    teste: "marcação do cliente aparece na Visão 360",
+    categoria: "defeito",
+    motivo:
+      "regressão da E01-S91: a marcação saiu do cabeçalho da Visão 360 no redesign da E01-S163 (commit f4a71152)",
   },
-  {
-    arquivo: "cadastro-ativos-360.spec.ts",
-    categoria: "desatualizado",
-    motivo: "a Visão 360 não tem mais o botão/aba 'Ativos'",
-  },
-  {
-    arquivo: "board-ativos.spec.ts",
-    categoria: "desatualizado",
-    motivo: "getByText('Torre A') agora casa 2 elementos (strict mode)",
-  },
-  ...[
-    "cria hierarquia Área>Local, instala Item, cria Sistema e confirma breadcrumb + chip",
-    "Componente em um Sistema aparece desabilitado no seletor de outro Sistema (E01-S154 AC-4)",
-    "Componente só na Área e Sistema no Local preservam posição (E01-S155)",
-  ].map(
-    (teste): TestePendente => ({
-      arquivo: "hierarquia-sistemas.spec.ts",
-      teste,
-      categoria: "desatualizado",
-      motivo:
-        "nomes de Área/Local/Componente agora casam 2 elementos (strict mode) ou não aparecem",
-    }),
-  ),
   {
     arquivo: "identificador-ativo.spec.ts",
-    categoria: "desatualizado",
-    motivo: "getByText('Componentes') casa 2 elementos (menu e aba)",
-  },
-  {
-    arquivo: "clientes-marcacoes.spec.ts",
-    categoria: "desatualizado",
-    motivo: "nome da marcação editada aparece 2 vezes (strict mode)",
-  },
-  {
-    arquivo: "assessment.spec.ts",
-    categoria: "ambiente",
-    motivo: "importação de questionário chama Edge Function/Auvo; local devolve non-2xx genérico",
-  },
-  {
-    arquivo: "importacao-estrutura.spec.ts",
-    categoria: "a-confirmar",
-    motivo: "reimportar a estrutura exportada não mostra '0 criar · 0 editar · 0 excluir'",
-  },
-  {
-    arquivo: "inspecoes.spec.ts",
-    categoria: "a-confirmar",
-    motivo: "card do item não tem mais o botão 'Expandir detalhes'",
+    teste: "Identificador: 2º componente do mesmo prefixo recebe o NN seguinte",
+    categoria: "defeito",
+    motivo:
+      "o 2º cadastro na mesma sessão volta a pedir as siglas já gravadas no 1º (prévia '—') até recarregar a página",
   },
 ];
 

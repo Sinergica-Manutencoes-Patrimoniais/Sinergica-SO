@@ -9,6 +9,9 @@ import { abrirAba360 } from "./helpers/visao-360";
 test("Proposta aceita gera contrato, ativa (cria plano no Financeiro) e encerra", async ({
   page,
 }) => {
+  // E00-S32: jornada longa (oportunidade → 360 → proposta…); sob carga passava dos 30s padrão e
+  // falhava onde o tempo acabasse (visto 1 em 11 e depois 3 numa suíte com carga ~22).
+  test.setTimeout(60_000);
   await page.goto("/");
   await page.getByText("Comercial", { exact: true }).first().click();
   await page.getByTitle("Contas", { exact: true }).click();

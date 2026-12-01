@@ -1,5 +1,11 @@
 import { type Locator, expect, test } from "@playwright/test";
 import { softDeletePorNome } from "./helpers/limpeza-e2e";
+import {
+  abrirAba360,
+  abrirMenuModulo,
+  completarCategoriaESiglas,
+  textoForaDeOpcao,
+} from "./helpers/visao-360";
 
 /** selectOption({label}) só aceita string exata, não RegExp/substring — resolve o texto completo
  * da <option> que contém `textoParcial` (ex.: nome com sufixo Auvo) e seleciona por ele. Faz
@@ -46,6 +52,10 @@ test.afterEach(async ({ page }) => {
   sistemasCriados = [];
 });
 
+// E00-S32: jornada longa (cria cliente, estrutura, componentes…); sob carga da VM passava dos 30s
+// padrão e falhava onde o tempo acabasse. Só o tempo muda; as asserções são as mesmas.
+test.describe.configure({ timeout: 60_000 });
+
 test("cria hierarquia Área>Local, instala Item, cria Sistema e confirma breadcrumb + chip", async ({
   page,
 }) => {
@@ -62,7 +72,7 @@ test("cria hierarquia Área>Local, instala Item, cria Sistema e confirma breadcr
   // ── Cliente de teste ──────────────────────────────────────────────────
   await page.goto("/");
   await page.getByText("PCM · Operação", { exact: true }).first().click();
-  await page.getByText("Clientes", { exact: true }).click();
+  await abrirMenuModulo(page, "Clientes");
   await page.getByRole("button", { name: "Novo cliente" }).click();
   await page.getByLabel("Nome *").fill(nomeCliente);
   await page.getByRole("button", { name: "Salvar" }).click();
@@ -76,39 +86,55 @@ test("cria hierarquia Área>Local, instala Item, cria Sistema e confirma breadcr
   await page.getByText(nomeCliente, { exact: true }).first().click();
 
   // ── AC-1/AC-2: Estrutura — Área "Torre A" > Local "3º andar" > sub-local "Sala 302" ────────
-  await page.getByText("Estrutura", { exact: true }).click();
+  await abrirAba360(page, "Estrutura");
   await page.getByRole("button", { name: "Nova Área" }).click();
   await page.getByLabel("Nome *").fill("Torre A");
   await page.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText("Torre A", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(textoForaDeOpcao(page, "Torre A")).toBeVisible({ timeout: 10_000 });
 
   await page.getByRole("button", { name: "Local", exact: true }).click();
   await page.getByLabel("Nome *").fill("3º andar");
   await page.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText("3º andar", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(textoForaDeOpcao(page, "3º andar")).toBeVisible({ timeout: 10_000 });
 
   await page.getByRole("button", { name: "Novo sub-local" }).click();
   await page.getByLabel("Nome *").fill("Sala 302");
   await page.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText("Sala 302", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(textoForaDeOpcao(page, "Sala 302")).toBeVisible({ timeout: 10_000 });
 
   // ── AC-4: cria Item (equipamento) e instala em "Sala 302" ──────────────────────────────────
   await page.getByText("PCM · Operação", { exact: true }).first().click();
-  await page.getByText("Componentes", { exact: true }).click();
+  await abrirMenuModulo(page, "Componentes");
   await page.getByRole("button", { name: "Novo componente" }).click();
   await page.getByLabel("Nome *").fill(nomeItem);
-  await selecionarPorTexto(page.getByLabel("Cliente *"), nomeCliente);
+  await selecionarPorTexto(
+    page.getByRole("dialog").getByRole("combobox", { name: "Cliente *" }),
+    nomeCliente,
+  );
   // Local depende de fetch assíncrono (listarLocaisDoCliente) disparado pela troca de cliente —
   // selecionarPorTexto já faz o polling da opção aparecer.
-  await selecionarPorTexto(page.getByLabel("Local"), "Sala 302");
+  // E00-S32: o Local agora depende da Área escolhida (cascata Área > Local).
+  await selecionarPorTexto(
+    page.getByRole("dialog").getByRole("combobox", { name: "Área", exact: true }),
+    "Torre A",
+  );
+  await selecionarPorTexto(
+    page.getByRole("dialog").getByRole("combobox", { name: "Local", exact: true }),
+    "Sala 302",
+  );
+  await completarCategoriaESiglas(page);
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText(nomeItem, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
 
   // ── AC-7/AC-8: cria Sistema, adiciona o Item, confirma status dry-run ───────────────────────
-  await page.getByText("Sistemas", { exact: true }).click();
+  await abrirMenuModulo(page, "Sistemas");
   await page.getByRole("button", { name: "Novo Sistema" }).click();
-  await selecionarPorTexto(page.getByLabel("Cliente *"), nomeCliente);
+  await selecionarPorTexto(
+    page.getByRole("dialog").getByRole("combobox", { name: "Cliente *" }),
+    nomeCliente,
+  );
   await page.getByPlaceholder('ex.: "Sistema de Hidrante Torre A"').fill(nomeSistema);
+  await completarCategoriaESiglas(page, "Novo Sistema");
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText(nomeSistema, { exact: true })).toBeVisible({
     timeout: 10_000,
@@ -129,7 +155,7 @@ test("cria hierarquia Área>Local, instala Item, cria Sistema e confirma breadcr
 
   // ── AC-6: abre o Item e confirma breadcrumb Cliente>Área>Local + chip do Sistema ───────────
   await page.getByText("PCM · Operação", { exact: true }).first().click();
-  await page.getByText("Componentes", { exact: true }).click();
+  await abrirMenuModulo(page, "Componentes");
   const linhaItem = page
     .getByText(nomeItem, { exact: true })
     .locator('xpath=ancestor::div[contains(@class,"py-2.5")][1]');
@@ -145,31 +171,40 @@ test("cria hierarquia Área>Local, instala Item, cria Sistema e confirma breadcr
   // e que dá pra atribuir/trocar o Local direto dali (feedback do Lucas: editar sem sair do
   // cliente, sem precisar achar o item na lista global de Equipamentos).
   await page.getByRole("button", { name: "Fechar" }).click(); // fecha o modal de Detalhe
-  await page.getByText("Clientes", { exact: true }).click();
+  await abrirMenuModulo(page, "Clientes");
   await page
     .getByPlaceholder("Buscar por cliente, cidade, contato, CNPJ ou ID Auvo")
     .fill(nomeCliente);
   await page.getByText(nomeCliente, { exact: true }).first().click();
-  await page.getByRole("button", { name: "Ativos", exact: true }).click();
-  await expect(page.getByText("Itens PCM (estrutura)", { exact: true })).toBeVisible({
-    timeout: 10_000,
-  });
-  const seletorLocalAtivos = page.getByLabel(`Local de ${nomeItem}`);
-  await expect(seletorLocalAtivos).toBeVisible({ timeout: 10_000 });
-  await expect(seletorLocalAtivos).toHaveValue(/.+/); // já vem preenchido (atribuído via AC-4)
+  await abrirAba360(page, "Componentes");
+  // E00-S32: a aba Componentes da 360 foi redesenhada — a seção "Itens PCM (estrutura)" com o
+  // seletor inline "Local de …" saiu; a linha do componente mostra a posição (Local > sub-local)
+  // e o Sistema, e a troca de Local é pelo "Editar" (coberto em cadastro-ativos-360.spec.ts).
+  const linhaNa360 = page
+    .getByText(nomeItem, { exact: true })
+    .locator("xpath=following-sibling::p[1]");
+  await expect(linhaNa360).toContainText("3º andar > Sala 302", { timeout: 10_000 });
+  await expect(linhaNa360).toContainText(nomeSistema);
 
   // ── E01-S86 AC-2/AC-3: aba "Sistemas" na Visão 360 usa o MESMO componente de composição do
   // PCM — o Item marcado lá aparece já marcado aqui, sem repetir a composição manualmente.
-  await page.getByRole("main").getByRole("button", { name: "Sistemas", exact: true }).click();
+  await abrirAba360(page, "Sistemas");
   await expect(page.getByText(nomeSistema, { exact: true })).toBeVisible({ timeout: 10_000 });
-  await page.getByText(nomeSistema, { exact: true }).click();
-  await expect(page.getByLabel(nomeItem, { exact: true })).toBeChecked({ timeout: 10_000 });
+  // E00-S32: a composição abre pelo botão "Itens" da linha do Sistema (mesmo componente do PCM).
+  const linhaSistemaNa360 = page
+    .getByText(nomeSistema, { exact: true })
+    .locator("xpath=ancestor::section[1]");
+  await linhaSistemaNa360.getByRole("button", { name: "Itens" }).click();
+  await linhaSistemaNa360.getByPlaceholder("Filtrar por nome…").fill(nomeItem);
+  await expect(linhaSistemaNa360.getByLabel(nomeItem, { exact: true })).toBeChecked({
+    timeout: 10_000,
+  });
 
   // ── E01-S87 AC-2/AC-3: "Histórico" do Sistema — sem OS vinculada de verdade (Item/Sistema
   // criados manualmente aqui nunca ganharam auvo_equipment_id via sync real), o estado vazio
   // aparece sem erro (AC-3, mesma garantia do equipamento).
   await page.getByText("PCM · Operação", { exact: true }).first().click();
-  await page.getByRole("navigation").getByText("Sistemas", { exact: true }).click();
+  await abrirMenuModulo(page, "Sistemas");
   const linhaSistemaHistorico = page
     .getByText(nomeSistema, { exact: true })
     .locator("xpath=ancestor::section[1]");
@@ -195,7 +230,7 @@ test("Componente em um Sistema aparece desabilitado no seletor de outro Sistema 
 
   await page.goto("/");
   await page.getByText("PCM · Operação", { exact: true }).first().click();
-  await page.getByText("Clientes", { exact: true }).click();
+  await abrirMenuModulo(page, "Clientes");
   await page.getByRole("button", { name: "Novo cliente" }).click();
   await page.getByLabel("Nome *").fill(nomeCliente);
   await page.getByRole("button", { name: "Salvar" }).click();
@@ -208,19 +243,27 @@ test("Componente em um Sistema aparece desabilitado no seletor de outro Sistema 
 
   // Componente do cliente de teste.
   await page.getByText("PCM · Operação", { exact: true }).first().click();
-  await page.getByText("Componentes", { exact: true }).click();
+  await abrirMenuModulo(page, "Componentes");
   await page.getByRole("button", { name: "Novo componente" }).click();
   await page.getByLabel("Nome *").fill(nomeItem);
-  await selecionarPorTexto(page.getByLabel("Cliente *"), nomeCliente);
+  await selecionarPorTexto(
+    page.getByRole("dialog").getByRole("combobox", { name: "Cliente *" }),
+    nomeCliente,
+  );
+  await completarCategoriaESiglas(page);
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText(nomeItem, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
 
   // Dois Sistemas do mesmo cliente.
-  await page.getByText("Sistemas", { exact: true }).click();
+  await abrirMenuModulo(page, "Sistemas");
   for (const nomeSistema of [nomeSistemaA, nomeSistemaB]) {
     await page.getByRole("button", { name: "Novo Sistema" }).click();
-    await selecionarPorTexto(page.getByLabel("Cliente *"), nomeCliente);
+    await selecionarPorTexto(
+      page.getByRole("dialog").getByRole("combobox", { name: "Cliente *" }),
+      nomeCliente,
+    );
     await page.getByPlaceholder('ex.: "Sistema de Hidrante Torre A"').fill(nomeSistema);
+    await completarCategoriaESiglas(page, "Novo Sistema");
     await page.getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByText(nomeSistema, { exact: true })).toBeVisible({ timeout: 10_000 });
   }
@@ -246,8 +289,13 @@ test("Componente em um Sistema aparece desabilitado no seletor de outro Sistema 
   await expect(linhaSistemaB.getByText(`em «${nomeSistemaA}»`, { exact: true })).toBeVisible({
     timeout: 10_000,
   });
-  await expect(linhaSistemaB.getByLabel(nomeItem, { exact: true })).toBeDisabled();
-  await expect(linhaSistemaB.getByLabel(nomeItem, { exact: true })).not.toBeChecked();
+  // E00-S32: o rótulo do checkbox agora inclui o Sistema onde o componente já está.
+  const checkboxNoB = linhaSistemaB.getByRole("checkbox", {
+    name: `${nomeItem} em «${nomeSistemaA}»`,
+    exact: true,
+  });
+  await expect(checkboxNoB).toBeDisabled();
+  await expect(checkboxNoB).not.toBeChecked();
 });
 
 // E01-S155 AC-1/AC-3/AC-8: Componente só na Área preserva breadcrumb Cliente>Área; Sistema
@@ -263,7 +311,7 @@ test("Componente só na Área e Sistema no Local preservam posição (E01-S155)"
 
   await page.goto("/");
   await page.getByText("PCM · Operação", { exact: true }).first().click();
-  await page.getByText("Clientes", { exact: true }).click();
+  await abrirMenuModulo(page, "Clientes");
   await page.getByRole("button", { name: "Novo cliente" }).click();
   await page.getByLabel("Nome *").fill(nomeCliente);
   await page.getByRole("button", { name: "Salvar" }).click();
@@ -272,22 +320,29 @@ test("Componente só na Área e Sistema no Local preservam posição (E01-S155)"
     .fill(nomeCliente);
   await page.getByText(nomeCliente, { exact: true }).first().click();
 
-  await page.getByText("Estrutura", { exact: true }).click();
+  await abrirAba360(page, "Estrutura");
   await page.getByRole("button", { name: "Nova Área" }).click();
   await page.getByLabel("Nome *").fill("Garagem");
   await page.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText("Garagem", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(textoForaDeOpcao(page, "Garagem")).toBeVisible({ timeout: 10_000 });
   await page.getByRole("button", { name: "Local", exact: true }).click();
   await page.getByLabel("Nome *").fill("Portaria");
   await page.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText("Portaria", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(textoForaDeOpcao(page, "Portaria")).toBeVisible({ timeout: 10_000 });
 
   await page.getByText("PCM · Operação", { exact: true }).first().click();
-  await page.getByText("Componentes", { exact: true }).click();
+  await abrirMenuModulo(page, "Componentes");
   await page.getByRole("button", { name: "Novo componente" }).click();
   await page.getByLabel("Nome *").fill(nomeComponente);
-  await selecionarPorTexto(page.getByLabel("Cliente *"), nomeCliente);
-  await selecionarPorTexto(page.getByLabel("Área"), "Garagem");
+  await selecionarPorTexto(
+    page.getByRole("dialog").getByRole("combobox", { name: "Cliente *" }),
+    nomeCliente,
+  );
+  await selecionarPorTexto(
+    page.getByRole("dialog").getByRole("combobox", { name: "Área", exact: true }),
+    "Garagem",
+  );
+  await completarCategoriaESiglas(page);
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText(nomeComponente, { exact: true }).first()).toBeVisible({
     timeout: 10_000,
@@ -303,11 +358,15 @@ test("Componente só na Área e Sistema no Local preservam posição (E01-S155)"
   await expect(breadcrumb).not.toContainText("Portaria");
   await page.getByRole("button", { name: "Fechar" }).click();
 
-  await page.getByText("Sistemas", { exact: true }).click();
+  await abrirMenuModulo(page, "Sistemas");
   await page.getByRole("button", { name: "Novo Sistema" }).click();
-  await selecionarPorTexto(page.getByLabel("Cliente *"), nomeCliente);
+  await selecionarPorTexto(
+    page.getByRole("dialog").getByRole("combobox", { name: "Cliente *" }),
+    nomeCliente,
+  );
   await selecionarPorTexto(page.getByLabel("Local"), "Portaria");
   await page.getByPlaceholder('ex.: "Sistema de Hidrante Torre A"').fill(nomeSistema);
+  await completarCategoriaESiglas(page, "Novo Sistema");
   await page.getByRole("button", { name: "Salvar" }).click();
   const linhaSistema = page
     .getByText(nomeSistema, { exact: true })
