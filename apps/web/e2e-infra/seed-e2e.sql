@@ -36,6 +36,21 @@ insert into config.usuarios (user_id, papel, nome, ativo)
 values ('e2e00000-0000-4000-8000-000000000001', 'superadmin', 'Superadmin E2E', true)
 on conflict (user_id) do update set papel = 'superadmin', ativo = true;
 
+-- E00-S32: receita fictícia no MÊS CORRENTE (R$ 1.000,00, "Outras receitas"). A provisão de
+-- imposto (E04-S10) só gera linha quando a competência tem receita; o banco local começa sem
+-- nenhuma. Um lançamento por mês (id derivado do mês): idempotente e nunca reescreve um mês antigo
+-- (que pode estar fechado pelo teste de fechamento).
+insert into financeiro.lancamentos (
+  id, tipo, status, valor_centavos, data_competencia, data_pagamento, categoria_id, origem,
+  descricao, created_by
+)
+select md5('e2e-receita-' || to_char(current_date, 'YYYY-MM'))::uuid, 'entrada', 'realizado', 100000,
+       date_trunc('month', current_date)::date, date_trunc('month', current_date)::date, c.id,
+       'manual', 'Receita fictícia do mês (E2E)', 'e2e00000-0000-4000-8000-000000000001'
+from financeiro.categorias c
+where c.nome = 'Outras receitas' and c.parent_id is null and c.tipo = 'entrada'
+on conflict (id) do nothing;
+
 -- Clientes fictícios: os testes de Chamado, Contas e lista de Clientes partem de pelo menos um
 -- cliente existente (o banco local começa vazio). Nomes inventados, sem CNPJ nem Auvo.
 insert into pcm.clientes (id, nome, tipo, status_comercial, ativo, cidade, estado, created_by)
@@ -79,3 +94,10 @@ insert into config.sso_concessoes (usuario_id, acao, cliente_id, ativa)
 select 'e2e00000-0000-4000-8000-000000000001', acao, null, true
 from unnest(array['orcamento.emitir', 'chamado.os.criar']) as acao
 on conflict (usuario_id, perfil_id, acao, cliente_id) do update set ativa = true;
+
+-- E00-S32: e-mail de contato fictício (.invalid) nos clientes ativos. A emissão de cobrança exige
+-- e-mail antes de consultar a integração (Mercado Pago, inativa no banco local: nada sai daqui).
+update pcm.clientes set contato_email = 'contato-alfa@condominio-ficticio.invalid'
+where id = 'e2e00000-0000-4000-8000-0000000000c1' and contato_email is null;
+update pcm.clientes set contato_email = 'contato-beta@condominio-ficticio.invalid'
+where id = 'e2e00000-0000-4000-8000-0000000000c2' and contato_email is null;

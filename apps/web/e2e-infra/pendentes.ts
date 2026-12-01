@@ -50,23 +50,6 @@ export const TESTES_PENDENTES: TestePendente[] = [
   },
 
   // ── desatualizados: a tela mudou ──
-  ...[
-    "cria contrato, gera recebível do mês e dá baixa em contas a receber",
-    "cria despesa fixa, gera previsto e vê em contas a pagar",
-    "cadastra custo de funcionário e vê rentabilidade sem erro",
-    "cria lançamento previsto, filtra e dá baixa",
-    "anexa comprovante e corrige valor de lançamento realizado",
-    "transferência entre contas move o saldo de origem pra destino",
-    "cria, edita e desativa ponto da régua de cobrança",
-    "emitir cobrança sem integração Mercado Pago ativa mostra erro claro",
-  ].map(
-    (teste): TestePendente => ({
-      arquivo: "financeiro-lancamentos.spec.ts",
-      teste,
-      categoria: "desatualizado",
-      motivo: "procura o modal por '.modal-backdrop'; o modal virou dialog (role=dialog)",
-    }),
-  ),
   {
     arquivo: "kits.spec.ts",
     categoria: "desatualizado",
@@ -170,18 +153,6 @@ export const TESTES_PENDENTES: TestePendente[] = [
     teste: "cria OS, abre detalhe e edita",
     categoria: "a-confirmar",
     motivo: "botão 'Criar OS' não aparece após 'Nova OS' (formulário mudou)",
-  },
-  {
-    arquivo: "financeiro-lancamentos.spec.ts",
-    teste: "configura alíquota fixa e provisiona imposto da competência",
-    categoria: "a-confirmar",
-    motivo: "linha da competência do mês não aparece após Provisionar",
-  },
-  {
-    arquivo: "financeiro-lancamentos.spec.ts",
-    teste: "fecha e reabre um mês (competência antiga, nunca o mês atual)",
-    categoria: "a-confirmar",
-    motivo: "competência 05/2026 não aparece como 'Aberto' (lista parte de dado existente)",
   },
   {
     arquivo: "importacao-estrutura.spec.ts",
