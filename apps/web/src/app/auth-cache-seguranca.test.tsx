@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessaoBasica } from "../features/auth/application/auth-gateway";
 import type { PropostaGateway } from "../features/comercial/application/proposta-gateway";
 import { usePropostaVersoes } from "../features/comercial/application/proposta-queries";
-import { AuthProvider, useAuth } from "./auth-context";
+import { criarFetchComRevogacao } from "../lib/sessao-revogada";
+import { AuthProvider, MENSAGEM_SESSAO_REVOGADA, useAuth } from "./auth-context";
 
 const mocks = vi.hoisted(() => ({
   obter: vi.fn(),
@@ -14,12 +15,14 @@ const mocks = vi.hoisted(() => ({
   registrar: vi.fn(),
   entrar: vi.fn(),
   sairAdapter: vi.fn(),
+  encerrarLocal: vi.fn(),
 }));
 vi.mock("../features/auth/application/get-session", () => ({ getSession: mocks.obter }));
 vi.mock("../features/auth/application/sign-in", () => ({ signIn: mocks.entrar }));
 vi.mock("../features/auth/application/sign-out", () => ({ signOut: mocks.sair }));
 vi.mock("../features/auth/infrastructure/supabase-auth-adapter", () => ({
   supabaseAuthAdapter: { onAuthStateChange: mocks.registrar, signOut: mocks.sairAdapter },
+  encerrarSessaoLocal: mocks.encerrarLocal,
 }));
 
 const a = { id: "A", email: "a@teste", nome: "A", papel: "superadmin" as const };
@@ -95,6 +98,36 @@ describe("cache e transições de sessão", () => {
     act(() => aoMudar({ userId: "B", email: b.email }));
     await waitFor(() => expect(screen.getByTestId("user").textContent).toBe("B"));
     expect(screen.getByTestId("dados").textContent).not.toContain("SEGREDO");
+  });
+  it("E00-S27: resposta sessao_revogada derruba a sessão aberta, limpa o cache e avisa", async () => {
+    mocks.encerrarLocal.mockResolvedValue(undefined);
+    const client = iniciar();
+    await screen.findByText(/SEGREDO/);
+    const fetchRevogado = criarFetchComRevogacao(
+      async () =>
+        new Response(JSON.stringify({ code: "sessao_revogada", message: "Acesso revogado." }), {
+          status: 401,
+        }),
+    );
+    await act(async () => {
+      await fetchRevogado("https://x.test/rest/v1/qualquer");
+    });
+    expect(screen.getByTestId("user").textContent).toBe("nenhum");
+    expect(screen.getByTestId("erro").textContent).toBe(MENSAGEM_SESSAO_REVOGADA);
+    expect(mocks.encerrarLocal).toHaveBeenCalledTimes(1);
+    expect(client.getQueryData(["comercial", "propostas", "p1", "versoes"])).toBeUndefined();
+  });
+  it("E00-S27 contraprova: 401 por outro motivo não derruba a sessão", async () => {
+    iniciar();
+    await screen.findByText(/SEGREDO/);
+    const fetch401 = criarFetchComRevogacao(
+      async () => new Response(JSON.stringify({ code: "PGRST301" }), { status: 401 }),
+    );
+    await act(async () => {
+      await fetch401("https://x.test/rest/v1/qualquer");
+    });
+    expect(screen.getByTestId("user").textContent).toBe("A");
+    expect(mocks.encerrarLocal).not.toHaveBeenCalled();
   });
   it("ao sair, remove snapshot privado do cache", async () => {
     const client = iniciar();

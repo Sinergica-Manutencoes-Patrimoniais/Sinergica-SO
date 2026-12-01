@@ -48,3 +48,11 @@ export const supabaseAuthAdapter: AuthGateway = {
     return () => data.subscription.unsubscribe();
   },
 };
+
+/**
+ * E00-S27: a sessão já foi encerrada no servidor (auth.sessions apagada na desativação). Só limpa
+ * o armazenamento local — chamar /logout de novo falharia com sessão inexistente.
+ */
+export async function encerrarSessaoLocal(): Promise<void> {
+  await supabase.auth.signOut({ scope: "local" });
+}

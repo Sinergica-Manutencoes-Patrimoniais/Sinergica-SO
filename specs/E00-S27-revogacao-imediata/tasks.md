@@ -34,6 +34,20 @@ Detalhe técnico em `plan.md`. **Tier arquitetural (segurança)**: ADR antes de 
 
 | 8 | Atualizar `docs/SECURITY_DEBT.md` (SEC-004) | — | revisão humana | **done** |
 
+## Parte 2 — sessão cai e JWT válido é negado (caso ADM-01, 01/12/2026)
+
+Achado do caderno do Fabrício: a parte 1 não encerrava a sessão e a maioria das policies segue confiando em `auth.jwt()`. Decisão em `docs/adr/1706-revogacao-encerra-sessao-e-gate-por-request.md`.
+
+| # | Task | Cobre AC | Gate (comando) | Status |
+|---|------|----------|----------------|--------|
+| 9 | ADR-1706 (gate pre-request + encerramento por trigger, não Admin API) | — | revisão humana | **done** |
+| 10 | Migration `1918`: carimbo `sessoes_revogadas_em`, trigger apaga `auth.sessions`, trava de UPDATE cru, `public.sso_verificar_sessao` como `pgrst.db_pre_request` | AC-1, AC-2, AC-3, AC-6, AC-7 | `npx supabase@2.114.0 test db supabase/tests/E00-S27_encerra_sessao_gate_request.test.sql` | **done** — 20/20 |
+| 11 | Front: `fetch` do client reconhece 401 `sessao_revogada`; `AuthProvider` derruba a sessão local, limpa cache e explica no login | AC-1, AC-5 | `cd apps/web && pnpm vitest run src/lib/sessao-revogada.test.ts src/app/auth-cache-seguranca.test.tsx` | **done** |
+| 12 | Prova HTTP + Chromium em stack local, com contraprova (gate desligado → falha detectada) | AC-1, AC-2, AC-3, AC-7 | `node apps/web/e2e/e00-s27-revogacao/jornada.mjs` (variáveis no cabeçalho) | **done** — 21/21; sem gate: 15/21 |
+
+Cliente-síndico: mesma regra, nada além. Síndico ativo não muda; síndico desativado perde a sessão.
+Pendência que fica: Storage e Realtime fora do gate (SEC-004).
+
 ## Rastreabilidade AC→task (completa)
 
 Todas as ACs desta story estão cobertas pelas tasks acima; lista literal pra ferramenta de auditoria (`eval:spec`), que não expande faixa ("AC-1 a AC-4"): AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8.
