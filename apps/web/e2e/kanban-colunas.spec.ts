@@ -61,22 +61,23 @@ test("coluna Preventiva aparece na ordem do Kanban aprovado", async ({ page }) =
     timeout: 15_000,
   });
 
+  // Lê os rótulos com poll: o Kanban re-renderiza depois de carregar as preferências e uma leitura
+  // única pegava a lista no meio da troca (vazia).
   const botoes = page.getByRole("button", { name: /^Ocultar coluna / });
-  const total = await botoes.count();
-  const labels: string[] = [];
-  for (let indice = 0; indice < total; indice++) {
-    const ariaLabel = await botoes.nth(indice).getAttribute("aria-label");
-    labels.push(ariaLabel?.replace("Ocultar coluna ", "") ?? "");
-  }
-
-  expect(labels).toEqual([
-    "Solicitação",
-    "Preventiva",
-    "Campo a conciliar",
-    "Demanda",
-    "Planejamento",
-    "Em execução",
-    "Validação PCM",
-    "Finalizado",
-  ]);
+  const rotulos = () =>
+    botoes.evaluateAll((els) =>
+      els.map((el) => (el.getAttribute("aria-label") ?? "").replace("Ocultar coluna ", "")),
+    );
+  await expect
+    .poll(rotulos, { timeout: 10_000 })
+    .toEqual([
+      "Solicitação",
+      "Preventiva",
+      "Campo a conciliar",
+      "Demanda",
+      "Planejamento",
+      "Em execução",
+      "Validação PCM",
+      "Finalizado",
+    ]);
 });
