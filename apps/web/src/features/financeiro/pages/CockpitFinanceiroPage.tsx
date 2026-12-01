@@ -3,6 +3,7 @@ import { AlertTriangle, Gauge, RefreshCw, TrendingDown, TrendingUp } from "lucid
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
+import { competenciaLocalIso } from "../../../lib/data-br";
 import { listarAgingRecebiveis } from "../application/contratos";
 import { obterFluxoMensal, obterResumoCaixa } from "../application/dashboard";
 import type { ClienteOpcao } from "../application/financeiro-gateway";
@@ -42,7 +43,7 @@ type Estado =
     };
 
 function mesAtualIso(): string {
-  return `${new Date().toISOString().slice(0, 7)}-01`;
+  return competenciaLocalIso();
 }
 
 export function CockpitFinanceiroPage() {

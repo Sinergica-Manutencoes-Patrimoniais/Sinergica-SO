@@ -1,3 +1,4 @@
+import { dataIsoLocal } from "../../../lib/data-br";
 import type { EquipamentoItem } from "./equipamentos";
 import type { Area, Local, LocalTipo } from "./hierarquia";
 import { montarPrefixoIdentificador } from "./identificador-ativo";
@@ -137,7 +138,8 @@ export function nomeArquivoExportacao(cliente: EstadoEstrutura["cliente"], hoje:
     .trim()
     .replace(/\s+/g, "-")
     .toLocaleLowerCase("pt-BR");
-  return `estrutura-${base}-${hoje.toISOString().slice(0, 10)}.xlsx`;
+  // E04-S14: data civil local no nome (UTC dava o dia seguinte entre 21h e 0h).
+  return `estrutura-${base}-${dataIsoLocal(hoje)}.xlsx`;
 }
 
 export function parsearPlanilhaEstrutura(abas: Record<string, unknown[][]>): {

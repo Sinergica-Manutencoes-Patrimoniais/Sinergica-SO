@@ -2,6 +2,8 @@
  * `fn_ativar_contrato` e `fn_encerrar_contrato`. Se este arquivo e o banco divergirem, o banco
  * vence — a duplicação existe pra dar mensagem boa antes do round-trip. */
 
+import { dataIsoLocal } from "../../../lib/data-br";
+
 export type ContratoTipo = "residente" | "volante" | "avulso";
 export type ContratoStatus = "rascunho" | "ativo" | "suspenso" | "encerrado";
 
@@ -40,8 +42,8 @@ export function podeEncerrar(status: ContratoStatus): boolean {
  * (comparação por string ISO, evita o bug de fuso horário já corrigido na E04-S10/E03-S04). */
 export function vigenciaVencida(vigenciaFim: string | null, hoje: Date = new Date()): boolean {
   if (!vigenciaFim) return false;
-  const hojeIso = hoje.toISOString().slice(0, 10);
-  return vigenciaFim < hojeIso;
+  // E04-S14: dia civil local; `toISOString()` dava o dia seguinte entre 21h e 0h (UTC-3).
+  return vigenciaFim < dataIsoLocal(hoje);
 }
 
 /** AC-4, edge case: contrato não-avulso precisa de valor mensal positivo pra ativar; 'avulso' nunca
