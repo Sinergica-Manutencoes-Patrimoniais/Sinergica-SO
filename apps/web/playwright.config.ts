@@ -1,4 +1,6 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
+import { lerFlagsDeProducao } from "./e2e-infra/flags-producao";
 import { PROJECT_REF_PRODUCAO, verificarBancoE2E } from "./e2e-infra/guarda-banco";
 import { ARQUIVOS_PENDENTES, TITULOS_PENDENTES } from "./e2e-infra/pendentes";
 
@@ -57,6 +59,8 @@ export default defineConfig({
     timeout: 120_000,
     // Variáveis do processo têm prioridade sobre os arquivos .env que o Vite lê (envDir = raiz).
     env: {
+      // E00-S32: mesmas flags VITE_* do build de produção (netlify.toml), nunca URL/chave.
+      ...lerFlagsDeProducao(fileURLToPath(new URL("../../netlify.toml", import.meta.url))),
       VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL as string,
       VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY as string,
     },

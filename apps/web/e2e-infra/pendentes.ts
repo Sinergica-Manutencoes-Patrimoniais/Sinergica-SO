@@ -43,12 +43,6 @@ export const TESTES_PENDENTES: TestePendente[] = [
     motivo: "move a OS real 'CH-0061 / teste titulo' no Kanban",
   },
   {
-    arquivo: "comercial-precificacao.spec.ts",
-    teste: "Cadastra nível de técnico vinculado a um cargo real do PCM",
-    categoria: "producao",
-    motivo: "espera o cargo real com a grafia de produção 'Of. de Manutenção'",
-  },
-  {
     arquivo: "manual-pcm.spec.ts",
     teste: "AC-5: ajuda contextual do 360 e dos cadastros chega aos roteiros sem salvar",
     categoria: "producao",
@@ -56,26 +50,6 @@ export const TESTES_PENDENTES: TestePendente[] = [
   },
 
   // ── desatualizados: a tela mudou ──
-  {
-    arquivo: "comercial-contratos.spec.ts",
-    categoria: "desatualizado",
-    motivo: "espera o heading 'Oportunidades'; a navegação do Comercial hoje é 'Funil'",
-  },
-  {
-    arquivo: "comercial-levantamento.spec.ts",
-    categoria: "desatualizado",
-    motivo: "espera o heading 'Oportunidades'; hoje é 'Funil'",
-  },
-  {
-    arquivo: "comercial-proposta-pdf-portal.spec.ts",
-    categoria: "desatualizado",
-    motivo: "espera o heading 'Oportunidades'; hoje é 'Funil'",
-  },
-  {
-    arquivo: "comercial-proposta.spec.ts",
-    categoria: "desatualizado",
-    motivo: "espera o heading 'Oportunidades'; hoje é 'Funil'",
-  },
   ...[
     "cria contrato, gera recebível do mês e dá baixa em contas a receber",
     "cria despesa fixa, gera previsto e vê em contas a pagar",
@@ -153,11 +127,6 @@ export const TESTES_PENDENTES: TestePendente[] = [
     motivo: "nome da marcação editada aparece 2 vezes (strict mode)",
   },
   {
-    arquivo: "protecao-custos-portal.spec.ts",
-    categoria: "desatualizado",
-    motivo: "há 2 botões 'Criar acesso' (página e modal); seletor ambíguo",
-  },
-  {
     arquivo: "kanban-colunas.spec.ts",
     categoria: "desatualizado",
     motivo:
@@ -167,12 +136,6 @@ export const TESTES_PENDENTES: TestePendente[] = [
     arquivo: "nav-pcm-reorg.spec.ts",
     categoria: "desatualizado",
     motivo: "o menu do PCM ainda tem 'Preventivas'; o spec espera que não tenha",
-  },
-  {
-    arquivo: "comercial-contas.spec.ts",
-    teste: "Lista de Contas mostra contas inativas — o que a Lista de Clientes do PCM esconde",
-    categoria: "dado-local",
-    motivo: "não há conta inativa no banco local; criar no seed fictício ou no próprio teste",
   },
   {
     arquivo: "apontamento-horas-visualizacoes.spec.ts",

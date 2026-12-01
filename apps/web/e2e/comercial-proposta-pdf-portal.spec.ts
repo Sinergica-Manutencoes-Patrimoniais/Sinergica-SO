@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { abrirAba360 } from "./helpers/visao-360";
 
 // E03-S06. Ciclo aprovar → gerar PDF → enviar (que publica no portal via status, sem passo à
 // parte — `comercial.portal_propostas` é uma view filtrada por status). O lado do síndico (aceitar/
@@ -36,10 +37,11 @@ test("Aprova proposta, gera PDF e envia — status vira 'enviada' (publica no po
   );
 
   // Propostas não tem mais botão inline na ContasPage desde a consolidação da Visão 360
-  // (ADR-0020) — mora dentro da aba Comercial da Visão 360 do PCM. `.last()` desambigua entre o
-  // tab do MÓDULO no topo e a aba da 360 (ambos com texto exato "Comercial").
+  // (ADR-0020) — mora dentro da aba Comercial da Visão 360 do PCM.
   await page.getByRole("button", { name: nomeConta, exact: true }).click();
-  await page.getByRole("button", { name: "Comercial", exact: true }).last().click();
+  // E00-S32: a aba fica na navegação "Áreas do Cliente 360"; procurar fora dela casava o botão
+  // do módulo Comercial no cabeçalho e voltava para Contas.
+  await abrirAba360(page, "Comercial");
   // Espera a query de oportunidades da Conta (query key diferente da lista de Contas) resolver
   // de verdade antes de procurar botoes que so renderizam com oportunidades.length > 0.
   await expect(page.getByRole("heading", { name: "Oportunidades" })).toBeVisible({
@@ -51,7 +53,7 @@ test("Aprova proposta, gera PDF e envia — status vira 'enviada' (publica no po
   await expect(page.getByText(/Rascunho/).first()).toBeVisible({ timeout: 15_000 });
 
   // Precisa de item na composição pra avançar de rascunho (AC-1 da S04, caso de borda).
-  await page.getByRole("button", { name: "Editar" }).click();
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar item" }).click();
   await page.getByLabel("Descrição").last().fill("Item de teste E2E PDF/portal");
   await page
@@ -72,7 +74,7 @@ test("Aprova proposta, gera PDF e envia — status vira 'enviada' (publica no po
   // AC-1/task 4: com versão salva, "Baixar PDF" aparece e baixa de fato (download client-side,
   // sem round-trip com o servidor).
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Baixar PDF" }).click();
+  await page.getByRole("button", { name: "Baixar PDF", exact: true }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.pdf$/);
 

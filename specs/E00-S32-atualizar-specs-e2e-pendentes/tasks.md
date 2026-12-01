@@ -6,8 +6,9 @@ alwaysApply: false
 
 # Tasks — Atualizar os testes E2E pendentes
 
-> Story aberta em 2026-11-27 pela E00-S31. Nenhuma task iniciada. Lista viva:
-> `apps/web/e2e-infra/pendentes.ts`.
+> Story aberta em 2026-11-27 pela E00-S31. Lista viva: `apps/web/e2e-infra/pendentes.ts`.
+> Em andamento desde 2026-12-01, um PR por grupo. Grupo Comercial (7 testes) + flags de produção
+> no dev server da suíte + concessões/dados fictícios no seed: PR `feat/E00-S32-e2e-comercial`.
 
 ## Plano
 | #  | Task | Cobre AC | Depende de | Gate (comando) | Status |

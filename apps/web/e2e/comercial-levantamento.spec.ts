@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { abrirAba360 } from "./helpers/visao-360";
 
 // E03-S05. Fluxo completo do levantamento de pré-venda: oportunidade → "Novo levantamento" (AC-1)
 // → aparece na lista da Conta (AC-7) → proposta tipo Levantamento vincula o Assessment (AC-4) →
@@ -36,11 +37,11 @@ test("Cria levantamento a partir da oportunidade e ele aparece na Visão 360", a
   );
 
   // "Novo levantamento" e "Propostas" não têm mais botão inline na ContasPage desde a consolidação
-  // da Visão 360 (ADR-0020) — ambos moraram pra dentro da aba Comercial da Visão 360 do PCM. Existem
-  // 2 elementos com texto exato "Comercial" na tela (o tab do MÓDULO no topo + a aba da 360) —
-  // `.last()` pega a aba, que só existe depois de entrar na 360 do cliente.
+  // da Visão 360 (ADR-0020) — ambos moraram pra dentro da aba Comercial da Visão 360 do PCM.
   await page.getByRole("button", { name: nomeConta, exact: true }).click();
-  await page.getByRole("button", { name: "Comercial", exact: true }).last().click();
+  // E00-S32: a aba fica na navegação "Áreas do Cliente 360"; procurar fora dela casava o botão
+  // do módulo Comercial no cabeçalho e voltava para Contas.
+  await abrirAba360(page, "Comercial");
   // Espera a query de oportunidades da Conta (query key diferente da lista de Contas) resolver
   // de verdade antes de procurar botoes que so renderizam com oportunidades.length > 0.
   await expect(page.getByRole("heading", { name: "Oportunidades" })).toBeVisible({
@@ -61,14 +62,20 @@ test("Cria levantamento a partir da oportunidade e ele aparece na Visão 360", a
   await expect(page.getByText(/Rascunho/).first()).toBeVisible({ timeout: 15_000 });
 
   await expect(page.getByText("Vincular levantamento desta Conta")).toBeVisible();
-  await page
-    .getByLabel("Vincular levantamento desta Conta")
-    .selectOption({ label: /Levantamento/ });
+  // E00-S32: `selectOption({ label: RegExp })` não é aceito pelo Playwright atual; escolhe a
+  // opção pelo texto e seleciona pelo valor dela.
+  const seletorLevantamento = page.getByLabel("Vincular levantamento desta Conta");
+  const opcaoLevantamento = seletorLevantamento
+    .locator("option", { hasText: /Levantamento/ })
+    .first();
+  await seletorLevantamento.selectOption((await opcaoLevantamento.getAttribute("value")) ?? "");
   await page.getByRole("button", { name: "Vincular" }).click();
 
   // AC-5: importar acrescenta — a composição começa vazia (nenhum item de achado no levantamento
   // recém-criado), então o aviso confirma "0 itens" sem erro, provando que o caminho não quebra.
   await page.getByRole("button", { name: "Importar itens do levantamento" }).click();
   await page.getByRole("button", { name: "Confirmar importação" }).click();
-  await expect(page.getByText(/item.*importad|Nenhum item/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/item.*importad|Nenhum item deste levantamento/)).toBeVisible({
+    timeout: 15_000,
+  });
 });

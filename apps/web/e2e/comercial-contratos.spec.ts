@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { abrirAba360 } from "./helpers/visao-360";
 
 // E03-S07. Ciclo completo: oportunidade → proposta → composição → rascunho→em_revisao→aprovada→
 // enviada→aceita (todos os botões de status genéricos existem na tela interna — a máquina de
@@ -37,11 +38,11 @@ test("Proposta aceita gera contrato, ativa (cria plano no Financeiro) e encerra"
   );
 
   // ContasPage não tem mais botão inline "Propostas" por linha desde a consolidação da Visão 360
-  // (ADR-0020) — Propostas mora dentro da aba Comercial da Visão 360 do PCM (mesma Conta). Existem
-  // 2 elementos com texto exato "Comercial" na tela (o tab do MÓDULO no topo + a aba da 360) —
-  // `.last()` pega a aba, que só existe depois de entrar na 360 do cliente.
+  // (ADR-0020) — Propostas mora dentro da aba Comercial da Visão 360 do PCM (mesma Conta).
   await page.getByRole("button", { name: nomeConta, exact: true }).click();
-  await page.getByRole("button", { name: "Comercial", exact: true }).last().click();
+  // E00-S32: a aba fica na navegação "Áreas do Cliente 360"; procurar fora dela casava o botão
+  // do módulo Comercial no cabeçalho e voltava para Contas.
+  await abrirAba360(page, "Comercial");
   // Espera a query de oportunidades da Conta (query key diferente da lista de Contas) resolver
   // de verdade antes de procurar botoes que so renderizam com oportunidades.length > 0.
   await expect(page.getByRole("heading", { name: "Oportunidades" })).toBeVisible({
@@ -57,13 +58,16 @@ test("Proposta aceita gera contrato, ativa (cria plano no Financeiro) e encerra"
   await page.getByRole("button", { name: "Nova proposta" }).click();
   await expect(page.getByText(/Rascunho/).first()).toBeVisible({ timeout: 15_000 });
 
-  await page.getByRole("button", { name: "Editar" }).click();
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
   await page.getByRole("button", { name: "Adicionar item" }).click();
   await page.getByLabel("Descrição").last().fill("Item de teste E2E contrato");
   await page
     .getByLabel(/Qtd\.|Horas/)
     .last()
     .fill("1");
+  // E00-S32: contrato residente só ativa com valor mensal > 0 (o botão "Ativar" fica desabilitado
+  // com o motivo no title). O item precisa de custo para a proposta ter preço.
+  await page.getByLabel("Custo unit. (R$)").last().fill("1000");
   await page.getByRole("button", { name: "Salvar composição" }).click();
   await expect(page.getByRole("button", { name: "Salvar composição" })).toBeHidden({
     timeout: 15_000,
@@ -83,6 +87,8 @@ test("Proposta aceita gera contrato, ativa (cria plano no Financeiro) e encerra"
   await expect(page.getByText("Contrato criado")).toBeVisible({ timeout: 15_000 });
 
   // AC-4/AC-7: ativar na tela de Contratos — cria o plano no Financeiro, move a oportunidade.
+  // E00-S32: a proposta agora mora na 360 do PCM; volta ao módulo Comercial antes do menu.
+  await page.getByRole("banner").getByRole("button", { name: "Comercial", exact: true }).click();
   await page.getByTitle("Contratos", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Contratos" })).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Ativar" }).first().click();
