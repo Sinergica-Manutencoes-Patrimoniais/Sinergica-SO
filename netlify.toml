@@ -36,6 +36,9 @@
   VITE_SSO_PROMOVER_BACKLOG_CHAMADO_ENABLED = "false"
   VITE_SSO_KANBAN_BACKLOG_ESCOPO_ENABLED = "false"
   VITE_SSO_CLIENTE360_BACKLOG_ESCOPO_ENABLED = "false"
+  # E01-S193 S3 / E01-S167: criar OS a partir do Chamado (inclusive em Demanda). DESLIGADA em produção
+  # até a S8 (exige também pcm.sso_criacao_os_mediada_gate). Ligada só no E2E isolado.
+  VITE_SSO_CRIAR_OS_CHAMADO_ENABLED = "false"
   # E01-S190: navegacao agrupada em Trabalho, Gestao e Administracao (BL 013). LIGADA em
   # 24/11/2026 para a homologação. Desligar volta ao menu anterior, sem deploy de código.
   VITE_SSO_NAVEGACAO_POR_FUNCAO_ENABLED = "true"
