@@ -27,6 +27,15 @@
   # CONTINUA DESLIGADA, de propósito: depende de dois gates COMPARTILHADOS com E01-S166, que não
   # foram abertos. Abri-los afeta outra jornada — merece decisão própria, não carona nesta.
   VITE_SSO_PLANO_PMOC_MANUAL_ENABLED = "false"
+  # E01-S193 — Backlog de escopo (Pendências → Item de Backlog → Chamado em Demanda). DESLIGADO em
+  # produção: os 6 gates do banco seguem fechados (runbooks/backlog-aprovado-ativacao.md). Ligado
+  # só no E2E isolado (apps/web/playwright.backlog-isolado.config.ts).
+  VITE_SSO_PENDENCIAS_TECNICAS_ENABLED = "false"
+  VITE_SSO_BACKLOG_COMPOSICAO_ENABLED = "false"
+  VITE_SSO_DIVIDIR_BACKLOG_ENABLED = "false"
+  VITE_SSO_PROMOVER_BACKLOG_CHAMADO_ENABLED = "false"
+  VITE_SSO_KANBAN_BACKLOG_ESCOPO_ENABLED = "false"
+  VITE_SSO_CLIENTE360_BACKLOG_ESCOPO_ENABLED = "false"
   # E01-S190: navegacao agrupada em Trabalho, Gestao e Administracao (BL 013). LIGADA em
   # 24/11/2026 para a homologação. Desligar volta ao menu anterior, sem deploy de código.
   VITE_SSO_NAVEGACAO_POR_FUNCAO_ENABLED = "true"

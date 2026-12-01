@@ -62,3 +62,21 @@ pgTAP do CI nem em produção. Idempotente.
   fixture e config próprias (`playwright.s1NN-isolado.config.ts`); ficam em `testIgnore`.
 - Testes desatualizados ou dependentes de dado de produção (43 na E00-S31): fora da suíte padrão,
   listados com motivo em `pendentes.ts` (story E00-S32). Ao corrigir, tire a linha de lá.
+
+## Backlog de escopo no ambiente isolado (E01-S193, fatia S1)
+
+```bash
+apps/web/e2e-infra/rodar-e2e-backlog.sh      # seed base + seed do Backlog + spec do Backlog
+```
+
+- `seed-backlog-e2e.sql` abre, **só no banco local**, os 6 gates do Backlog (ordem do
+  `runbooks/backlog-aprovado-ativacao.md`) e a mediação da lista de Pendências. A cada execução cria
+  um "Cliente A" novo com o quadro QD-01 e 4 Pendências técnicas de uma ocorrência preventiva Não
+  OK (BKL-01), com as concessões `execucao.validar`, `backlog.promover` e `chamado.escopo.gerir` do
+  superadmin fictício só nesse Cliente. O "Cliente B" é fixo, tem uma Pendência própria e nenhuma
+  concessão.
+- `playwright.backlog-isolado.config.ts` herda a config padrão (mesma trava, dev server e login) e
+  liga as 6 flags do Backlog só nesse dev server. O spec `backlog-escopo-compor.spec.ts` fica fora
+  da suíte padrão (`testIgnore`).
+- Depois de rodar, o banco local fica com os gates do Backlog abertos. `supabase db reset` volta ao
+  estado das migrations. Em produção nada muda: flags `"false"` no `netlify.toml`, gates fechados.

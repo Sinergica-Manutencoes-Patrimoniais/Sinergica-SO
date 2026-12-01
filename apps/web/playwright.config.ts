@@ -34,6 +34,9 @@ export default defineConfig({
     /capacidades-sso\.spec\.ts/,
     /estrutura-tecnica\.spec\.ts/,
     /plano-manutencao\.spec\.ts/,
+    // E01-S193 S1: Backlog de escopo exige flags e gates ligados só no ambiente isolado
+    // (playwright.backlog-isolado.config.ts, via e2e-infra/rodar-e2e-backlog.sh).
+    /backlog-escopo-compor\.spec\.ts/,
     // Pendentes da E00-S32 (desatualizados ou dependentes de produção), com motivo em
     // e2e-infra/pendentes.ts. Ao corrigir, tire a linha de lá.
     ...ARQUIVOS_PENDENTES,
