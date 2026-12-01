@@ -13,7 +13,8 @@
 # retorno, chamado-1n, visita, despesas. "rodada" (gates que produção já abriu) entra sempre.
 #
 # Variáveis: SUPABASE_BIN (padrão supabase), CADERNO_PORTA_APP (5181), CADERNO_EDGE=1 (sobe o
-# edge-runtime, para INT-01), CADERNO_IGNORAR_CARGA=1, CADERNO_CARGA_MAX (12).
+# edge-runtime, para INT-01), CADERNO_REALTIME=1, CADERNO_IGNORAR_CARGA=1, CADERNO_CARGA_MAX (12),
+# CADERNO_MEM_MIN_MB (4096). CLI: série 2.x do CI (SUPABASE_BIN=…/supabase-2.114.0).
 set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,7 +24,7 @@ PROJECT_ID="sso-caderno"
 WORKDIR="$RAIZ/.caderno-local"
 DB_CONTAINER="supabase_db_${PROJECT_ID}"
 PORTA_APP="${CADERNO_PORTA_APP:-5181}"
-LOCK="/tmp/sinergica-supabase.lock"
+LOCK="/tmp/sinergica-supabase-caderno.lock"
 
 # Nenhuma credencial de projeto remoto entra neste processo (a CLI e o psql não têm como achar produção).
 unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_URL SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF DATABASE_URL \
@@ -47,23 +48,42 @@ while [[ $# -gt 0 ]]; do
 done
 [[ "$JORNADAS" == "todas" ]] && JORNADAS="estrutura,levantamento,backlog,plano,retorno,chamado-1n,visita,despesas"
 
+parar_app() {  # pelo PID gravado (grupo de processos do setsid); nunca por padrão de texto
+  local pid; pid="$(cat "$WORKDIR/app.pid" 2>/dev/null || true)"
+  [[ -n "$pid" ]] && kill -- "-$pid" 2>/dev/null || true
+  rm -f "$WORKDIR/app.pid"
+}
+
 if [[ $DERRUBAR -eq 1 ]]; then
-  pkill -f "vite.*--port $PORTA_APP" 2>/dev/null || true
+  parar_app
   "$SUPABASE_BIN" stop --project-id "$PROJECT_ID" --no-backup
   log "pilha $PROJECT_ID derrubada (volumes apagados)."
   exit 0
 fi
 
+# --- CLI: a mesma série do CI (2.114.0, ver ci.yml). A 3.x recusa o config.toml do repo (inbucket).
+versao_cli="$("$SUPABASE_BIN" --version 2>/dev/null | head -1)"
+[[ "$versao_cli" == 2.* ]] || falha "CLI Supabase $versao_cli; use a 2.114.0 do CI: SUPABASE_BIN=/caminho/da/supabase-2.114.0 $0"
+# Wrappers que injetam token de projeto remoto não servem (e não seriam necessários: tudo é local).
+bin_cli="$(command -v "$SUPABASE_BIN")"
+if [[ "$(head -c2 "$bin_cli")" == "#!" ]] && grep -qs "SUPABASE_ACCESS_TOKEN" "$bin_cli"; then
+  falha "$SUPABASE_BIN injeta SUPABASE_ACCESS_TOKEN; aponte SUPABASE_BIN para o binário da CLI"
+fi
+
 # --- Convivência com outras pilhas (máquina compartilhada) -------------------------------------
 exec 9>"$LOCK"
-flock -n 9 || falha "outra sessão segura $LOCK (pilha Supabase em uso). Espere ou combine o uso."
-outras="$(docker ps --format '{{.Names}}' | grep '^supabase_' | grep -v "_${PROJECT_ID}\$" || true)"
-[[ -z "$outras" ]] || falha "há outra pilha Supabase de pé (não subo duas ao mesmo tempo):
-$outras"
+flock -n 9 || falha "outra sessão segura $LOCK (a pilha do caderno já está sendo usada)."
+# Outras pilhas podem estar de pé (E2E, shift-left): esta tem project_id, portas e volumes próprios
+# e nunca toca nelas. Só sobe com folga de máquina.
+outras="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | grep -v "_${PROJECT_ID}\$" || true)"
+[[ -z "$outras" ]] || log "outras pilhas de pé (não são tocadas): $(echo $outras | tr '\n' ' ')"
 if [[ "${CADERNO_IGNORAR_CARGA:-0}" != "1" ]]; then
   carga="$(cut -d' ' -f1 /proc/loadavg)"
   awk -v c="$carga" -v m="${CADERNO_CARGA_MAX:-12}" 'BEGIN{exit !(c < m)}' \
     || falha "carga de 1 min $carga >= ${CADERNO_CARGA_MAX:-12}. Tente depois (ou CADERNO_IGNORAR_CARGA=1)."
+  mem_mb="$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo)"
+  [[ "$mem_mb" -gt "${CADERNO_MEM_MIN_MB:-4096}" ]] \
+    || falha "memória disponível ${mem_mb} MB <= ${CADERNO_MEM_MIN_MB:-4096} MB. Tente depois."
 fi
 
 # --- Workdir próprio: mesmas migrations e functions da árvore, project_id e portas próprios ------
@@ -90,6 +110,7 @@ ln -sfn "$RAIZ/supabase/migrations" "$WORKDIR/supabase/migrations"
 ln -sfn "$RAIZ/supabase/functions" "$WORKDIR/supabase/functions"
 
 EXCLUIR="studio,imgproxy,logflare,vector,supavisor,postgres-meta"
+[[ "${CADERNO_REALTIME:-0}" == "1" ]] || EXCLUIR="$EXCLUIR,realtime"
 [[ "${CADERNO_EDGE:-0}" == "1" ]] || EXCLUIR="$EXCLUIR,edge-runtime"
 
 if docker ps --format '{{.Names}}' | grep -qx "$DB_CONTAINER"; then
@@ -158,11 +179,14 @@ ENV_APP="$WORKDIR/app.env"
 } >"$ENV_APP"
 
 if [[ $APP -eq 1 ]]; then
-  pkill -f "vite.*--port $PORTA_APP" 2>/dev/null || true
+  parar_app
   log "subindo o app em http://127.0.0.1:$PORTA_APP (log em $WORKDIR/app.log)…"
   # As variáveis do processo têm prioridade sobre os .env do Vite: o .env.local de produção não vale aqui.
+  # 9>&-: o app não herda o lock da pilha. setsid: grupo próprio, parado por parar_app.
   (cd "$RAIZ/apps/web" && set -a && . "$ENV_APP" && set +a && \
-    nohup pnpm exec vite --host 127.0.0.1 --port "$PORTA_APP" --strictPort >"$WORKDIR/app.log" 2>&1 &)
+    setsid sh -c 'echo $$ >"$1"; shift; exec "$@"' _ "$WORKDIR/app.pid" \
+      pnpm exec vite --host 127.0.0.1 --port "$PORTA_APP" --strictPort \
+      </dev/null >"$WORKDIR/app.log" 2>&1 9>&- &)
 fi
 
 cat <<EOF

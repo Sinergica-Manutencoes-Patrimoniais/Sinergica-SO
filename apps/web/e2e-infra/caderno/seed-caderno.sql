@@ -41,6 +41,7 @@ select exists (select 1 from pcm.clientes where id = 'cade0000-0000-4000-8000-00
   \echo '[caderno] massa já existe neste banco: nada recriado (use --reset para massa limpa).'
 \else
 
+\o /dev/null
 begin;
 
 -- ---------------------------------------------------------------------------------------------
@@ -296,7 +297,7 @@ values
    'Torre A / 6º andar / Hall', 'QD-01', 'Quadro QD-01 sem identificação dos circuitos', 'nao_conforme', 'media',
    'Identificar os circuitos', '["caderno/ficticio/qd-01-diagnostico.jpg"]', 1, 3, 3, 2, 'cade0000-0000-4000-8000-000000000004'),
   ('cade0000-0000-4000-8000-000000001102', 'cade0000-0000-4000-8000-000000001001', 'cade0000-0000-4000-8000-00000000c00a', 'incendio',
-   'Torre A / 6º andar / Hall', 'EXT-05', 'Extintor dentro da validade', 'conforme', null, null, '[]', 2, null, null, null, 'cade0000-0000-4000-8000-000000000004'),
+   'Torre A / 6º andar / Hall', 'EXT-05', 'Extintor dentro da validade', 'conforme', 'baixa', null, '[]', 2, null, null, null, 'cade0000-0000-4000-8000-000000000004'),
   ('cade0000-0000-4000-8000-000000001201', 'cade0000-0000-4000-8000-000000001002', 'cade0000-0000-4000-8000-00000000c00a', 'hidrossanitario',
    'Torre A / Casa de Bombas', 'Bombas de recalque', 'Vazamento no barrilete da bomba 2', 'nao_conforme', 'alta',
    'Substituir a vedação do barrilete', '["caderno/ficticio/barrilete.jpg"]', 1, 4, 4, 3, 'cade0000-0000-4000-8000-000000000004'),
@@ -304,7 +305,7 @@ values
    'Torre A / 6º andar / Hall', 'Porta de acesso', 'Mola aérea da porta do Hall desregulada', 'nao_conforme', 'media',
    'Regular a mola aérea', '[]', 2, 2, 3, 2, 'cade0000-0000-4000-8000-000000000004'),
   ('cade0000-0000-4000-8000-000000001203', 'cade0000-0000-4000-8000-000000001002', 'cade0000-0000-4000-8000-00000000c00a', 'eletrico',
-   'Torre A / 6º andar / Hall', 'QD-01', 'Aterramento do QD-01 conferido', 'conforme', null, null, '[]', 3, null, null, null, 'cade0000-0000-4000-8000-000000000004');
+   'Torre A / 6º andar / Hall', 'QD-01', 'Aterramento do QD-01 conferido', 'conforme', 'baixa', null, '[]', 3, null, null, null, 'cade0000-0000-4000-8000-000000000004');
 
 -- ---------------------------------------------------------------------------------------------
 -- 6) Quatro achados do QD-01 (BKL-01/BKL-02, PLN-02): Pendências técnicas de uma preventiva Não OK.
@@ -339,7 +340,7 @@ select pg_temp.chamado_os('cade0000-0000-4000-8000-0000000c1004', 'cade0000-0000
 select pg_temp.chamado_os('cade0000-0000-4000-8000-0000000c1005', 'cade0000-0000-4000-8000-000000051005', 'cade0000-0000-4000-8000-00000000c00a',
   'Pintura de rodapé — Validação PCM incompleta (Caderno)', array['planejamento','em_execucao','validacao_pcm']);
 select pg_temp.chamado_os('cade0000-0000-4000-8000-0000000c1006', 'cade0000-0000-4000-8000-000000051006', 'cade0000-0000-4000-8000-00000000c00a',
-  'Limpeza de calha — Finalizada (Caderno)', array['planejamento','em_execucao','validacao_pcm','finalizado']);
+  'Limpeza de calha — Finalizada (Caderno)', array['planejamento','em_execucao','validacao_pcm']);  -- finaliza após o vínculo à visita (passo 9)
 select pg_temp.chamado_os('cade0000-0000-4000-8000-0000000c1007', 'cade0000-0000-4000-8000-000000051007', 'cade0000-0000-4000-8000-00000000c00a',
   'Preventiva mensal do QD-01 — mês vigente (Caderno)', array['planejamento'], 'preventiva');
 select pg_temp.chamado_os('cade0000-0000-4000-8000-0000000c1008', 'cade0000-0000-4000-8000-000000051008', 'cade0000-0000-4000-8000-00000000c00a',
@@ -359,6 +360,11 @@ insert into pcm.chamados (id, numero, cliente_id, titulo, descricao, origem, sta
 values
   ('cade0000-0000-4000-8000-0000000c1020', pcm.fn_proximo_numero_chamado(), 'cade0000-0000-4000-8000-00000000c00a',
    'Solicitação do síndico — infiltração na garagem (Caderno)', 'Massa fictícia do caderno.', 'cliente_portal', 'aberto',
+   'cade0000-0000-4000-8000-000000000002', 'cade0000-0000-4000-8000-000000000002'),
+  -- AUV-02 ao vivo: Chamado aberto SEM OS, para o testador referenciar no simulador (o …c1020 recebe
+  -- a OS do "Ruído na porta" abaixo; uma segunda OS no mesmo Chamado exige o comando 1:N).
+  ('cade0000-0000-4000-8000-0000000c1021', pcm.fn_proximo_numero_chamado(), 'cade0000-0000-4000-8000-00000000c00a',
+   'Ruído na porta da garagem — aguardando retorno de campo (Caderno)', 'Massa fictícia do caderno.', 'manual', 'aberto',
    'cade0000-0000-4000-8000-000000000002', 'cade0000-0000-4000-8000-000000000002');
 
 -- Evidência de execução das OS em Validação PCM (OS-02): a completa tem check-in/out, foto e
@@ -410,16 +416,16 @@ from caderno_t, lateral (values
 ) v(id, ini, dur, natureza, estado, int_ini, int_fim);
 
 -- Equipe (VIS-01: roteiro misto para a equipe) e OS vinculadas, na ordem escolhida.
-insert into pcm.visita_equipes (visita_id, cliente_id, funcionario_id, papel, estimativa_minutos, created_by)
-select v, 'cade0000-0000-4000-8000-00000000c00a', f, p, 480, 'cade0000-0000-4000-8000-000000000002'
+insert into pcm.visita_equipes (id, visita_id, cliente_id, funcionario_id, papel, estimativa_minutos, created_by)
+select gen_random_uuid(), v, 'cade0000-0000-4000-8000-00000000c00a', f, p, 480, 'cade0000-0000-4000-8000-000000000002'
 from (values
   ('cade0000-0000-4000-8000-0000000a1001'::uuid, 'cade0000-0000-4000-8000-0000000f1001'::uuid, 'Técnico líder'),
   ('cade0000-0000-4000-8000-0000000a1001', 'cade0000-0000-4000-8000-0000000f1002', 'Eletricista'),
   ('cade0000-0000-4000-8000-0000000a1004', 'cade0000-0000-4000-8000-0000000f1001', 'Técnico líder')
 ) x(v, f, p);
 
-insert into pcm.visita_ordens_servico (visita_id, os_id, cliente_id, sequencia, estimativa_minutos, created_by)
-select v, o, 'cade0000-0000-4000-8000-00000000c00a', s, m, 'cade0000-0000-4000-8000-000000000002'
+insert into pcm.visita_ordens_servico (id, visita_id, os_id, cliente_id, sequencia, estimativa_minutos, created_by)
+select gen_random_uuid(), v, o, 'cade0000-0000-4000-8000-00000000c00a', s, m, 'cade0000-0000-4000-8000-000000000002'
 from (values
   -- VIS-01: preventiva, corretiva e levantamento (9h de atividades numa janela de 8h → VIS-03)
   ('cade0000-0000-4000-8000-0000000a1001'::uuid, 'cade0000-0000-4000-8000-000000051007'::uuid, 1, 180),
@@ -432,6 +438,15 @@ from (values
   ('cade0000-0000-4000-8000-0000000a1004', 'cade0000-0000-4000-8000-000000051003', 2, 120),
   ('cade0000-0000-4000-8000-0000000a1004', 'cade0000-0000-4000-8000-000000051009', 3, 60)
 ) x(v, o, s, m);
+
+-- OS finalizada não entra em visita (sso_validar_os_ativa_visita): a "Limpeza de calha" foi
+-- vinculada em Validação PCM e só agora é finalizada, pelo RPC do Kanban, como o Gestor.
+select pg_temp.como('cade0000-0000-4000-8000-000000000002');
+do $$ declare r record; begin
+  select * into r from pcm.fn_operacao_alterar_status_lote(array['cade0000-0000-4000-8000-000000051006'::uuid], 'finalizado');
+  if r.sucesso is not true then raise exception 'finalizar_calha: %', r.erro; end if;
+end $$;
+select pg_temp.sair();
 
 -- ---------------------------------------------------------------------------------------------
 -- 10) Monitor Auvo T−24 (AUV-03): falha de envio simulada (tentativa bloqueada, 3 tentativas).
@@ -455,7 +470,12 @@ insert into pcm.sso_t24_tentativa_eventos (tentativa_id, sequencia, fence, estad
 update pcm.sso_processamento_origem_gate set habilitado = true where id;
 update pcm.origem_campo_inbox_gate set habilitado = true where id;
 insert into pcm.sso_contratos_origem_campo (id, integracao, versao, habilitado, definicao, criado_por, motivo, evidencia)
-values ('cade0000-0000-4000-8000-0000000a2501', 'auvo', 'caderno-simulado-v1', true, '{"simulado":true}',
+values ('cade0000-0000-4000-8000-0000000a2501', 'auvo', 'caderno-simulado-v1', true, '{"simulado":true,
+  "campos":{"taskId":"taskId","clienteId":"clienteId","titulo":"titulo","status":"status","ordem":"ordem",
+    "descricao":"descricao","osExternaId":"osExternaId","chamadoId":"chamadoId","tecnicoId":"tecnicoId",
+    "dataAgendada":"dataAgendada","checkIn":"checkIn","checkOut":"checkOut","detalhes":"detalhes"},
+  "estados":{"aberta":"aberta","em_andamento":"em_andamento","concluida":"concluida"},
+  "fuso":"America/Sao_Paulo"}',
         'cade0000-0000-4000-8000-000000000001', 'Simulador local do caderno (sem Auvo)', 'pilha local sso-caderno');
 
 create function pg_temp.retorno_simulado(p_task bigint, p_titulo text, p_chamado uuid, p_status text)
@@ -464,7 +484,9 @@ declare v_env uuid := gen_random_uuid(); v_res jsonb;
 begin
   insert into pcm.origem_campo_inbox (id, integracao, task_id, chave_evento, cliente_externo_id, ocorrido_em, payload)
   values (v_env, 'auvo', p_task, 'caderno-simulado-' || p_task, '990000001', now(),
-          jsonb_build_object('simulado', true, 'titulo', p_titulo));
+          jsonb_strip_nulls(jsonb_build_object('taskId', p_task::text, 'clienteId', '990000001', 'titulo', p_titulo,
+            'descricao', 'Retorno simulado (massa do caderno)', 'status', p_status, 'ordem', p_task::text,
+            'chamadoId', p_chamado::text, 'tecnicoId', '990100001')));
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   v_res := pcm.sso_processar_tarefa_campo_atomica(v_env, 'cade0000-0000-4000-8000-0000000a2501',
     jsonb_strip_nulls(jsonb_build_object('titulo', p_titulo, 'descricao', 'Retorno simulado (massa do caderno)',
@@ -492,9 +514,9 @@ insert into pcm.listas_materiais (id, cliente_id, ordem_servico_id, responsavel,
 -- ---------------------------------------------------------------------------------------------
 -- 13) Capacidade (VIS-03, REL-02): disponibilidade semanal dos técnicos no Cliente A, semana de T.
 -- ---------------------------------------------------------------------------------------------
-insert into pcm.capacidade_disponibilidades (cliente_id, funcionario_id, semana_inicio, destinados_minutos,
+insert into pcm.capacidade_disponibilidades (id, cliente_id, funcionario_id, semana_inicio, destinados_minutos,
   reservas_minutos, ausencias_minutos, created_by, updated_by)
-select 'cade0000-0000-4000-8000-00000000c00a', f, (select (t at time zone 'America/Sao_Paulo')::date from caderno_t),
+select gen_random_uuid(), 'cade0000-0000-4000-8000-00000000c00a', f, (select (t at time zone 'America/Sao_Paulo')::date from caderno_t),
        480, 0, 0, 'cade0000-0000-4000-8000-000000000002', 'cade0000-0000-4000-8000-000000000002'
 from unnest(array['cade0000-0000-4000-8000-0000000f1001'::uuid, 'cade0000-0000-4000-8000-0000000f1002'::uuid]) f;
 
@@ -510,6 +532,7 @@ insert into pcm.pmoc_contracts (id, property_id, technician_name, crea, art_numb
    'ART-CADERNO-0001', current_date - 30, current_date - 30, current_date + 335, 'ativo', 'Contrato fictício do caderno', 'cade0000-0000-4000-8000-000000000001');
 
 commit;
+\o
 
 \echo '[caderno] massa fictícia aplicada.'
 \endif
