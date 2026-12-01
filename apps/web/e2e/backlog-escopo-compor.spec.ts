@@ -54,16 +54,15 @@ test("BKL-01 p.1: compor 2 de 4 Pendências não cria Chamado nem OS; as outras 
   // A Pendência do Cliente B não vaza para a tela do Cliente A.
   await expect(page.getByText("Pendência do Cliente B")).toHaveCount(0);
 
-  // A lista desta fonte mostra a chave da pergunta ("Pergunta p1"), não o texto do questionário
-  // congelado — lacuna de leitura registrada para a S2 (origem por linha). Ordem do seed:
-  // p1 disjuntor · p2 diagrama · p3 identificação · p4 aterramento.
-  const pendencia = (chave: string) =>
+  // E01-S193: a lista mostra o texto do questionário congelado (1926), não a chave "p1".
+  const pendencia = (texto: string) =>
     quadro
       .locator(":scope > div")
-      .filter({ hasText: `Pergunta ${chave} · aberta` })
+      .filter({ hasText: `${texto} · aberta` })
       .getByRole("checkbox", { name: "Selecionar pendência para composição" });
-  await pendencia("p1").check(); // disjuntor
-  await pendencia("p3").check(); // identificação
+  await expect(quadro.getByText("Pergunta p1")).toHaveCount(0);
+  await pendencia("Disjuntor geral com aquecimento").check();
+  await pendencia("Identificação dos circuitos ilegível").check();
 
   const composicao = page.getByRole("region", { name: "Composição do Backlog" });
   await expect(composicao).toContainText("2 selecionada(s)");

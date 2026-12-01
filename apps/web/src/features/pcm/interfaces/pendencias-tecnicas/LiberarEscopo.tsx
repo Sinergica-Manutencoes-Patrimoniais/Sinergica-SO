@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-q
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { supabase } from "../../../../lib/supabase-client";
+import { rotuloPergunta, useTextosPerguntas } from "./textos-perguntas";
 
 // E01-S193 (fatia S2): "Liberar escopo" de um Item de Backlog, todo ou parte, numa chamada só
 // (`pcm.sso_liberar_escopo_parcial_backlog`, migration 1923). O PCM marca as Pendências que vão ao
@@ -112,6 +113,11 @@ export function LiberarEscopo({
     getNextPageParam: (p) => (p.length === 20 ? p.at(-1)?.pendencia_id : undefined),
   });
   const linhas = lista.data?.pages.flat() ?? [];
+  const textos = useTextosPerguntas(
+    userId,
+    clienteId,
+    linhas.map((l) => l.pendencia_id),
+  );
   const fotografia = JSON.stringify([
     userId,
     clienteId,
@@ -261,7 +267,9 @@ export function LiberarEscopo({
                       );
                     }}
                   />{" "}
-                  Liberar {item.pergunta} · {item.situacao}
+                  Liberar{" "}
+                  {rotuloPergunta(item.pergunta, textos.data?.get(item.pendencia_id.toLowerCase()))}{" "}
+                  · {item.situacao}
                 </label>
               ))}
               {lista.hasNextPage && (

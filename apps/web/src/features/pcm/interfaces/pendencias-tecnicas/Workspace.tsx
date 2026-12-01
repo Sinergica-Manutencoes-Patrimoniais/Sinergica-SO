@@ -22,6 +22,7 @@ import { ResolucaoFotoManual } from "./ResolucaoFotoManual";
 import { ResolucaoHumana } from "./ResolucaoHumana";
 import { ResultadosAtivo } from "./ResultadosAtivo";
 import { RevisaoCondicaoResolvida } from "./RevisaoCondicaoResolvida";
+import { rotuloPergunta, useTextosPerguntas } from "./textos-perguntas";
 
 const linhaSchema = z
   .object({
@@ -137,6 +138,12 @@ function Lista({ userId, clienteId }: { userId: string; clienteId: string }) {
     getNextPageParam: (pagina) => (pagina.length === 20 ? pagina.at(-1)?.id : undefined),
   });
   const dadosCarregados = lista.data?.pages.flat() ?? [];
+  // E01-S193: texto do questionário congelado no lugar da chave ("p1"), em lote por página.
+  const textos = useTextosPerguntas(
+    userId,
+    clienteId,
+    dadosCarregados.map((p) => p.id),
+  );
   const itensVisiveis = !lista.isFetching && !lista.isError ? dadosCarregados : [];
   const alvoSelecionado = itensVisiveis.find((p) => selecionadas[p.id] !== undefined);
   const agrupados = new Map<string, { nome: string; itens: Linha[] }>();
@@ -306,7 +313,12 @@ function Lista({ userId, clienteId }: { userId: string; clienteId: string }) {
                     conferir a revisão.
                   </p>
                 )}
-                <Decidir item={item} userId={userId} clienteId={clienteId} />
+                <Decidir
+                  item={item}
+                  userId={userId}
+                  clienteId={clienteId}
+                  textoPergunta={textos.data?.get(item.id.toLowerCase()) ?? null}
+                />
                 <RastreabilidadePendencia
                   userId={userId}
                   clienteId={clienteId}
@@ -485,7 +497,17 @@ function ComporBacklog({
     </section>
   );
 }
-function Decidir({ item, userId, clienteId }: { item: Linha; userId: string; clienteId: string }) {
+function Decidir({
+  item,
+  userId,
+  clienteId,
+  textoPergunta,
+}: {
+  item: Linha;
+  userId: string;
+  clienteId: string;
+  textoPergunta: string | null;
+}) {
   const chave = `sso-pendencia-decisao:${JSON.stringify([userId, clienteId, item.id])}`;
   const [pendente, setPendente] = useState<Pedido | "invalido" | null>(() => {
     try {
@@ -626,7 +648,7 @@ function Decidir({ item, userId, clienteId }: { item: Linha; userId: string; cli
         {item.alvo_tipo} · {item.alvo_nome ?? "Nome indisponível"} · {item.alvo_id}
       </h3>
       <p>
-        Pergunta {item.pergunta} · {item.estado} · revisão {item.revisao}
+        {rotuloPergunta(item.pergunta, textoPergunta)} · {item.estado} · revisão {item.revisao}
       </p>
       {item.observacao && <p>Observação: {item.observacao}</p>}
       <p>Fotos, executor e data da execução não estão disponíveis nesta fonte.</p>
