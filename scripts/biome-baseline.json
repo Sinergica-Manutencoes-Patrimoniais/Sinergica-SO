@@ -1737,23 +1737,10 @@
         "ed813e244a3125c04b9525afca74f543725e76b7df8b9a9ad87be36218f550db"
       ]
     },
-    "apps/web/src/features/pcm/application/visitas-gateway.ts": {
-      "sha256": "91a8e8b1e46a42f8348876451c971c4b72d9c2d8994b0c7cf4e49d6059cafbe3",
-      "diagnostics": [
-        "bfd21a1872f10c294e35327dd0894a9afa825875f8b7e70d9c01b1220c42b16c"
-      ]
-    },
     "apps/web/src/features/pcm/application/visitas-us1.test.ts": {
       "sha256": "31e570de49acaa1583a89978e5f20e4ffcae654873c60a25f8796522924126f5",
       "diagnostics": [
         "bfd21a1872f10c294e35327dd0894a9afa825875f8b7e70d9c01b1220c42b16c"
-      ]
-    },
-    "apps/web/src/features/pcm/application/visitas.ts": {
-      "sha256": "b1ea26d264b0160652abd87f443ed56a0ca0db7c5cf37cf6b4a8a810508b92d3",
-      "diagnostics": [
-        "bfd21a1872f10c294e35327dd0894a9afa825875f8b7e70d9c01b1220c42b16c",
-        "e1bf9e07ded9f9720c95db6029f0265a66b6d66c095d4b61ef8e2a1f228723eb"
       ]
     },
     "apps/web/src/features/pcm/components/CampoIdentificador.test.tsx": {
@@ -2611,18 +2598,6 @@
       "diagnostics": [
         "bfd21a1872f10c294e35327dd0894a9afa825875f8b7e70d9c01b1220c42b16c",
         "c0649449bcf207450be1db08211976cfc68141918dd51db57390ef7532cd3bee"
-      ]
-    },
-    "apps/web/src/features/pcm/infrastructure/supabase-visitas-adapter.test.ts": {
-      "sha256": "666de96b4286f762f81bdca6bcddd0ef5f6a96d3ca05e38413403c6a65329f5b",
-      "diagnostics": [
-        "bfd21a1872f10c294e35327dd0894a9afa825875f8b7e70d9c01b1220c42b16c"
-      ]
-    },
-    "apps/web/src/features/pcm/infrastructure/supabase-visitas-adapter.ts": {
-      "sha256": "38cdbe5751dbe8ae251ec263bcb0e64902d4aa9398d3e87506389477ef983daf",
-      "diagnostics": [
-        "bfd21a1872f10c294e35327dd0894a9afa825875f8b7e70d9c01b1220c42b16c"
       ]
     },
     "apps/web/src/features/pcm/interfaces/anexos-os/PublicarAnexo.tsx": {
@@ -7109,13 +7084,6 @@
         "c0649449bcf207450be1db08211976cfc68141918dd51db57390ef7532cd3bee",
         "c505129803a652448590ee4beb374bb0e4f56a79e724ccde661d1e4d66aaf062",
         "e98cae40b1dbed87b67fd32fc3664f80f947b5fe617b6e98a2beaa65e01270a6"
-      ]
-    },
-    "apps/web/src/features/pcm/interfaces/visitas/NovaVisita.tsx": {
-      "sha256": "66a39f1f8450d3328bd401be1f85a40f6ef35357a13978bd0ccdc5db827db746",
-      "diagnostics": [
-        "bfd21a1872f10c294e35327dd0894a9afa825875f8b7e70d9c01b1220c42b16c",
-        "c0649449bcf207450be1db08211976cfc68141918dd51db57390ef7532cd3bee"
       ]
     },
     "apps/web/src/features/pcm/interfaces/visitas/PublicarVisitaPortal.tsx": {

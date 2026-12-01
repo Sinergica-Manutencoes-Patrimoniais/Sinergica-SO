@@ -2,6 +2,7 @@ import { AvisoCarregando, Button } from "@sinergica/ui";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { flagLigada } from "../../../../config/flags-sso";
+import { visitasQueryKeys } from "../../application/visitas-queries";
 import { supabaseCapacidadesSsoAdapter } from "../../infrastructure/supabase-capacidades-sso-adapter";
 import { supabaseVisitasAdapter } from "../../infrastructure/supabase-visitas-adapter";
 import { MateriaisDaOrdem } from "../chamados-os/MateriaisDaOrdem";
@@ -76,7 +77,7 @@ function Conteudo({ userId, clienteId, clienteNome }: Props) {
   });
   const permitido = permissao.data === true && !permissao.isFetching && !permissao.isError;
   const visitas = useInfiniteQuery({
-    queryKey: [...raiz, "lista", periodo],
+    queryKey: [...visitasQueryKeys.listas(userId, clienteId), periodo],
     initialPageParam: null as { inicio: string; id: string } | null,
     queryFn: ({ pageParam, signal }) =>
       supabaseVisitasAdapter.listar(
@@ -340,6 +341,16 @@ function Detalhe({
             {detalhe.data.deslocamentoMinutos} min
           </p>
         )}
+        {detalhe.data?.intervaloInicioEm &&
+          detalhe.data.intervaloFimEm &&
+          detalhe.data.duracaoLiquidaMinutos !== undefined && (
+            <p>
+              Intervalo de {horario(detalhe.data.intervaloInicioEm, detalhe.data.fuso)} a{" "}
+              {horario(detalhe.data.intervaloFimEm, detalhe.data.fuso)}. Janela líquida de{" "}
+              {Math.floor(detalhe.data.duracaoLiquidaMinutos / 60)} h{" "}
+              {detalhe.data.duracaoLiquidaMinutos % 60} min.
+            </p>
+          )}
         {detalhe.data && (
           <AcoesVisita
             userId={userId}
