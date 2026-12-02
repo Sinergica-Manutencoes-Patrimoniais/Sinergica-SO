@@ -42,6 +42,8 @@ Detalhe técnico em `plan.md`. **Tier arquitetural**: ADR antes de implementar, 
 
 | 28 | S5 — Origem Inspeção, confirmação atômica, revisão com GUT preservado e provas pgTAP/e2e no caderno | AC-9, AC-10, AC-11 | 22, 26 | pgTAP INS-01 + Playwright no caderno local | implementada, PR #199 |
 
+| 29 | Follow-up S5 — guarda em Chamados e destino, reenvio e autorizações, verificação dos consumidores da Pendência de inspeção | AC-9, AC-11 | 28 | pgTAP INS-01 + Playwright no caderno local | implementada |
+
 ## Definition of Done
 
 - pgTAP com permitido **e** negado em cada transição, RLS FORCE (SC-001).

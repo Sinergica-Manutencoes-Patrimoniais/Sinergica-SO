@@ -1,7 +1,7 @@
 -- E01-S193 S5 (INS-01): o Inspetor registra escopo, e o PCM pode liberá-lo depois.
 begin;
 set local app.auvo_sync_write = 'true';
-select plan(32);
+select plan(34);
 
 select ok((select relrowsecurity and relforcerowsecurity from pg_class
   where oid = 'pcm.sso_inspecao_backlog_escopo_gate'::regclass), 'Gate com RLS FORCE');
@@ -135,6 +135,9 @@ select throws_ok($$select pg_temp.destino('19350000-0000-4000-8000-000000000041'
   '55000', 'destino_inspecao_congelado', 'Fechar o gate não permite trocar o destino por Chamado');
 select is((select count(*) from pcm.sso_pendencias_tecnicas where inspecao_item_id = '19350000-0000-4000-8000-000000000041'),
   1::bigint, 'Uma Pendência vinculada ao item fonte');
+select is((select num_nonnulls(resposta_id, retorno_id, os_id) from pcm.sso_pendencias_tecnicas
+  where inspecao_item_id='19350000-0000-4000-8000-000000000041'), 0,
+  'A Pendência de inspeção não fabrica resposta, retorno nem OS de origem');
 select is((select array[c.gravidade,c.urgencia,c.tendencia]
   from pcm.sso_backlog_composicoes c join pcm.sso_backlog_pendencias b on b.composicao_id=c.id
   join pcm.sso_pendencias_tecnicas p on p.id=b.pendencia_id where p.inspecao_item_id='19350000-0000-4000-8000-000000000041'),
@@ -144,6 +147,13 @@ select is((select destino from pcm.inspecao_itens where id='19350000-0000-4000-8
 select is((select count(*) from pcm.chamados where cliente_id='19350000-0000-4000-8000-000000000011')
   + (select count(*) from pcm.ordens_servico where client_id='19350000-0000-4000-8000-000000000011'), 0::bigint,
   'Zero Chamados e OS após confirmação');
+
+savepoint religar;
+select pg_temp.chamado(null);
+select throws_ok($$update pcm.chamados set origem_inspecao_item_id='19350000-0000-4000-8000-000000000041'
+  where numero='CH-INS01'$$,
+  '55000', 'chamado_inspecao_congelado', 'Chamado pré-existente também não pode ganhar a origem do achado');
+rollback to savepoint religar;
 
 update pcm.sso_promocao_backlog_gate set habilitado = true where id;
 update pcm.chamado_os_gate set habilitado = true where id;

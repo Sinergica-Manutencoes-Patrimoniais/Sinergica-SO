@@ -1160,6 +1160,7 @@ function ItemInspecaoCard({
 }) {
   const [aberto, setAberto] = useState(false);
   const emTriagem = item.destino === null;
+  const backlogEscopo = flagLigada("VITE_SSO_INSPECAO_BACKLOG_ESCOPO_ENABLED");
   return (
     <article
       className={`rounded-lg border p-4 ${selecionadoBacklog ? "border-orange bg-orange-soft/30" : "border-line bg-card"}`}
@@ -1257,8 +1258,7 @@ function ItemInspecaoCard({
           )}
           {emTriagem && temEscrita && (
             <div className="mt-2 flex items-center gap-3">
-              {(!flagLigada("VITE_SSO_INSPECAO_BACKLOG_ESCOPO_ENABLED") ||
-                item.resultado === "nao_conforme") && (
+              {(!backlogEscopo || item.resultado === "nao_conforme") && (
                 <label className="inline-flex cursor-pointer items-center gap-1.5 text-caption font-semibold text-orange">
                   <input
                     type="checkbox"
@@ -1346,7 +1346,7 @@ function ItemInspecaoCard({
               >
                 Editar
               </button>
-              {item.destino === null && (
+              {emTriagem && !backlogEscopo && (
                 <button
                   type="button"
                   onClick={onAbrirChamado}
