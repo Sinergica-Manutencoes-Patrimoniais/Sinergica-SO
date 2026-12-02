@@ -72,10 +72,12 @@ serve(async (req) => {
     // ambiente, ver nota no topo do arquivo), pegar "o primeiro resultado" vincularia um cliente
     // Auvo ERRADO ao registro do PCM. Melhor tratar como "não encontrado" e criar um novo — pior
     // caso é um cliente duplicado no Auvo (recuperável), não um vínculo cruzado silencioso.
-    const search = await auvoGet<{ result: AuvoCustomer[] }>(
+    const search = await auvoGet<{ result?: AuvoCustomer[] | { entityList?: AuvoCustomer[] } }>(
       `/customers?${buildParamFilter({ externalId: input.clienteId })}`,
     );
-    const existente = search?.result?.find((c) => c.externalId === input.clienteId);
+    const lista = Array.isArray(search?.result) ? search.result : search?.result?.entityList;
+    if (!Array.isArray(lista)) throw new AuvoApiError(502, "Resposta de busca de clientes inválida");
+    const existente = lista.find((c) => c.externalId === input.clienteId);
 
     let customerId: number;
     let created: boolean;

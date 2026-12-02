@@ -7,7 +7,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { UntypedSupabaseClient } from "../_shared/supabase.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { getSupabaseServiceKey, HttpError, requireServiceRole } from "../_shared/auth.ts";
-import { AuvoApiError, auvoGet, buildParamFilter } from "../_shared/auvo/client.ts";
+import { AuvoApiError, auvoConfigurado, auvoGet, buildParamFilter } from "../_shared/auvo/client.ts";
 import { auvoPaginate, DEFAULT_PAGE_SIZE } from "../_shared/auvo/paginate.ts";
 import { getDescriptor } from "../_shared/auvo/registry/index.ts";
 import type { AuvoEntityDescriptor } from "../_shared/auvo/registry/types.ts";
@@ -49,6 +49,10 @@ serve(async (req) => {
     if (!descriptor) {
       return json(200, { ok: true, ignored: true, reason: "descriptor_not_found", entity: body.entity }, cors);
     }
+    if (!auvoConfigurado()) {
+      return json(200, { estado: "desabilitado", motivo: "credenciais_auvo_ausentes" }, cors);
+    }
+
     const url = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceKey = getSupabaseServiceKey();
     if (!url || !serviceKey) throw new HttpError(500, "Ambiente Supabase incompleto");

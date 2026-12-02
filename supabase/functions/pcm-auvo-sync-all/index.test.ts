@@ -157,3 +157,15 @@ Deno.test("makeSupabaseCaller — aborta no orçamento e devolve erro honesto (E
     "orçamento de 0s",
   );
 });
+
+Deno.test("makeSupabaseCaller — etapa desabilitada não conta como sincronização manual concluída", async () => {
+  const fetchSemCredenciais: typeof fetch = () => Promise.resolve(
+    Response.json({ estado: "desabilitado", motivo: "credenciais_auvo_ausentes" }),
+  );
+  const caller = makeSupabaseCaller("https://exemplo.supabase.co", "chave", fetchSemCredenciais);
+  await assertRejects(
+    () => caller("pcm-auvo-pull", { entity: "tickets" }),
+    Error,
+    "Credenciais do Auvo ausentes",
+  );
+});
