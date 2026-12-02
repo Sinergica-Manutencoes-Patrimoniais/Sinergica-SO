@@ -173,13 +173,13 @@ select lives_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907
   'editar',jsonb_build_object('linhas',jsonb_set(pg_temp.linhas_p07(),'{0,descricao}','"rolo de espuma"'),
     'motivo','Descrição corrigida no levantamento'))$$,'troca com motivo cria substituto');
 select throws_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000021',9,
-  'editar',jsonb_build_object('linhas',pg_temp.linhas_p07() || jsonb_build_array((pg_temp.linhas_p07()->0 - 'itemId')
+  'editar',jsonb_build_object('linhas',pg_temp.linhas_p07() || jsonb_build_array(((pg_temp.linhas_p07()->0) - 'itemId')
     || '{"origens":["17907000-0000-4000-8000-000000000023"]}')))$$,
   '22023','origem_item_invalida','recusa origem que não é item vigente da lista');
 select lives_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000021',9,
   'editar',jsonb_build_object('linhas',(pg_temp.linhas_p07() - 0) || jsonb_build_array(
-    (pg_temp.linhas_p07()->0 - 'itemId') || jsonb_build_object('descricao','rolo pequeno','origens',jsonb_build_array(pg_temp.linhas_p07()->0->'itemId')),
-    (pg_temp.linhas_p07()->0 - 'itemId') || jsonb_build_object('descricao','rolo grande','origens',jsonb_build_array(pg_temp.linhas_p07()->0->'itemId'))
+    ((pg_temp.linhas_p07()->0) - 'itemId') || jsonb_build_object('descricao','rolo pequeno','origens',jsonb_build_array(pg_temp.linhas_p07()->0->'itemId')),
+    ((pg_temp.linhas_p07()->0) - 'itemId') || jsonb_build_object('descricao','rolo grande','origens',jsonb_build_array(pg_temp.linhas_p07()->0->'itemId'))
   )))$$,'divisão conserva origem e cria dois itens pendentes');
 select lives_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000021',10,
   'editar',jsonb_build_object('motivo','Itens de pintura reunidos',
@@ -194,6 +194,10 @@ select throws_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),'1790
   'excecao',jsonb_build_object('motivo','novo_levantamento','descricao','Revisão',
     'itens',jsonb_build_array(pg_temp.linhas_p07()->0->'itemId')))$$,
   '23514','novo_levantamento_exige_todos_itens','lista dispensada exige seleção de todos para reabrir');
+select is(pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000021',12,
+  'excecao',(select jsonb_build_object('motivo','novo_levantamento','descricao','Revisão de todos os itens',
+    'itens',jsonb_agg(e->'itemId')) from jsonb_array_elements(pg_temp.linhas_p07()) e))->>'state',
+  'levantada','novo levantamento de todos reabre lista dispensada');
 reset role;
 select is((select count(*)::integer from pcm.sso_itens_materiais
   where lista_id='17907000-0000-4000-8000-000000000021' and vigente
