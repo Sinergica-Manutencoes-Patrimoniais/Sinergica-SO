@@ -145,9 +145,13 @@ function rotulo(status: string): string {
 
 /** E01-S193 (S0, migration 1919): o servidor recusa a entrada em Planejamento de OS sem Chamado
  * vivo, ou com Chamado em Demanda/cancelado (`os_sem_chamado_nao_planeja`). O lote devolve o erro
- * cru por OS; aqui vira a frase que o PCM entende. Outros erros passam como vieram. */
+ * cru por OS; aqui vira uma mensagem compreensível para o PCM. */
 export function mensagemFalhaStatusLote(erro: string | null): string {
   if (erro?.includes("os_sem_chamado_nao_planeja"))
     return "sem Chamado confirmado (ou Chamado em Demanda/cancelado) — confirme o Chamado antes de planejar";
-  return erro ?? "erro desconhecido";
+  if (erro?.includes("status_os_tem_visita_ativa_protocolo_indisponivel"))
+    return "Esta OS faz parte de uma Visita ativa. Abra a Visita para conferir a situação antes de alterar o status.";
+  if (erro?.includes("sem_acesso") || erro?.includes("permission denied"))
+    return "Você não tem permissão para alterar o status desta OS neste Cliente.";
+  return "Não foi possível alterar o status da OS. Atualize a lista e confira a situação.";
 }

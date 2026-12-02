@@ -206,7 +206,6 @@ function Formulario({ usuario, cliente, chamado, gateway, aoConcluir }: Props) {
   }
   return (
     <section aria-label="Criar OS do Chamado">
-      <p>Criação experimental indisponível até liberação do servidor.</p>
       {permissao.isFetching && <output>Verificando acesso e revisão…</output>}
       {permissao.isError && (
         <p role="alert">

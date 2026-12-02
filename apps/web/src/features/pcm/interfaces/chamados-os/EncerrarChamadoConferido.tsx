@@ -132,7 +132,13 @@ function EncerrarChamadoConferidoInterno({
         }
       }
       setAviso(
-        "Resultado não confirmado, gate ou escopo pode impedir. Repita a mesma tentativa; procure suporte em conflito.",
+        resposta?.code === "55000"
+          ? "O encerramento deste Chamado ainda não foi liberado."
+          : resposta?.code === "42501"
+            ? "Você não tem permissão para encerrar este Chamado neste Cliente."
+            : resposta?.code === "55P03"
+              ? "As permissões estão sendo atualizadas. Aguarde e repita a mesma tentativa."
+              : "Resultado não confirmado. Confira a situação do Chamado antes de repetir a tentativa.",
       );
     },
     onSettled: () => {

@@ -15,6 +15,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
 import { flagLigada } from "../../../config/flags-sso";
+import { numeroOsParaExibicao } from "../../../lib/referencias";
 import { supabase } from "../../../lib/supabase-client";
 import { useDebouncedValue } from "../../../lib/use-debounced-value";
 import { carregarDadosAberturaOs } from "../application/abrir-ordem-servico";
@@ -615,7 +616,11 @@ export function OrdensServicoPage({
         setSelecionados(new Set(falhas.map((f) => f.id)));
         setErroAcao(
           `${falhas.length} OS não atualizada(s): ${falhas
-            .map((f) => `${f.id} (${mensagemFalhaStatusLote(f.erro)})`)
+            .map((f) => {
+              const numero = ordensCarregadas.find((os) => os.id === f.id)?.numero;
+              const motivo = mensagemFalhaStatusLote(f.erro);
+              return numero ? `${numeroOsParaExibicao(numero)} (${motivo})` : motivo;
+            })
             .join(", ")}`,
         );
       } else {
@@ -653,7 +658,7 @@ export function OrdensServicoPage({
     setErroAcao(null);
     try {
       const [resultado] = await mutacaoStatus.mutateAsync({ ids: [id], status });
-      if (!resultado?.sucesso) throw new Error(resultado?.erro ?? "Status não atualizado.");
+      if (!resultado?.sucesso) throw new Error(mensagemFalhaStatusLote(resultado?.erro ?? null));
       // E01-S125: status persiste primeiro; criação Auvo nunca é efeito colateral. Só a
       // transição individual abre a confirmação (lote fica manual, por OS, no detalhe).
       if (origemCentral?.os === id) await resumoCentral.refetch();

@@ -128,7 +128,10 @@ describe("mensagemFalhaStatusLote — guarda I-2 do servidor (E01-S193 S0)", () 
     expect(mensagemFalhaStatusLote("os_sem_chamado_nao_planeja")).toMatch(/sem Chamado confirmado/);
   });
   it("mantém os demais erros e nomeia o ausente", () => {
-    expect(mensagemFalhaStatusLote("sem_acesso")).toBe("sem_acesso");
-    expect(mensagemFalhaStatusLote(null)).toBe("erro desconhecido");
+    expect(mensagemFalhaStatusLote("sem_acesso")).toMatch(/não tem permissão/);
+    expect(mensagemFalhaStatusLote(null)).toMatch(/Não foi possível alterar/);
+    expect(mensagemFalhaStatusLote("status_os_tem_visita_ativa_protocolo_indisponivel")).toMatch(
+      /Visita ativa/,
+    );
   });
 });
