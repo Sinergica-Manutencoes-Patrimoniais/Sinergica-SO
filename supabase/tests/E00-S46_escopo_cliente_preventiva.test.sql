@@ -1,4 +1,4 @@
--- E00-S46_escopo_cliente_preventiva.test.sql — pgTAP da F2 (ADR-1713, migration 1936).
+-- E00-S46_escopo_cliente_preventiva.test.sql — pgTAP da F2 (ADR-1713, migration 1937).
 -- Preventiva legada (plano → ocorrência → avaliação → achado), Agenda do Técnico e a RPC
 -- sso_estados_legadas_inertes: positivo no Cliente A, negativo no B, contraprova com o gate
 -- desligado e guarda estrita contra Cliente nulo.

@@ -12,11 +12,12 @@
 --    Ativo de outro Cliente em planos_preventivos (o padrão do MÉDIO-1) já é recusado pelo trigger
 --    trg_plano_preventivo_validar_alvo (sistema/equipamento têm de ser do cliente_id da linha).
 -- 3. `pcm.sso_estados_legadas_inertes` (baseline F2 do lint) passa pela guarda.
+-- 4. `pcm.sso_listar_excecoes_materiais_os` (corpo da 1936 do #207, P-07) passa pela guarda.
 --
 -- Gate desligado (padrão em produção): nada muda; `sso_escopo_cliente_global()` = true.
 --
--- Reverso: drop policy escopo_cliente nas 5 tabelas; recriar sso_estados_legadas_inertes sem a
--- linha `perform config.sso_exigir_cliente_no_escopo`; recriar sso_exigir_cliente_no_escopo da
+-- Reverso: drop policy escopo_cliente nas 5 tabelas; recriar sso_estados_legadas_inertes e
+-- sso_listar_excecoes_materiais_os sem a linha `perform config.sso_exigir_cliente_no_escopo`; recriar sso_exigir_cliente_no_escopo da
 -- 1932.
 
 -- ---------------------------------------------------------------------------------------------
@@ -99,3 +100,37 @@ begin
   legada_id:=v_id;estado:='substituida';return next;
  end loop;
 end; $function$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 4. sso_listar_excecoes_materiais_os: corpo vigente (1936_E01-S179, #207) + guarda de escopo.
+--    Já exigia sso_autorizar_acao('material.gerir', cliente), que implica o Cliente no escopo;
+--    a guarda explícita é defesa em profundidade e mantém a RPC na regra do lint.
+-- ---------------------------------------------------------------------------------------------
+create or replace function pcm.sso_listar_excecoes_materiais_os(p_cliente_id uuid,p_os_id uuid,p_apos_lista uuid,p_apos_revisao integer,p_limite integer)
+returns table(lista_id uuid,revisao integer,motivo text,descricao text,revisao_linhas integer,posicao integer,ator_id uuid,criado_em timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+  if p_cliente_id is null or p_os_id is null or p_limite is null or p_limite not between 1 and 100 or ((p_apos_lista is null)<>(p_apos_revisao is null)) or (p_apos_revisao is not null and p_apos_revisao<1) then raise exception 'parametros_invalidos' using errcode='22023'; end if;
+  -- E00-S46 F2: guarda de escopo por Cliente (defesa em profundidade sobre material.gerir).
+  perform config.sso_exigir_cliente_no_escopo(p_cliente_id);
+  if config.sso_autorizar_acao('material.gerir',p_cliente_id) is not true or not exists(select 1 from pcm.ordens_servico o where o.id=p_os_id and o.client_id=p_cliente_id and o.deleted_at is null) then raise exception 'os_nao_encontrada_ou_sem_acesso' using errcode='42501'; end if;
+  return query select l.id, e.revisao, e.dados->>'motivo',
+    concat_ws(' · ', e.dados->>'descricao', 'Itens: ' || alvos.nomes),
+    case when unico.dados->>'revisaoLinhas' ~ '^[0-9]{1,9}$' then (unico.dados->>'revisaoLinhas')::integer end,
+    case when unico.dados->>'posicao' ~ '^[0-9]{1,4}$' then (unico.dados->>'posicao')::integer end,
+    e.ator_id, e.criado_em
+    from pcm.listas_materiais l join pcm.sso_lista_materiais_eventos e
+      on e.lista_id = l.id and e.tipo = 'excecao'
+    cross join lateral (select case when jsonb_typeof(e.dados->'itens') = 'array'
+      then e.dados->'itens' else '[]'::jsonb end as itens) escopo
+    cross join lateral (select case when jsonb_array_length(escopo.itens) = 1
+      then escopo.itens->0 else e.dados end as dados) unico
+    cross join lateral (
+      select string_agg(x.item->>'descricao', ', ' order by x.posicao) as nomes
+      from jsonb_array_elements(escopo.itens) with ordinality x(item, posicao)
+    ) alvos
+    where l.cliente_id = p_cliente_id and l.ordem_servico_id = p_os_id
+      and (p_apos_lista is null or (l.id, e.revisao) > (p_apos_lista, p_apos_revisao))
+    order by l.id, e.revisao limit p_limite;
+end;
+$$;
