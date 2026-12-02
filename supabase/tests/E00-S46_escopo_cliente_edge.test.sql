@@ -1,9 +1,9 @@
--- E00-S46_escopo_cliente_edge.test.sql — pgTAP da F6 (ADR-1713, migration 1942).
+-- E00-S46_escopo_cliente_edge.test.sql — pgTAP da F6 (ADR-1713, migrations 1942 e 1943).
 -- Personificação nas RPCs *_servico (service_role com sub = escopo do usuário; sem sub = sistema) e
 -- config.sso_registro_no_escopo_do_usuario, usada pelas Edge Functions com service_role.
 -- Contraprova: com o gate desligado, tudo segue global/true (nenhuma Edge Function muda).
 begin;
-select plan(34);
+select plan(36);
 
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 select ('e0046600-0000-4000-8000-00000000000'||n)::uuid,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','s46f6-'||n||'@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now() from generate_series(1,4) n;
@@ -51,6 +51,7 @@ select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','lancamento','e004660
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','pmoc_record','e0046600-0000-4000-8000-0000000005b0'), true, 'gate desligado: registro PMOC do B liberado (como hoje)');
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','cliente','e0046600-0000-4000-8000-00000000000b'), true, 'gate desligado: Cliente B liberado (como hoje)');
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000004','os','e0046600-0000-4000-8000-0000000001b0'), true, 'gate desligado: nem o síndico muda aqui');
+select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','os','e0046600-0000-4000-8000-0000000009ff'), true, 'gate desligado: registro inexistente segue para o 404 de sempre');
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000003','os','e0046600-0000-4000-8000-0000000001b0'), true, 'gate desligado: nem o usuário inativo muda aqui (a Edge já recusa no requireAuth/gate por request)');
 set local role service_role;
 select set_config('request.jwt.claims', '{"sub":"e0046600-0000-4000-8000-000000000002","user_role":"supervisor"}', true);
@@ -91,7 +92,8 @@ select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','lancamento','e004660
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','pmoc_record','e0046600-0000-4000-8000-0000000005a0'), true, 'pmoc_record positivo: A');
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','pmoc_record','e0046600-0000-4000-8000-0000000005b0'), false, 'pmoc_record negativo: B');
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','cliente','e0046600-0000-4000-8000-00000000000b'), false, 'cliente negativo: B');
-select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','os','e0046600-0000-4000-8000-0000000009ff'), true, 'registro inexistente: true (a Edge responde o 404 de sempre, sem oráculo)');
+select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','os','e0046600-0000-4000-8000-0000000009ff'), false, 'BAIXO-3: registro inexistente = mesmo resultado que outro Cliente (false), sem oráculo');
+select is(pg_temp.f('e0046600-0000-4000-8000-000000000001','os','e0046600-0000-4000-8000-0000000009ff'), true, 'escopo global: inexistente segue para o 404 de sempre (sem consulta)');
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','global',null), false, 'global negativo: Gestor sem escopo global');
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000001','global',null), true, 'global positivo: superadmin');
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000001','os','e0046600-0000-4000-8000-0000000001b0'), true, 'superadmin: OS do B');
