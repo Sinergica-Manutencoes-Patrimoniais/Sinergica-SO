@@ -1,0 +1,10 @@
+comercial.sso_composicao_mista_gate
+comercial.sso_composicao_parcelas_gate
+comercial.sso_consulta_parcelas_orcamento_gate
+comercial.sso_decisao_pcm_orcamento_gate
+comercial.sso_dispensa_orcamento_gate
+comercial.sso_exportacao_operacional_gate
+comercial.sso_fonte_aquisicao_gate
+comercial.sso_itens_publicos_gate
+comercial.sso_origem_operacional_gate
+pcm.sso_rateio_despesa_visita_gate

@@ -35,6 +35,20 @@
     },
     {
       "metodo": "GET",
+      "caminho": "^/v2/equipments/990300001$",
+      "corpo": {
+        "result": { "equipmentId": 990300001, "identifier": "QD-01", "name": "QD-01", "associatedCustomerId": 990000001 }
+      }
+    },
+    {
+      "metodo": "GET",
+      "caminho": "^/v2/equipments/990300002$",
+      "corpo": {
+        "result": { "equipmentId": 990300002, "identifier": "EXT-TRA", "name": "Extintores Torre A", "associatedCustomerId": 990000001 }
+      }
+    },
+    {
+      "metodo": "GET",
       "caminho": "^/v2/[a-zA-Z]+/?$",
       "corpo": { "result": { "entityList": [], "pagedSearchReturnData": { "order": 0, "pageSize": 100, "page": 1, "totalItems": 0 } } }
     },

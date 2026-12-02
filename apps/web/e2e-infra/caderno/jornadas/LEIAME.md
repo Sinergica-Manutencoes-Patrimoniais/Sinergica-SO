@@ -31,12 +31,21 @@ credenciais, edge-runtime desligado.
 | chamado-1n | chamados-os + jornada `chamado-multiplas-os` | OS-02 (Chamado com escopo restante), OS-03 |
 | visita | visitas, capacidade-agenda | VIS-01, VIS-02, VIS-03 |
 | despesas | despesas-visita | DSP-01 |
+| comercial | orcamento-operacional e Portal | COM-01 (parcelas, publicação local e leitura pelo Síndico) |
+| auvo-t24 | livro de tentativas e despacho | AUV-01 (exige `scripts/sl/e2e subir --edge` com contrato fictício) |
 | origem-campo | origem-campo (triagem do Campo a conciliar; `VITE_SSO_TRIAGEM_CHAMADO_CAMPO_ENABLED` não está no `netlify.toml`) | AUV-02 |
 | escopo-cliente | (servidor: `config.sso_escopo_cliente_config`, E00-S46/ADR-1713) | ADM-01 (Gestor não vê nem cria no Cliente B) |
 
 Abrir uma jornada aqui **não** é decisão de ativação em produção: é o "ambiente isolado" que o
 caderno pede para os casos Condicionais. Só a jornada `backlog` foi exercitada por E2E; as demais
 estão abertas, não provadas (ver MAPA.md).
+
+O despacho T−24 fica fora de `--jornadas todas`. Para exercitá-lo, use a jornada `visita` com
+`auvo-t24`, a Edge Function apontando ao simulador local e o cron desativado. O contrato de leitura
+e as duas impressões digitais usados nesse ensaio são fictícios e valem apenas para o simulador.
+
+A jornada `estrutura` liga a consulta por código para o QR. A listagem de aliases segue a etapa
+privada do ADR-0992 e depende de concessão operacional própria.
 
 ## Gates acrescentados na execução de 01/12/2026
 

@@ -19,6 +19,7 @@ pcm.sso_codigo_grupo_pendente_gate
 pcm.sso_codigo_grupo_staging_gate
 pcm.sso_codigo_staging_gate
 pcm.sso_conferencia_campos_localizacao_gate
+pcm.sso_conferencia_codigos_lote_gate
 pcm.sso_conferencia_lote_gate
 pcm.sso_consulta_campos_sistema_gate
 pcm.sso_consulta_reserva_codigo_gate
@@ -58,3 +59,4 @@ pcm.sso_reserva_codigo_parcial_gate
 pcm.sso_resumo_fotos_lote_gate
 pcm.sso_retirada_anexo_gate
 pcm.sso_vincular_localizacao_gate
+pcm.sso_validar_localizacao_importada_gate

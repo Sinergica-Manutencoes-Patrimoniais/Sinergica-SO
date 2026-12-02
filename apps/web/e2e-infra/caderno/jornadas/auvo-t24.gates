@@ -1,0 +1,10 @@
+# Rodar somente com Edge Functions apontando para o simulador local e cron desativado.
+pcm.sso_t24_cancelamento_gate
+pcm.sso_t24_contrato_corretiva_gate
+pcm.sso_t24_execucao_gate
+pcm.sso_t24_produtor_gate
+pcm.sso_t24_reserva_gate
+pcm.sso_t24_resposta_tardia_gate
+pcm.sso_t24_resultado_servico_gate
+pcm.sso_t24_varredura_incerta_gate
+pcm.visita_composicao_serializacao_gate

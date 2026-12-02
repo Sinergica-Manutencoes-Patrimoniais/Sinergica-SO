@@ -43,6 +43,44 @@ test("integração desconhecida → 404; rota sem fixture → 501 (nunca respost
   }
 });
 
+test("caderno: Equipment fictício e reagendamento preservam a identidade da tarefa", async () => {
+  const stub = await criarStub();
+  try {
+    const base = `${stub.url}/auvo/v2`;
+    const equipamento = await fetch(`${base}/equipments/990300002`);
+    assert.equal(equipamento.status, 200);
+    assert.deepEqual((await equipamento.json()).result, {
+      equipmentId: 990300002,
+      identifier: "EXT-TRA",
+      name: "Extintores Torre A",
+      associatedCustomerId: 990000001,
+    });
+
+    const original = {
+      externalId: "cade0000-0000-4000-8000-000000051011",
+      equipmentId: 990300002,
+      idUserTo: 990100002,
+      taskDate: "2026-12-02T20:00:00",
+    };
+    const criada = await fetch(`${base}/tasks`, { method: "POST", body: JSON.stringify(original) });
+    assert.equal(criada.status, 201);
+    const { taskID } = (await criada.json()).result;
+    const reagendada = "2026-12-04T14:30:00";
+    const patch = await fetch(`${base}/tasks/${taskID}`, {
+      method: "PATCH",
+      body: JSON.stringify([{ op: "replace", path: "taskDate", value: reagendada }]),
+    });
+    assert.equal(patch.status, 200);
+    const detalhe = await fetch(`${base}/tasks/${taskID}`);
+    assert.deepEqual((await detalhe.json()).result, { ...original, taskStatus: 1, taskDate: reagendada, taskID });
+    const filtro = new URLSearchParams({ paramFilter: JSON.stringify({ externalId: original.externalId }) });
+    const lista = await fetch(`${base}/tasks?${filtro}`);
+    assert.deepEqual((await lista.json()).result.entityList.map((tarefa) => tarefa.taskID), [taskID]);
+  } finally {
+    await stub.fechar();
+  }
+});
+
 test("CLI recusa escutar fora de loopback/interface do Docker (0.0.0.0, IP de LAN na faixa 172.16/12)", async () => {
   const { spawnSync } = await import("node:child_process");
   for (const host of ["0.0.0.0", "172.31.255.254", "192.168.0.10"]) {

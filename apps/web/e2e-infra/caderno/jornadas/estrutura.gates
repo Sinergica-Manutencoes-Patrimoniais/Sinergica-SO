@@ -27,8 +27,6 @@ pcm.sso_historico_remocao_caracteristica_gate
 pcm.sso_impacto_execucao_grupo_gate
 pcm.sso_impacto_grupo_gate
 pcm.sso_ingestao_foto_gate
-pcm.sso_leitura_aliases_mediada_gate
-pcm.sso_listagem_aliases_gate
 pcm.sso_local_ativo_leitura_gate
 pcm.sso_mediacao_codigo_rascunho_gate
 pcm.sso_mediacao_gestao_grupo_gate
