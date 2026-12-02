@@ -243,6 +243,10 @@ function Conteudo({
       await cache.invalidateQueries({
         queryKey: ["chamado-escopo-avaliacao", usuario, cliente, chamado],
       });
+      await cache.invalidateQueries({ queryKey: ["aptidao-chamado", usuario, cliente, chamado] });
+      await cache.invalidateQueries({
+        queryKey: ["aptidao-chamado-itens", usuario, cliente, chamado],
+      });
       try {
         await conferirSessao();
         if (sessionStorage.getItem(chave) !== JSON.stringify(p)) {
@@ -257,10 +261,26 @@ function Conteudo({
       setPedido(null);
       setMensagem("Comando registrado; confira o estado atualizado.");
     },
-    onError: () =>
+    onError: async (erro, p) => {
+      const resposta = erro as { code?: string; message?: string } | null;
+      if (resposta?.code === "23514" && resposta.message === "composicao_invalida") {
+        try {
+          await conferirSessao();
+          if (sessionStorage.getItem(chave) === JSON.stringify(p)) {
+            sessionStorage.removeItem(chave);
+            setPedido(null);
+            setAcao("adicionar_parcela");
+            setMensagem("Adicione uma parcela de escopo antes de declarar a composição completa.");
+            return;
+          }
+        } catch {
+          // Mantém o pedido se a sessão ou o armazenamento não puder ser confirmado.
+        }
+      }
       setMensagem(
         "Resultado não confirmado. Repita a mesma tentativa ou procure suporte antes de novo comando.",
-      ),
+      );
+    },
     onSettled: () => {
       trava.current = false;
     },
@@ -302,7 +322,7 @@ function Conteudo({
       {estado?.incompleto && (
         <p role="alert">Lista incompleta: mais de 100 itens. Ações bloqueadas para conferência.</p>
       )}
-      {estado && !consulta.isFetching && !consulta.isError && (
+      {estado && !consulta.isError && (
         <>
           <p>
             Revisão {estado.revision}; composição{" "}
@@ -360,6 +380,10 @@ function Conteudo({
               </li>
             ))}
           </ul>
+          <p>
+            Adicione as parcelas, associe cada parcela atendida a uma OS finalizada e declare a
+            composição completa.
+          </p>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -421,7 +445,9 @@ function Conteudo({
               enviarGuardado(p);
             }}
           >
-            <fieldset disabled={!!pedido || operacao.isPending || estado.incompleto}>
+            <fieldset
+              disabled={!!pedido || operacao.isPending || consulta.isFetching || estado.incompleto}
+            >
               <label>
                 Ação{" "}
                 <select
@@ -434,7 +460,9 @@ function Conteudo({
                 >
                   <option value="adicionar_parcela">Adicionar parcela</option>
                   <option value="atender_parcela">Associar parcela a OS finalizada</option>
-                  <option value="declarar_composicao">Declarar composição completa</option>
+                  <option value="declarar_composicao" disabled={!estado.parcelas.length}>
+                    Declarar composição completa
+                  </option>
                   <option value="propor_continuacao">Sugerir continuidade</option>
                   <option value="revisar_continuacao">Revisar sugestão</option>
                   {!flagLigada("VITE_SSO_CONTINUACAO_PARCELA_CONFERIDA_ENABLED") && (
@@ -529,7 +557,7 @@ function Conteudo({
               cliente={cliente}
               chamado={chamado}
               revision={estado.revision}
-              incompleto={estado.incompleto}
+              incompleto={estado.incompleto || consulta.isFetching}
             />
           )}
           {flagLigada("VITE_SSO_REABRIR_CHAMADO_ENABLED") && (
