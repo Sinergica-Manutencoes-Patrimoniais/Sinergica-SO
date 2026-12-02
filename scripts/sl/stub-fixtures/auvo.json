@@ -9,6 +9,7 @@
     {
       "metodo": "GET",
       "caminho": "^/v2/tasks/[0-9]+$",
+      "tarefas": "detalhe",
       "corpo": {
         "result": {
           "taskID": 900001,
@@ -29,6 +30,11 @@
     },
     {
       "metodo": "GET",
+      "caminho": "^/v2/tasks/?$",
+      "tarefas": "lista"
+    },
+    {
+      "metodo": "GET",
       "caminho": "^/v2/[a-zA-Z]+/?$",
       "corpo": { "result": { "entityList": [], "pagedSearchReturnData": { "order": 0, "pageSize": 100, "page": 1, "totalItems": 0 } } }
     },
@@ -36,12 +42,12 @@
       "metodo": "POST",
       "caminho": "^/v2/tasks/?$",
       "status": 201,
-      "corpo": { "result": { "taskID": 900002, "externalId": "OS-STUB-0002" } }
+      "tarefas": "criar"
     },
     {
       "metodo": "PATCH",
       "caminho": "^/v2/tasks/[0-9]+$",
-      "corpo": { "result": { "taskID": 900001 } }
+      "tarefas": "editar"
     },
     {
       "metodo": "PUT",

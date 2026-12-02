@@ -4,7 +4,7 @@
 // credencial mascarada. Fixture desatualizada em relação à API real é risco conhecido (ADR-1711).
 import { assert, assertEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { criarStub } from "../../../scripts/sl/stub-integracoes.mjs";
-import { auvoGet, auvoPost } from "./auvo/client.ts";
+import { auvoGet, auvoPatchUmaVez, auvoPost, buildParamFilter } from "./auvo/client.ts";
 import { consultarPagamento, criarPagamentoPix, MercadoPagoApiError } from "./mercadopago/client.ts";
 import { metaRequestComToken } from "./meta.ts";
 import { chamarOpenRouterComUso } from "./openrouter.ts";
@@ -41,14 +41,37 @@ Deno.test({ name: "Auvo: login + GET de tarefa; apiKey/apiToken e Bearer mascara
   assert(!JSON.stringify(chamadas).includes("nao-pode-vazar"));
 })});
 
-Deno.test({ name: "Auvo: POST de tarefa leva o corpo JSON e devolve o taskID criado", ...opcoes, fn: () => comStub(async ({ chamadas }) => {
+Deno.test({ name: "Auvo: tarefa enviada pode ser reencontrada e atualizada pelo mesmo ID", ...opcoes, fn: () => comStub(async ({ chamadas }) => {
   Deno.env.set("AUVO_API_KEY", "k");
   Deno.env.set("AUVO_USER_TOKEN", "t");
-  const criada = await auvoPost<{ result: { taskID: number } }>("/tasks/", { externalId: "OS-1", taskDate: "2026-12-02T08:00:00" });
-  assertEquals(criada.result.taskID, 900002);
+  const payload = {
+    externalId: "OS-1",
+    idUserTo: 702,
+    taskDate: "2026-12-02T08:00:00",
+    equipmentsId: [803],
+  };
+  const criada = await auvoPost<{ result: { taskID: number } }>("/tasks/", payload);
+  const { taskID } = criada.result;
+  assertEquals(taskID, 900002);
   const post = chamadas.find((c) => c.metodo === "POST");
   assertEquals(post?.cabecalhos["content-type"], "application/json");
-  assertEquals((post?.corpo as { externalId: string }).externalId, "OS-1");
+  assertEquals(post?.corpo, payload);
+
+  type Tarefa = typeof payload & { taskID: number; taskStatus: number };
+  const esperada = { ...payload, taskID, taskStatus: 1 };
+  const buscar = (externalId: string) =>
+    auvoGet<{ result: { entityList: Tarefa[] } }>(
+      `/tasks?${buildParamFilter({ externalId })}&page=1&pageSize=10`,
+    );
+  const ler = () => auvoGet<{ result: Tarefa }>(`/tasks/${taskID}`);
+  assertEquals((await ler()).result, esperada);
+  assertEquals((await buscar("OS-1")).result.entityList, [esperada]);
+  assertEquals((await buscar("OS-2")).result.entityList, []);
+
+  const taskDate = "2026-12-03T08:00:00";
+  await auvoPatchUmaVez(`/tasks/${taskID}`, [{ op: "replace", path: "taskDate", value: taskDate }]);
+  assertEquals((await ler()).result, { ...esperada, taskDate });
+  assertEquals((await buscar("OS-1")).result.entityList, [{ ...esperada, taskDate }]);
 })});
 
 const CHAVE_IDEMPOTENCIA = ["lancamento", "123"].join("-"); // montada: o gitleaks lê "key: '…'" como segredo

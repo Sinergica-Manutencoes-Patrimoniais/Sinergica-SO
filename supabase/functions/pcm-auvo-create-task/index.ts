@@ -43,6 +43,19 @@ interface AuvoTask {
   externalId?: string;
 }
 
+type BuscaAuvo = { result?: AuvoTask[] | { entityList?: AuvoTask[] } };
+
+export async function buscarTaskAuvoPorExternalId(
+  externalId: string,
+  consultar: (caminho: string) => Promise<BuscaAuvo> = auvoGet<BuscaAuvo>,
+): Promise<AuvoTask | undefined> {
+  const { result } = await consultar(`/tasks?${buildParamFilter({ externalId })}`);
+  const tarefas = Array.isArray(result) ? result : result?.entityList;
+  if (!Array.isArray(tarefas)) throw new Error("Lista de tarefas Auvo inválida.");
+  // O filtro é conferido na resposta para nunca vincular uma tarefa de outra OS.
+  return tarefas.find((tarefa) => tarefa?.externalId === externalId);
+}
+
 export function extrairTaskIdAuvo(resposta: unknown): number | null {
   const corpo = resposta as {
     result?: unknown;
@@ -242,10 +255,7 @@ if (import.meta.main) {
         // filtrar como esperado no lado do Auvo).
         let existente: AuvoTask | undefined;
         try {
-          const search = await auvoGet<{ result: AuvoTask[] }>(
-            `/tasks?${buildParamFilter({ externalId: input.osId })}`,
-          );
-          existente = search?.result?.find((t) => t.externalId === input.osId);
+          existente = await buscarTaskAuvoPorExternalId(input.osId);
         } catch (searchError) {
           if (
             !(searchError instanceof AuvoApiError) || searchError.status !== 400
