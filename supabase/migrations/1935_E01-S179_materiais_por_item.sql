@@ -2,6 +2,7 @@
 -- A integração do Supabase executa statements separados sem uma transação comum.
 do $migration$
 begin
+perform set_config('lock_timeout', '5s', true);
 create table pcm.sso_materiais_por_item_gate (
   id boolean primary key default true check (id),
   habilitado boolean not null default false
@@ -42,7 +43,7 @@ alter table pcm.sso_itens_materiais enable row level security;
 alter table pcm.sso_itens_materiais force row level security;
 revoke all on pcm.sso_itens_materiais from public, anon, authenticated, service_role;
 
-  alter table pcm.sso_lista_materiais_eventos drop constraint sso_lista_materiais_eventos_tipo_check;
+  alter table pcm.sso_lista_materiais_eventos drop constraint if exists sso_lista_materiais_eventos_tipo_check;
   -- squawk-ignore constraint-missing-not-valid
   alter table pcm.sso_lista_materiais_eventos add constraint sso_lista_materiais_eventos_tipo_check
     check (tipo in ('disponibilidade', 'excecao', 'aquisicao', 'dispensa', 'conclusao', 'conferencia'));
@@ -141,11 +142,20 @@ $$;
 revoke all on function pcm.sso_consultar_itens_materiais(uuid) from public, anon, authenticated, service_role;
 grant execute on function pcm.sso_consultar_itens_materiais(uuid) to authenticated;
 
+create function pcm.sso_item_material_tem_registro(p_item pcm.sso_itens_materiais)
+returns boolean language sql immutable set search_path = '' as $$
+  select (p_item).aquisicao or num_nonnulls(
+    (p_item).informacao, (p_item).campo, (p_item).encerramento, (p_item).adquirida
+  ) > 0;
+$$;
+revoke all on function pcm.sso_item_material_tem_registro(pcm.sso_itens_materiais)
+  from public, anon, authenticated, service_role;
+
 -- Cada entrada contém os campos do snapshot e, para linhas vigentes conservadas, itemId.
 -- Origens explícitas ligam itens novos à divisão, junção ou substituição.
 create function pcm.sso_editar_itens_materiais(
-  p_lista pcm.listas_materiais, p_revisao integer, p_linhas jsonb, p_ator uuid
-) returns void language plpgsql set search_path = '' as $$
+  p_lista pcm.listas_materiais, p_revisao integer, p_linhas jsonb, p_motivo text, p_ator uuid
+) returns uuid[] language plpgsql set search_path = '' as $$
 declare
   v_entrada jsonb;
   v_linha jsonb;
@@ -157,8 +167,10 @@ declare
   v_origens uuid[];
   v_snapshot jsonb;
   v_requerida numeric;
+  v_aposentados uuid[];
 begin
-  if jsonb_typeof(p_linhas) is distinct from 'array' or jsonb_array_length(p_linhas) > 1000 then
+  if jsonb_typeof(p_linhas) is distinct from 'array'
+    or jsonb_array_length(p_linhas) not between 1 and 1000 then
     raise exception 'linhas_invalidas' using errcode = '22023';
   end if;
   select coalesce(array_agg(i.id), '{}') into v_originais from pcm.sso_itens_materiais i
@@ -206,14 +218,14 @@ begin
       v_citados := array_append(v_citados, v_id);
       select i.* into strict v_item from pcm.sso_itens_materiais i
         where i.lista_id = p_lista.id and i.id = v_id;
+      if v_item.linha->>'quantidade' is distinct from v_linha->>'quantidade'
+        and pcm.sso_item_material_tem_registro(v_item) then
+        raise exception 'quantidade_exige_reconciliacao' using errcode = '23514';
+      end if;
       if v_item.linha->>'descricao' is distinct from v_linha->>'descricao'
         or v_item.linha->>'unidade' is distinct from v_linha->>'unidade' then
         v_origens := array[v_id];
         v_id := null;
-      elsif v_item.linha->>'quantidade' is distinct from v_linha->>'quantidade'
-        and (v_item.adquirida is not null or v_item.campo is not null
-          or v_item.informacao is not null or v_item.encerramento is not null) then
-        raise exception 'quantidade_exige_reconciliacao' using errcode = '23514';
       end if;
     end if;
     if v_id is null then
@@ -225,9 +237,19 @@ begin
         where lista_id = p_lista.id and id = v_id;
     end if;
   end loop;
+  select coalesce(array_agg(i.id order by i.id), '{}') into v_aposentados
+    from pcm.sso_itens_materiais i where i.lista_id = p_lista.id and i.id = any(v_originais)
+      and not i.vigente;
+  if p_motivo is null and exists (
+    select 1 from pcm.sso_itens_materiais i where i.lista_id = p_lista.id
+      and i.id = any(v_aposentados) and pcm.sso_item_material_tem_registro(i)
+  ) then
+    raise exception 'aposentar_item_exige_motivo' using errcode = '23514';
+  end if;
+  return v_aposentados;
 end;
 $$;
-revoke all on function pcm.sso_editar_itens_materiais(pcm.listas_materiais, integer, jsonb, uuid)
+revoke all on function pcm.sso_editar_itens_materiais(pcm.listas_materiais, integer, jsonb, text, uuid)
   from public, anon, authenticated, service_role;
 
 create function pcm.sso_operar_itens_materiais(
@@ -308,8 +330,11 @@ begin
     end if;
     update pcm.sso_materiais_por_item_listas set revisao_projecao = v_revisao where lista_id = p_lista_id;
     if p_operacao = 'editar' then
-      if p_dados - 'linhas' <> '{}'::jsonb then raise exception 'parametros_invalidos' using errcode = '22023'; end if;
-      perform pcm.sso_editar_itens_materiais(v_lista, v_revisao, p_dados->'linhas', v_ator);
+      if p_dados - 'linhas' - 'motivo' <> '{}'::jsonb or (p_dados ? 'motivo'
+        and (jsonb_typeof(p_dados->'motivo') <> 'string' or length(btrim(v_motivo)) not between 1 and 4000)) then
+        raise exception 'parametros_invalidos' using errcode = '22023';
+      end if;
+      v_itens := pcm.sso_editar_itens_materiais(v_lista, v_revisao, p_dados->'linhas', btrim(v_motivo), v_ator);
     else
       v_chaves := case p_operacao
         when 'disponibilidade' then array['itens', 'situacao']
@@ -332,6 +357,11 @@ begin
         from pcm.sso_itens_materiais i where i.lista_id = p_lista_id and i.vigente and i.id = any(v_itens);
       if coalesce(jsonb_array_length(v_alvos), 0) <> jsonb_array_length(p_dados->'itens') then
         raise exception 'itens_invalidos' using errcode = '22023';
+      end if;
+      if v_lista.estado = 'dispensada' and cardinality(v_itens) <> (
+        select count(*) from pcm.sso_itens_materiais i where i.lista_id = p_lista_id and i.vigente
+      ) then
+        raise exception 'novo_levantamento_exige_todos_itens' using errcode = '23514';
       end if;
       if exists (select 1 from jsonb_each_text(p_dados - 'itens') e
         where jsonb_typeof(p_dados->e.key) <> 'string'
@@ -416,7 +446,7 @@ begin
   insert into audit.events (actor_id, action, entity, entity_id, payload)
     values (v_ator, 'material.por_item.' || p_operacao, 'listas_materiais', p_lista_id,
       jsonb_build_object('requestId', p_request_id, 'clienteId', v_lista.cliente_id,
-        'revision', v_revisao, 'itens', v_itens));
+        'revision', v_revisao, 'itens', v_itens, 'motivo', v_motivo));
   v_resultado := jsonb_build_object('aggregateId', p_lista_id, 'revision', v_revisao,
     'state', v_estado, 'requestId', p_request_id);
   insert into pcm.sso_lista_materiais_comandos (request_id, ator_id, payload, resultado)
@@ -471,10 +501,39 @@ begin
     values (auth.uid(), 'material.disponibilidade_portal', 'listas_materiais', p_lista_id,
       jsonb_build_object('requestId', p_request_id, 'clienteId', v_lista.cliente_id, 'revision', v_lista.revisao));
   v_resultado := jsonb_build_object('aggregateId', p_lista_id, 'revision', v_lista.revisao,
-    'state', p_situacao, 'requestId', p_request_id);
+    'state', v_lista.estado, 'requestId', p_request_id)
+    || case when v_por_item then jsonb_build_object('situacaoDeclarada', p_situacao) else '{}'::jsonb end;
   insert into pcm.sso_portal_materiais_comandos(request_id, ator_id, payload, resultado)
     values (p_request_id, auth.uid(), v_payload, v_resultado);
   return v_resultado;
+end;
+$$;
+
+-- Mantém o contrato da consulta da OS e identifica os itens da exceção.
+create or replace function pcm.sso_listar_excecoes_materiais_os(p_cliente_id uuid,p_os_id uuid,p_apos_lista uuid,p_apos_revisao integer,p_limite integer)
+returns table(lista_id uuid,revisao integer,motivo text,descricao text,revisao_linhas integer,posicao integer,ator_id uuid,criado_em timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+  if p_cliente_id is null or p_os_id is null or p_limite is null or p_limite not between 1 and 100 or ((p_apos_lista is null)<>(p_apos_revisao is null)) or (p_apos_revisao is not null and p_apos_revisao<1) then raise exception 'parametros_invalidos' using errcode='22023'; end if;
+  if config.sso_autorizar_acao('material.gerir',p_cliente_id) is not true or not exists(select 1 from pcm.ordens_servico o where o.id=p_os_id and o.client_id=p_cliente_id and o.deleted_at is null) then raise exception 'os_nao_encontrada_ou_sem_acesso' using errcode='42501'; end if;
+  return query select l.id, e.revisao, e.dados->>'motivo',
+    concat_ws(' · ', e.dados->>'descricao', 'Itens: ' || alvos.nomes),
+    case when unico.dados->>'revisaoLinhas' ~ '^[0-9]{1,9}$' then (unico.dados->>'revisaoLinhas')::integer end,
+    case when unico.dados->>'posicao' ~ '^[0-9]{1,4}$' then (unico.dados->>'posicao')::integer end,
+    e.ator_id, e.criado_em
+    from pcm.listas_materiais l join pcm.sso_lista_materiais_eventos e
+      on e.lista_id = l.id and e.tipo = 'excecao'
+    cross join lateral (select case when jsonb_typeof(e.dados->'itens') = 'array'
+      then e.dados->'itens' else '[]'::jsonb end as itens) escopo
+    cross join lateral (select case when jsonb_array_length(escopo.itens) = 1
+      then escopo.itens->0 else e.dados end as dados) unico
+    cross join lateral (
+      select string_agg(x.item->>'descricao', ', ' order by x.posicao) as nomes
+      from jsonb_array_elements(escopo.itens) with ordinality x(item, posicao)
+    ) alvos
+    where l.cliente_id = p_cliente_id and l.ordem_servico_id = p_os_id
+      and (p_apos_lista is null or (l.id, e.revisao) > (p_apos_lista, p_apos_revisao))
+    order by l.id, e.revisao limit p_limite;
 end;
 $$;
 end;

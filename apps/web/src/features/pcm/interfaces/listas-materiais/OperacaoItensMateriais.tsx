@@ -54,6 +54,12 @@ function mensagemFalha(falha: unknown): string {
       return "Descreva o motivo da correção da quantidade adquirida.";
     case "quantidade_exige_reconciliacao":
       return "Faça um novo levantamento antes de alterar uma quantidade com situação registrada.";
+    case "aposentar_item_exige_motivo":
+      return "Informe o motivo para retirar ou substituir um item com situação registrada.";
+    case "novo_levantamento_exige_todos_itens":
+      return "Selecione todos os itens para reabrir a lista dispensada.";
+    case "linhas_invalidas":
+      return "Mantenha pelo menos um item na lista.";
     case "item_material_nao_disponivel":
       return "Conclua somente itens integralmente disponíveis.";
     case "lista_materiais_dispensada":
@@ -86,6 +92,7 @@ function Conteudo({
   const [erro, setErro] = useState("");
   const [pendente, setPendente] = useState<ComandoItensMateriais | null>(null);
   const [editando, setEditando] = useState(false);
+  const [motivoEdicao, setMotivoEdicao] = useState("");
   const dados = consulta.data;
   if (consulta.isPending) return <output>Consultando situação por item…</output>;
   if (consulta.isError || !dados)
@@ -106,6 +113,7 @@ function Conteudo({
       await operacao.mutateAsync(comando);
       setPendente(null);
       setEditando(false);
+      setMotivoEdicao("");
     } catch (falha) {
       const codigo = falha && typeof falha === "object" && "code" in falha ? falha.code : null;
       if (typeof codigo === "string" && /^(22|23|42|55000|40001)/.test(codigo)) {
@@ -194,23 +202,34 @@ function Conteudo({
                 </button>
               )}
               {editando ? (
-                <EditorMateriais
-                  contexto={JSON.stringify([contexto.listaId, dados.revisao])}
-                  textoOriginal={textoOriginal}
-                  edicaoInicial={inicial}
-                  salvar={(edicao) =>
-                    iniciar({
-                      operacao: "editar",
-                      dados: {
-                        linhas: edicao.linhas.map((linha) => ({
-                          ...linha,
-                          trechosOriginais: [...linha.trechosOriginais],
-                          origens: linha.origens ? [...linha.origens] : undefined,
-                        })),
-                      },
-                    })
-                  }
-                />
+                <>
+                  <label>
+                    Motivo da edição para retirar ou substituir itens com situação registrada
+                    <textarea
+                      value={motivoEdicao}
+                      maxLength={4000}
+                      onChange={(e) => setMotivoEdicao(e.target.value)}
+                    />
+                  </label>
+                  <EditorMateriais
+                    contexto={JSON.stringify([contexto.listaId, dados.revisao])}
+                    textoOriginal={textoOriginal}
+                    edicaoInicial={inicial}
+                    salvar={(edicao) =>
+                      iniciar({
+                        operacao: "editar",
+                        dados: {
+                          motivo: motivoEdicao.trim() || undefined,
+                          linhas: edicao.linhas.map((linha) => ({
+                            ...linha,
+                            trechosOriginais: [...linha.trechosOriginais],
+                            origens: linha.origens ? [...linha.origens] : undefined,
+                          })),
+                        },
+                      })
+                    }
+                  />
+                </>
               ) : (
                 <FormularioItens
                   key={dados.revisao}
@@ -238,8 +257,8 @@ function Conteudo({
       {!dados.adotada && !somenteLeitura && estado !== "dispensada" && !pendente && (
         <section aria-label="Ativação por item">
           <p>
-            Organize e salve as linhas antes de ativar. As informações anteriores ficam no histórico
-            da lista.
+            Organize e salve as linhas antes de ativar. O resumo volta para Levantada e os itens
+            começam sem situação registrada. As informações anteriores ficam no histórico.
           </p>
           <button
             type="button"

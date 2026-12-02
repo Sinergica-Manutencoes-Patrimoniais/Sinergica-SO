@@ -22,7 +22,7 @@ MAT-01 mostrou que uma exceção para pincéis e lixas devolve a lista inteira a
 
 ## Modelo e regras
 
-- O item tem UUID estável dentro da lista, referência ao snapshot e posição para rastreio e vínculo estrutural com o Cliente da lista. A versão textual continua imutável. Reordenar preserva UUID e situação. Juntar, dividir ou trocar material/unidade aposenta os itens anteriores, com vínculo de origem, e pede nova situação. Quantidade revisada com saldo registrado exige reconciliação explícita.
+- O item tem UUID estável dentro da lista, referência ao snapshot e posição para rastreio e vínculo estrutural com o Cliente da lista. A versão textual continua imutável. Reordenar preserva UUID e situação. Juntar, dividir ou trocar material/unidade aposenta os itens anteriores com vínculo de origem. Aposentar item com situação registrada exige motivo auditado. Alterar a quantidade do mesmo item exige novo levantamento quando houver situação registrada.
 - A projeção guarda separadamente a última **informação de disponibilidade**, a **conferência de campo** (recebido, faltante, parcial ou errado) e a **aquisição pela Sinérgica**. Cada evento registra fonte, autor, data e os itens envolvidos, com motivo e evidência quando aplicável. Uma declaração posterior do Cliente conserva a conferência anterior. Exceção corrige apenas os itens selecionados. A ação em lote enumera os itens vigentes e registra tudo em uma revisão.
 - Aquisição registra quantidade acumulada na unidade do item. Para quantidade requerida conhecida, o saldo é requerida menos adquirida. Um registro de 10 de 11 produz saldo 1. Use decimal exato, positivo para a quantidade requerida e entre zero e o requerido para a adquirida, com correção explícita e auditada. Havendo quantidade indefinida ou ambígua, aceite situação qualitativa e peça normalização antes de lançar saldo numérico. Preserve o texto original e ofereça confirmação manual para casos como “2 pincéis”. Compra e conferência são medidas distintas.
 - Registre os alvos e o contexto (item, snapshot, revisão e fonte) em `sso_lista_materiais_eventos`; mantenha o tipo `excecao` e seu motivo para os consumidores existentes. A RPC mediada bloqueia a lista, verifica OS ativa, Cliente, capacidade, revisão e a vigência dos itens. Registra eventos, auditoria, recibo e projeções na mesma transação. Repetição do mesmo comando devolve o recibo após reautorizar. Uma lista ou um item de outro Cliente, item aposentado, payload divergente ou revisão antiga recusa a operação inteira.
@@ -41,7 +41,7 @@ Calcular no banco, após cada alteração de itens, e publicar a projeção em `
 | Todos os itens em aberto têm falta ou indisponibilidade registrada | Indisponível |
 | Restam itens pendentes sem informação suficiente, ou a lista permanece sem itens | Levantada |
 
-Dispensa exige motivo. Conclusão é explícita por item disponível integralmente. Lista concluída continua terminal. Lista totalmente dispensada reabre por novo levantamento. A UI exibe a fonte da situação por item. Assim, em MAT-01 a lista fica Parcial, o rolo conserva a declaração do Cliente e a falta dos outros itens aparece separadamente.
+Dispensa exige motivo. Conclusão é explícita por item disponível integralmente. Lista concluída continua terminal. Lista totalmente dispensada reabre por novo levantamento de todos os itens. A UI exibe a fonte da situação por item. Assim, em MAT-01 a lista fica Parcial, o rolo conserva a declaração do Cliente e a falta dos outros itens aparece separadamente.
 
 ## Migração e retorno
 

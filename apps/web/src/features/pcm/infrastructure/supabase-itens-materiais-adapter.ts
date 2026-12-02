@@ -36,7 +36,9 @@ const comando = z.object({ requestId: id, listaId: id, expectedRevision: revisao
     z.object({ operacao: z.literal("adotar"), dados: z.object({}).strict() }),
     z.object({
       operacao: z.literal("editar"),
-      dados: z.object({ linhas: z.array(linha.strict()).max(1000) }).strict(),
+      dados: z
+        .object({ linhas: z.array(linha.strict()).min(1).max(1000), motivo: texto.optional() })
+        .strict(),
     }),
     z.object({
       operacao: z.literal("disponibilidade"),

@@ -363,6 +363,7 @@ function Conteudo({
         </p>
       )}
       {listas.data &&
+        (!listas.isFetching || flagLigada("VITE_SSO_MATERIAIS_POR_ITEM_ENABLED")) &&
         (!listas.isError || (listas.isFetchNextPageError && erroTemporario(listas.error))) && (
           <>
             <p className="text-caption text-ink-3">
