@@ -186,6 +186,15 @@ pnpm e2e:sl status | derrubar [--tudo]
 - A massa, os gates e o simulador do Auvo vêm de `apps/web/e2e-infra/caderno/` (só leitura): o
   `subir-caderno-local.sh` continua sendo o do caderno.
 
+### O que roda na CI, por PR e por agenda (E00-S44)
+
+| Quando | O quê |
+|---|---|
+| todo PR | gates estáticos, Biome, typecheck/test/build **afetados**, `deno check`/`deno test` só das **Edge Functions afetadas** (`scripts/deno-afetadas.mjs`; `_shared`, `deno.*` ou arquivo de `apps/web/src` que uma função importa → todas), migrations, `db-tests` |
+| PR que muda `pnpm-lock.yaml` | `pnpm audit --prod --audit-level=high` |
+| todo dia, 06:00 (`auditoria-dependencias.yml`) | `pnpm audit` da main; advisory high/critical abre ou atualiza uma issue (e fecha quando some) |
+| toda noite, 02:30 (`noturno.yml`) | migrations do zero na imagem do Postgres de produção + pgTAP inteiro + checks front × banco; suíte E2E inteira contra Supabase local. Vermelho abre ou atualiza uma issue |
+
 ### Pre-push rápido e selo antes do ready (E00-S38)
 
 - **pre-push** (`scripts/pre-push-rapido.mjs`): `tsc --noEmit --incremental` só dos pacotes afetados
