@@ -1,4 +1,4 @@
-import { Button, ConfirmDialog, Skeleton, Tooltip } from "@sinergica/ui";
+import { Button, ConfirmDialog, Skeleton } from "@sinergica/ui";
 import { Plus, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
@@ -12,17 +12,18 @@ import {
 } from "../application/hub-os";
 import { AbrirOsAuvoModal } from "../components/AbrirOsAuvoModal";
 import { NovaOrdemServicoModal } from "../components/NovaOrdemServicoModal";
+import { TooltipOrdemBacklog } from "../components/TooltipOrdemBacklog";
 import { CATEGORIAS_OS } from "../domain/abertura-os";
 import type { OrdemServicoOperacional } from "../domain/ordens-servico";
 import {
   PRIORIDADE_LABEL,
   ehItemPreTriagem,
   prioridadeColor,
-  resumoTooltipOrdem,
   rotuloStatusOs,
   statusOsColor,
 } from "../domain/ordens-servico";
 import { supabaseHubOsAdapter } from "../infrastructure/supabase-hub-os-adapter";
+import { supabaseOperacaoAdapter } from "../infrastructure/supabase-operacao-adapter";
 import { supabaseOrdemServicoAdapter } from "../infrastructure/supabase-ordem-servico-adapter";
 import { RecuperarConfirmacaoOs } from "../interfaces/chamados-os/RecuperarConfirmacaoOs";
 
@@ -417,7 +418,11 @@ export function BacklogGutPage({
             </div>
           ) : (
             ordensFiltradas.map((ordem, index) => (
-              <Tooltip key={ordem.id} content={resumoTooltipOrdem(ordem)}>
+              <TooltipOrdemBacklog
+                key={ordem.id}
+                ordem={ordem}
+                gateway={ordensControladas ? supabaseOperacaoAdapter : undefined}
+              >
                 {/* biome-ignore lint/a11y/useSemanticElements: não pode virar <button> — a linha
                     tem um <button> aninhado mais abaixo, e botão dentro de botão é HTML inválido. */}
                 <div
@@ -518,7 +523,7 @@ export function BacklogGutPage({
                     </div>
                   )}
                 </div>
-              </Tooltip>
+              </TooltipOrdemBacklog>
             ))
           )}
         </div>
