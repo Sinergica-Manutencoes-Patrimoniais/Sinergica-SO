@@ -60,9 +60,8 @@ test("gerencia marcação, atribui ao cliente e filtra a lista por ela", async (
   await marcarClienteEFiltrar(page);
 });
 
-// E00-S32: separado do teste acima porque a marcação sumiu do cabeçalho da Visão 360 no redesign
-// da E01-S163 (commit f4a71152) — regressão da E01-S91, pendente em e2e-infra/pendentes.ts como
-// `defeito`. A asserção não foi afrouxada.
+// E00-S32: separado do teste acima. A marcação tinha sumido do cabeçalho da Visão 360 no redesign
+// da E01-S163 (commit f4a71152), regressão da E01-S91; voltou na faixa compacta, ao lado da situação.
 test("marcação do cliente aparece na Visão 360", async ({ page }) => {
   const { nomeCliente, nomeEditado } = await marcarClienteEFiltrar(page);
   await page.getByText(nomeCliente, { exact: true }).click();

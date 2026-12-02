@@ -35,15 +35,7 @@ export interface TestePendente {
 
 export const TESTES_PENDENTES: TestePendente[] = [
   // ── dependem de dado de produção ──
-
   // ── desatualizados: a tela mudou ──
-  {
-    arquivo: "clientes-marcacoes.spec.ts",
-    teste: "marcação do cliente aparece na Visão 360",
-    categoria: "defeito",
-    motivo:
-      "regressão da E01-S91: a marcação saiu do cabeçalho da Visão 360 no redesign da E01-S163 (commit f4a71152)",
-  },
 ];
 
 function escaparRegex(s: string): string {
