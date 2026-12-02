@@ -2,7 +2,7 @@
 
 Desenho completo: `docs/adr/1713-escopo-por-cliente-em-todo-o-sistema.md`.
 
-## Migration 1929 — fundação (F0)
+## Migration 1930 — fundação (F0)
 
 - `config.sso_escopo_cliente_config` (linha única: `habilitado` = gate, `papeis_globais`), FORCE RLS,
   sem grant; trigger grava `escopo_cliente.config_alterada` em `audit.events`.
@@ -13,7 +13,7 @@ Desenho completo: `docs/adr/1713-escopo-por-cliente-em-todo-o-sistema.md`.
   `sso_exigir_cliente_no_escopo(uuid)` (42501 `sem_acesso`), `sso_relatorio_impacto_escopo_cliente()`.
 - Sessão de sistema = GUC `role` fora de `authenticated`/`anon`.
 
-## Migration 1930 — Cliente, Chamado, OS (F1)
+## Migration 1931 — Cliente, Chamado, OS (F1)
 
 Policies RESTRICTIVE `escopo_cliente*` (initplan `(select …)`):
 - `pcm.clientes`: leitura/alteração/exclusão pelo escopo; criação só global.

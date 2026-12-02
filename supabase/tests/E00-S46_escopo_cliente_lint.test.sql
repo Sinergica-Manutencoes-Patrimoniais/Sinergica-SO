@@ -8,7 +8,7 @@
 -- sso_clientes_no_escopo…, ou usuario_cliente no Portal).
 --
 -- As listas abaixo são a BASELINE das fatias seguintes: só podem encolher. Tabela/RPC nova fora
--- da regra quebra este teste — aplique a policy/guarda (padrão em migration 1930 e ADR-1713) em
+-- da regra quebra este teste — aplique a policy/guarda (padrão em migration 1931 e ADR-1713) em
 -- vez de acrescentar aqui. Atendimento fica fora por decisão do dono (01/12): o Zé fala com
 -- todos os Clientes.
 begin;

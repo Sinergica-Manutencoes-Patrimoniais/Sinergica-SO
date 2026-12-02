@@ -31,7 +31,7 @@ export const ACOES_SSO = [
   // recuperação. `scripts/check-acoes-sso.mjs` passa a travar essa divergência no CI.
   "execucao.contingencia_auvo",
   // E00-S46 (ADR-1713): só põe o Cliente no escopo do usuário (ver Cliente, Chamado, OS…);
-  // não autoriza nenhuma ação mediada. Migration 1929.
+  // não autoriza nenhuma ação mediada. Migration 1930.
   "cliente.acessar",
 ] as const;
 

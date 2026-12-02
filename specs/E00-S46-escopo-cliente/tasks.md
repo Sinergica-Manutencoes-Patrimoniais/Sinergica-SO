@@ -9,8 +9,8 @@ alwaysApply: false
 | # | Task | AC | Gate (comando) | Status |
 |---|------|----|----------------|--------|
 | 1 | ADR-1713 (inventário, regra, fatias) aprovado | — | revisão do coordenador + decisões do dono | done |
-| 2 | Migration 1929 fundação + `cliente.acessar` no front | AC-1, AC-2, AC-3, AC-7 | pgTAP `E00-S46_escopo_cliente_fundacao` | done |
-| 3 | Migration 1930 restritivas de Cliente/Chamado/OS | AC-4, AC-5, AC-6 | pgTAP `E00-S46_escopo_cliente_chamado_os` | done |
+| 2 | Migration 1930 fundação + `cliente.acessar` no front | AC-1, AC-2, AC-3, AC-7 | pgTAP `E00-S46_escopo_cliente_fundacao` | done |
+| 3 | Migration 1931 restritivas de Cliente/Chamado/OS | AC-4, AC-5, AC-6 | pgTAP `E00-S46_escopo_cliente_chamado_os` | done |
 | 4 | Lint de catálogo com baseline F2–F5 | AC-8 | pgTAP `E00-S46_escopo_cliente_lint` | done |
 | 5 | Jornada `escopo-cliente` na pilha do caderno + e2e | AC-9 | `node e2e/e00-s46-escopo-cliente/jornada.mjs` | done (02/12) — 15/15, evidências em `apps/web/e2e/e00-s46-escopo-cliente/evidencias/` |
 | 6 | Revisão adversarial independente antes do merge | — | pedida pelo coordenador | pendente |
