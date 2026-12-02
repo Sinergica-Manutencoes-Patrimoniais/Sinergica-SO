@@ -32,6 +32,7 @@ credenciais, edge-runtime desligado.
 | visita | visitas, capacidade-agenda | VIS-01, VIS-02, VIS-03 |
 | despesas | despesas-visita | DSP-01 |
 | origem-campo | origem-campo (triagem do Campo a conciliar; `VITE_SSO_TRIAGEM_CHAMADO_CAMPO_ENABLED` não está no `netlify.toml`) | AUV-02 |
+| escopo-cliente | (servidor: `config.sso_escopo_cliente_config`, E00-S46/ADR-1713) | ADM-01 (Gestor não vê nem cria no Cliente B) |
 
 Abrir uma jornada aqui **não** é decisão de ativação em produção: é o "ambiente isolado" que o
 caderno pede para os casos Condicionais. Só a jornada `backlog` foi exercitada por E2E; as demais

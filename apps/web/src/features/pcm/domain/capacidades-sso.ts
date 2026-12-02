@@ -30,6 +30,9 @@ export const ACOES_SSO = [
   // concessões — o que a tela mostrava como "falha ao consultar", repetível no botão de
   // recuperação. `scripts/check-acoes-sso.mjs` passa a travar essa divergência no CI.
   "execucao.contingencia_auvo",
+  // E00-S46 (ADR-1713): só põe o Cliente no escopo do usuário (ver Cliente, Chamado, OS…);
+  // não autoriza nenhuma ação mediada. Migration 1932.
+  "cliente.acessar",
 ] as const;
 
 export type AcaoSso = (typeof ACOES_SSO)[number];

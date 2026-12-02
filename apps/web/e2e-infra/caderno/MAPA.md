@@ -87,7 +87,7 @@ Retorno de campo simulado (pelo mesmo processador do webhook, sem Auvo): "Fixar 
 | **REL-01** Planejamento e relatório da visita | Rodada/evolução | Visita de hoje `…a1004` com OS concluída, em andamento e adiada por material; extra de campo do simulador | Gestor PCM; Síndico A para abrir link de OS | **Coberto** para a tela. Formato desejado (status por item, motivo, links) é evolução |
 | **REL-02** Mensal e indicadores | Evolução | OS e visitas do mês corrente no A | Gestor PCM | **Coberto** para o relatório por período. A massa não monta a carteira de 40 h de backlog (o indicador não existe; evolução) |
 | **POR-01** Contagem e avaliação de OS | Rodada | OS aberta (várias) e finalizada `…051006` no A; OS do B para isolamento | Síndico A (e Síndico B na contraprova) | **Coberto** (#145, #146, #150, #154 na main) |
-| **ADM-01** Permissões por cliente e revogação | Rodada | Gestor (A e C) × Operador (sem capacidade); Cliente B fora do escopo; conta `caderno-revogavel` | Administrador; Gestor; Operador; Conta a revogar | **Coberto** (revogação derruba a sessão no próximo request: #161) |
+| **ADM-01** Permissões por cliente e revogação | Rodada | Gestor (A e C) × Operador (sem capacidade); Cliente B fora do escopo; conta `caderno-revogavel` | Administrador; Gestor; Operador; Conta a revogar | **Coberto** (revogação derruba a sessão no próximo request: #161). Escopo por Cliente em Chamado/OS/listas: jornada `escopo-cliente` (E00-S46) |
 | **INT-01** API de levantamento e MCP | Condicional | Cliente A; Gestor com `cadastro.gerir` | Gestor PCM (JWT local) | **Parcial (jornada levantamento + `CADERNO_EDGE=1`)**: as funções `pcm-api-dominio`/`pcm-mcp` sobem no edge-runtime local, mas não foram exercitadas aqui |
 
 ## Placar
