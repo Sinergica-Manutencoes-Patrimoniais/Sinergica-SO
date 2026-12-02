@@ -63,7 +63,32 @@ const ConsultarPreviaPayloadSchema = z
   })
   .strict();
 
-serve(async (req) => {
+type ErroDominio = { code?: string; message?: string };
+
+type ClienteRpc = {
+  schema(nome: string): {
+    rpc(nome: string, parametros: Record<string, unknown>): PromiseLike<{ data: unknown; error: ErroDominio | null }>;
+  };
+};
+
+function criarClienteDoUsuario(req: Request): ClienteRpc {
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  if (!url) throw new HttpError(500, "Ambiente Supabase incompleto");
+  // Mantém auth.uid() e as capacidades no contexto do chamador (AC-10).
+  return createClient(url, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  });
+}
+
+type Dependencias = {
+  requireAuth(req: Request): Promise<unknown>;
+  criarCliente(req: Request): ClienteRpc;
+};
+
+export async function atender(
+  req: Request,
+  deps: Dependencias = { requireAuth, criarCliente: criarClienteDoUsuario },
+): Promise<Response> {
   const cors = corsHeaders(req.headers.get("Origin"));
   if (req.method === "OPTIONS") return new Response(null, { headers: cors, status: 204 });
   const reqId = crypto.randomUUID().slice(0, 8);
@@ -72,17 +97,8 @@ serve(async (req) => {
     if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
 
     // Camada 1 — autenticação.
-    await requireAuth(req);
-
-    const url = Deno.env.get("SUPABASE_URL") ?? "";
-    if (!url) throw new HttpError(500, "Ambiente Supabase incompleto");
-    // Client no contexto do USUÁRIO (anon key + Authorization repassado) — nunca service_role.
-    // É o que faz `auth.uid()`/`config.sso_autorizar_acao` dentro da RPC (camada 2) ser o ator
-    // real, e garante o isolamento de Cliente (AC-10) por RLS, não por filtro desta borda.
-    // biome-ignore lint/suspicious/noExplicitAny: schemas Supabase não têm tipos gerados no repo.
-    const db: any = createClient(url, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
-      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-    });
+    await deps.requireAuth(req);
+    const db = deps.criarCliente(req);
 
     // Camada 3 — validação do envelope.
     const envelope = EnvelopeSchema.parse(await req.json());
@@ -134,11 +150,19 @@ serve(async (req) => {
     console.error(JSON.stringify({ ts: new Date().toISOString(), nivel: "error", fn: FN, reqId, msg: "erro inesperado", detail: String(error) }));
     return problem(500, "Erro interno", reqId, cors);
   }
-});
+}
+
+if (import.meta.main) serve((req) => atender(req));
 
 /** Traduz os erros nomeados da RPC (camada 2/3 já aplicadas lá dentro) pro HTTP status certo —
  * sem isso, qualquer recusa de domínio viraria 500 genérico pro consumidor externo. */
-function mapErroDominio(error: { code?: string; message?: string }): HttpError {
+function mapErroDominio(error: ErroDominio): HttpError {
+  if (error.code === "55000") {
+    return new HttpError(409, "A operação não pode ser concluída no estado atual.");
+  }
+  if (error.code === "55P03" || error.code === "25001") {
+    return new HttpError(503, "Serviço temporariamente indisponível. Tente novamente.");
+  }
   const msg = error.message ?? "";
   if (error.code === "42501" || msg.includes("sem_acesso")) {
     return new HttpError(403, "Sem acesso a este Cliente ou recurso.");

@@ -12,7 +12,7 @@
 -- nem FKs) — o alvo é a leitura, não as invariantes de escrita, que têm testes próprios. As
 -- chamadas rodam como `authenticated`, com triggers e RLS normais. Fixtures sintéticas; rollback.
 begin;
-select plan(68);
+select plan(92);
 
 -- ───────────────────────────── atores, Cliente e concessões ─────────────────────────────
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values
@@ -297,6 +297,90 @@ reset role;
 select results_eq($$ select origem, origem_declarada from pcm.sso_levantamentos where id = (select (resultado->>'aggregateId')::uuid
                     from pcm.sso_levantamento_comandos where request_id='45000000-0000-0000-0000-000000000241') $$,
   $$ values ('manual'::text,'auvo'::text) $$,'INT-01: origem declarada não se torna procedência verificada');
+
+-- Um bloqueio por vez. O Gestor permanece no Cliente A pelas outras concessões.
+update pcm.sso_retirar_pendencia_composicao_gate set habilitado=false where id;
+set local role authenticated;
+select throws_ok($$ select * from pcm.sso_historico_retirada_composicao('45000000-0000-0000-0000-000000000201',null,10) $$,
+  '55000','retirada_desabilitada','Histórico recusa Gestor autorizado quando gate de retirada está fechado');
+reset role;
+update pcm.sso_retirar_pendencia_composicao_gate set habilitado=true where id;
+
+update config.sso_concessoes set ativa=false
+ where usuario_id='45000000-0000-0000-0000-000000000003' and acao='chamado.escopo.gerir';
+set local role authenticated;
+select ok(config.sso_cliente_no_escopo('45000000-0000-0000-0000-00000000000a')
+  and config.sso_autorizar_acao('execucao.validar','45000000-0000-0000-0000-00000000000a'),
+  'Cliente A e execucao.validar continuam disponíveis sem chamado.escopo.gerir');
+select throws_ok(comando,'42501','sem_acesso',nome||' recusa sem chamado.escopo.gerir no Cliente A')
+from (values
+  ('Histórico de retirada', $$ select * from pcm.sso_historico_retirada_composicao('45000000-0000-0000-0000-000000000201',null,10) $$),
+  ('Seleção de Chamados', $$ select * from pcm.sso_chamados_para_backlog('45000000-0000-0000-0000-00000000000a',null,10) $$),
+  ('Consulta de suspensão', $$ select pcm.sso_consultar_suspensao_chamado('45000000-0000-0000-0000-0000000000c1') $$),
+  ('Prévia de devolução', $$ select * from pcm.sso_prever_devolucao_backlog('45000000-0000-0000-0000-000000000201',null,10) $$),
+  ('Seleção de itens', $$ select * from pcm.sso_itens_para_vinculo_backlog('45000000-0000-0000-0000-000000000201','parcela',null,10) $$)
+) casos(nome,comando);
+reset role;
+
+update config.sso_concessoes set ativa=(acao='chamado.escopo.gerir')
+ where usuario_id='45000000-0000-0000-0000-000000000003' and acao in ('chamado.escopo.gerir','execucao.validar');
+set local role authenticated;
+select ok(config.sso_cliente_no_escopo('45000000-0000-0000-0000-00000000000a')
+  and config.sso_autorizar_acao('chamado.escopo.gerir','45000000-0000-0000-0000-00000000000a'),
+  'Cliente A e chamado.escopo.gerir continuam disponíveis sem execucao.validar');
+select throws_ok(comando,'42501','sem_acesso',nome||' recusa sem execucao.validar no Cliente A')
+from (values
+  ('Histórico de retirada', $$ select * from pcm.sso_historico_retirada_composicao('45000000-0000-0000-0000-000000000201',null,10) $$),
+  ('Seleção de Chamados', $$ select * from pcm.sso_chamados_para_backlog('45000000-0000-0000-0000-00000000000a',null,10) $$),
+  ('Prévia de devolução', $$ select * from pcm.sso_prever_devolucao_backlog('45000000-0000-0000-0000-000000000201',null,10) $$),
+  ('Seleção de itens', $$ select * from pcm.sso_itens_para_vinculo_backlog('45000000-0000-0000-0000-000000000201','parcela',null,10) $$)
+) casos(nome,comando);
+select lives_ok($$ select pcm.sso_consultar_suspensao_chamado('45000000-0000-0000-0000-0000000000c1') $$,
+  'Consulta de suspensão exige apenas chamado.escopo.gerir no Cliente A');
+reset role;
+
+insert into config.sso_concessoes(usuario_id,acao,cliente_id)
+select '45000000-0000-0000-0000-000000000003', acao, null
+from unnest(array['chamado.escopo.gerir','execucao.validar','cadastro.gerir']) acao;
+set local role authenticated;
+select ok(config.sso_cliente_no_escopo('45000000-0000-0000-0000-00000000000b'),
+  'P-12: a concessão global também dá escopo global no cálculo real');
+select lives_ok($$ select pcm.sso_consultar_suspensao_chamado('45000000-0000-0000-0000-0000000000c3') $$,
+  'Com capacidade e escopo globais o Chamado do Cliente B é consultável');
+reset role;
+
+-- A configuração real do P-12 torna capacidade global e escopo restrito mutuamente exclusivos.
+-- Substitui só o cálculo de escopo nesta transação para isolar a guarda usada pelas RPCs.
+-- As concessões e config.sso_autorizar_acao continuam reais. O rollback restaura a função.
+create or replace function config.sso_escopo_cliente_calcular(
+  p_usuario uuid, out escopo_global boolean, out clientes uuid[]
+) language sql stable security definer set search_path = '' as $$
+  select false, case when p_usuario='45000000-0000-0000-0000-000000000003'::uuid
+    then array['45000000-0000-0000-0000-00000000000a'::uuid] else '{}'::uuid[] end;
+$$;
+set local role authenticated;
+select ok(config.sso_cliente_no_escopo('45000000-0000-0000-0000-00000000000a')
+     and not config.sso_cliente_no_escopo('45000000-0000-0000-0000-00000000000b'),
+  'Controle do teste: escopo restrito contém A e exclui B');
+select ok(
+  config.sso_autorizar_acao('chamado.escopo.gerir','45000000-0000-0000-0000-00000000000b')
+  and config.sso_autorizar_acao('execucao.validar','45000000-0000-0000-0000-00000000000b')
+  and config.sso_autorizar_acao('cadastro.gerir','45000000-0000-0000-0000-00000000000b'),
+  'Controle do teste: as três capacidades passam no Cliente B pela concessão global');
+select throws_ok(comando,'42501','sem_acesso',nome||' recusa Cliente B somente pela guarda de escopo')
+from (values
+  ('Histórico de retirada', $$ select * from pcm.sso_historico_retirada_composicao('45000000-0000-0000-0000-000000000231',null,10) $$),
+  ('Seleção de Chamados', $$ select * from pcm.sso_chamados_para_backlog('45000000-0000-0000-0000-00000000000b',null,10) $$),
+  ('Consulta de suspensão', $$ select pcm.sso_consultar_suspensao_chamado('45000000-0000-0000-0000-0000000000c3') $$),
+  ('Prévia de devolução', $$ select * from pcm.sso_prever_devolucao_backlog('45000000-0000-0000-0000-000000000231',null,10) $$),
+  ('Seleção de itens', $$ select * from pcm.sso_itens_para_vinculo_backlog('45000000-0000-0000-0000-000000000231','parcela',null,10) $$)
+) casos(nome,comando);
+select throws_ok($$ select pcm.sso_receber_levantamento_manual('45000000-0000-0000-0000-000000000242','45000000-0000-0000-0000-00000000000b',
+  'auvo','int-01-reteste','[{"chave":"INT-01-A","tipo":"area","atributos":{"nome":"Área sintética"}}]') $$,
+  '42501','levantamento_nao_encontrado_ou_sem_acesso','INT-01 recusa Cliente B somente pela guarda de escopo');
+select lives_ok($$ select * from pcm.sso_chamados_para_backlog('45000000-0000-0000-0000-00000000000a',null,10) $$,
+  'A mesma guarda permite a consulta no Cliente A');
+reset role;
 
 select * from finish();
 rollback;
