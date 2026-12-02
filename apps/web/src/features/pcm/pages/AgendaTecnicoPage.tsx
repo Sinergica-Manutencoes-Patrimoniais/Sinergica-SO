@@ -51,7 +51,7 @@ import {
 import { listarAgendaProjetada } from "../infrastructure/supabase-agenda-projecao-adapter";
 import { supabaseAgendaTecnicoAdapter } from "../infrastructure/supabase-agenda-tecnico-adapter";
 
-const DIA_LABEL = ["SEG.", "TER.", "QUA.", "QUI.", "SEX.", "SÁB."];
+const DIA_LABEL = ["SEG.", "TER.", "QUA.", "QUI.", "SEX.", "SÁB.", "DOM."];
 
 export function AgendaTecnicoPage() {
   const { user } = useAuth();
@@ -73,7 +73,7 @@ export function AgendaTecnicoPage() {
   // E01-S140 AC-1: "Por dia" é o default — comportamento atual preservado.
   const [visao, setVisao] = useState<"dia" | "tecnico">("dia");
 
-  const dias = diasDaSemana(referencia);
+  const dias = diasDaSemana(referencia, projecaoLigada);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -157,7 +157,7 @@ export function AgendaTecnicoPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-heading font-semibold text-ink">Agenda do Técnico</h1>
           <p className="text-body text-ink-3">
@@ -170,10 +170,11 @@ export function AgendaTecnicoPage() {
           <button
             type="button"
             aria-label="Semana anterior"
-            onClick={() => setReferencia(semanaAnterior(referencia))}
+            onClick={() => setReferencia(semanaAnterior)}
             className="btn-secondary"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
+            Semana anterior
           </button>
           <button type="button" onClick={() => setReferencia(new Date())} className="btn-secondary">
             Hoje
@@ -181,9 +182,10 @@ export function AgendaTecnicoPage() {
           <button
             type="button"
             aria-label="Próxima semana"
-            onClick={() => setReferencia(semanaSeguinte(referencia))}
+            onClick={() => setReferencia(semanaSeguinte)}
             className="btn-secondary"
           >
+            Próxima semana
             <ChevronRight className="h-4 w-4" aria-hidden />
           </button>
         </div>
@@ -357,7 +359,7 @@ function ProjecaoDaVisita({
   diaLabel: string[];
   visao: "dia" | "tecnico";
 }) {
-  if (alocacoes.length === 0) {
+  if (alocacoes.length === 0 && visao === "tecnico") {
     return (
       <div className="rounded-lg border border-line bg-card p-8 text-center text-body text-ink-3">
         {FRASE_SEMANA_SEM_VISITA}
@@ -426,7 +428,10 @@ function ProjecaoDaVisita({
 
   const porDia = agruparProjecaoPorDia(alocacoes, dias);
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
+      {alocacoes.length === 0 && (
+        <p className="col-span-full text-body text-ink-3">{FRASE_SEMANA_SEM_VISITA}</p>
+      )}
       {dias.map((dia, index) => (
         <div key={dia} className="flex flex-col rounded-lg border border-line bg-card">
           <div className="border-b border-line-soft px-3 py-2">

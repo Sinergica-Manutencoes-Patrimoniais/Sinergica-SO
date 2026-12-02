@@ -28,6 +28,9 @@ it("nomeia as duas direções da navegação semanal", async () => {
   await waitFor(() => expect(listarAgendaProjetada).toHaveBeenCalledTimes(1));
   const anterior = screen.getByRole("button", { name: "Semana anterior" });
   const seguinte = screen.getByRole("button", { name: "Próxima semana" });
+  expect(anterior).toHaveTextContent("Semana anterior");
+  expect(seguinte).toHaveTextContent("Próxima semana");
+  expect(await screen.findByText("DOM.")).toBeInTheDocument();
   fireEvent.click(anterior);
   await waitFor(() => expect(listarAgendaProjetada).toHaveBeenCalledTimes(2));
   expect(
