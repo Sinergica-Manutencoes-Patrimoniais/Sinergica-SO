@@ -256,7 +256,7 @@ it("impede envios simultâneos de uma mesma regra antes da atualização da tela
   );
   montar();
   fireEvent.click(await screen.findByRole("button", { name: "Nova regra contratual" }));
-  await screen.findByText(/volante — ativo/);
+  await screen.findByRole("option", { name: /volante · ativo/ });
   fireEvent.change(screen.getByLabelText("Contrato"), { target: { value: contratoId } });
   fireEvent.change(screen.getByLabelText("Início da vigência"), {
     target: { value: "2026-10-01" },
@@ -327,7 +327,7 @@ it("oculta dados anteriores e bloqueia seleção e salvamento durante reconsulta
     </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Nova regra contratual" }));
-  await screen.findByText(/volante — ativo/);
+  await screen.findByRole("option", { name: /volante · ativo/ });
   await screen.findByText(/Sexta às 08:00/);
   fireEvent.change(screen.getByLabelText("Contrato"), { target: { value: contratoId } });
   act(() => {
@@ -339,7 +339,7 @@ it("oculta dados anteriores e bloqueia seleção e salvamento durante reconsulta
     });
   });
   await waitFor(() => expect(rejeitarContratos).toBeTypeOf("function"));
-  expect(screen.queryByText(/volante — ativo/)).toBeNull();
+  expect(screen.queryByRole("option", { name: /volante · ativo/ })).toBeNull();
   expect(screen.queryByText(/Sexta às 08:00/)).toBeNull();
   expect((screen.getByLabelText("Contrato") as HTMLSelectElement).disabled).toBe(true);
   expect((screen.getByRole("button", { name: "Salvar regra" }) as HTMLButtonElement).disabled).toBe(
@@ -350,7 +350,7 @@ it("oculta dados anteriores e bloqueia seleção e salvamento durante reconsulta
     rejeitarRegras(new Error("rede"));
   });
   expect(await screen.findByText(/Não foi possível carregar contratos/)).toBeTruthy();
-  expect(screen.queryByText(/volante — ativo/)).toBeNull();
+  expect(screen.queryByRole("option", { name: /volante · ativo/ })).toBeNull();
   expect(screen.queryByText(/Sexta às 08:00/)).toBeNull();
   expect((screen.getByRole("button", { name: "Salvar regra" }) as HTMLButtonElement).disabled).toBe(
     true,
@@ -379,7 +379,7 @@ it("oculta dados anteriores e bloqueia seleção e salvamento durante reconsulta
   ]);
   for (const botao of screen.getAllByRole("button", { name: "Tentar novamente" }))
     fireEvent.click(botao);
-  await screen.findByText(/volante — ativo/);
+  await screen.findByRole("option", { name: /volante · ativo/ });
   await screen.findByText(/Sexta às 08:00/);
   expect((screen.getByLabelText("Contrato") as HTMLSelectElement).value).toBe(contratoId);
   expect((screen.getByRole("button", { name: "Salvar regra" }) as HTMLButtonElement).disabled).toBe(

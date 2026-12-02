@@ -16,6 +16,7 @@ import { supabaseCapacidadesSsoAdapter } from "../../infrastructure/supabase-cap
 import { AlterarDiaContratual } from "./AlterarDiaContratual";
 import { FeriadosDeclarados } from "./FeriadosDeclarados";
 import { SimulacaoRegra } from "./SimulacaoRegra";
+import { rotuloContrato } from "./apresentacao";
 
 const dias = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 const limite = 20;
@@ -210,10 +211,12 @@ function ConteudoCalendario({ userId, clienteId, clienteNome }: Props) {
   return (
     <section
       aria-label="Calendário contratual"
-      className="rounded-lg border border-line bg-surface p-4"
+      className="space-y-4 rounded-xl border border-line bg-card p-5"
     >
       <h2 className="text-body font-semibold text-ink">Calendário contratual</h2>
-      <p>Regras de {clienteNome}. Cadastrar uma regra não cria Visitas nem tarefas.</p>
+      <p className="text-body text-ink-3">
+        Regras de {clienteNome}. Cadastrar uma regra não cria Visitas nem tarefas.
+      </p>
       {flagLigada("VITE_SSO_FERIADOS_DECLARADOS_ENABLED") && (
         <FeriadosDeclarados
           userId={userId}
@@ -256,6 +259,7 @@ function ConteudoCalendario({ userId, clienteId, clienteNome }: Props) {
       )}
       {aberto && !pendente && !recuperacao.falhou && (
         <form
+          className="grid gap-3 rounded-lg border border-line bg-paper p-4 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             iniciar();
@@ -293,7 +297,7 @@ function ConteudoCalendario({ userId, clienteId, clienteNome }: Props) {
                 )}
               {opcoes.map((c) => (
                 <option key={c.id} value={c.id}>
-                  Contrato {c.id} — {c.tipo} — {c.status} — início {c.vigenciaInicio}
+                  {rotuloContrato(c)}
                 </option>
               ))}
             </select>
@@ -433,10 +437,16 @@ function ConteudoCalendario({ userId, clienteId, clienteNome }: Props) {
       {!regras.isFetching && !regras.isPending && !regras.isError && itens.length === 0 && (
         <p>Nenhuma regra contratual cadastrada.</p>
       )}
-      <ul>
+      <ul className="space-y-3">
         {itens.map((r) => (
-          <li key={r.id}>
-            Contrato {r.contratoId}: {dias[r.diaSemana - 1]} às {r.horaInicio.slice(0, 5)} · a cada{" "}
+          <li
+            key={r.id}
+            className="space-y-2 rounded-lg border border-line bg-paper p-4 text-body text-ink-2"
+          >
+            <h3 className="font-semibold text-ink">
+              {dias[r.diaSemana - 1]} às {r.horaInicio.slice(0, 5)}
+            </h3>
+            <p>{rotuloContrato(opcoes.find((contrato) => contrato.id === r.contratoId))}</p>A cada{" "}
             {r.intervaloSemanas} semana(s) · {r.duracaoMinutos} min · vigência {r.vigenciaInicio}
             {r.vigenciaFim ? ` a ${r.vigenciaFim}` : " em diante"} · versão {r.numero}
             <p>Segunda-feira de referência {r.ancoraSemana}</p>

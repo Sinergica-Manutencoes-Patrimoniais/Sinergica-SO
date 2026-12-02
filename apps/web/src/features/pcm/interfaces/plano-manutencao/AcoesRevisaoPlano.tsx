@@ -2,7 +2,9 @@ import { Button } from "@sinergica/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { flagLigada } from "../../../../config/flags-sso";
 import { supabase } from "../../../../lib/supabase-client";
+import { useNomesRotinas } from "../../application/apresentacao-queries";
 import {
   aprovarPlano,
   iniciarRevisao,
@@ -19,6 +21,7 @@ import type {
   TransicionarRevisaoCommand,
 } from "../../application/plano-manutencao-gateway";
 import { planoManutencaoKeys } from "../../application/plano-manutencao-queries";
+import { lerNomesRotinas } from "../../infrastructure/supabase-apresentacao-adapter";
 import {
   aprovarRevisaoPreparada,
   aprovarVersaoEsperada,
@@ -28,7 +31,6 @@ import {
 import { DiagnosticoFusoVigencia } from "./DiagnosticoFusoVigencia";
 import { PreflightAprovacaoRevisao } from "./PreflightAprovacaoRevisao";
 import type { EstadoReciboReconciliacao } from "./ReciboReconciliacaoRevisao";
-import { flagLigada } from "../../../../config/flags-sso";
 
 type Operacao =
   | { tipo: "transicao"; comando: TransicionarRevisaoCommand }
@@ -249,15 +251,14 @@ function Conteudo({
     } catch (falha) {
       const codigo =
         typeof falha === "object" && falha !== null && "code" in falha ? String(falha.code) : "";
+      const motivo =
+        typeof falha === "object" && falha !== null && "message" in falha ? falha.message : "";
       if (
         primeiraTentativa &&
         (["22023", "23514"].includes(codigo) ||
           (pedido.tipo === "aprovacao_revisao" &&
             codigo === "P0011" &&
-            typeof falha === "object" &&
-            falha !== null &&
-            "message" in falha &&
-            falha.message === "revisao_obsoleta"))
+            motivo === "revisao_obsoleta"))
       ) {
         try {
           await exigirAtor();
@@ -273,15 +274,13 @@ function Conteudo({
           setEscolha(null);
           setDetalhes(lerDetalhes(falha));
           setErro(
-            codigo === "23514" &&
-              typeof falha === "object" &&
-              falha !== null &&
-              "message" in falha &&
-              falha.message === "revisao_sem_vigencia_segura"
+            codigo === "23514" && motivo === "revisao_sem_vigencia_segura"
               ? "A aprovação de nova versão está bloqueada até concluir a conferência de vigências e impactos. A versão aprovada permanece preservada."
-              : codigo === "P0011"
-                ? "O Plano mudou. Confira os dados atualizados antes de tentar novamente."
-                : "O servidor recusou a operação. Confira os dados do Plano e das Rotinas.",
+              : motivo === "fuso_explicito_ausente"
+                ? "Preencha o Fuso declarado do Plano antes de aprovar."
+                : codigo === "P0011"
+                  ? "O Plano mudou. Confira os dados atualizados antes de tentar novamente."
+                  : "O servidor recusou a operação. Confira os dados do Plano e das Rotinas.",
           );
           await queryClient.invalidateQueries({
             queryKey: planoManutencaoKeys.raiz(userId, clienteId),
@@ -377,6 +376,16 @@ function Conteudo({
       if (!entregue) trava.current = false;
     }
   }
+  const nomesRotinas = useNomesRotinas(
+    userId,
+    clienteId,
+    plano.id,
+    [...detalhes, ...avisos].flatMap((aviso) =>
+      typeof aviso === "string" ? [] : [aviso.rotinaId],
+    ),
+    lerNomesRotinas,
+  );
+  const rotuloRotina = (id: string) => nomesRotinas.data?.get(id) ?? "Rotina com nome indisponível";
   return (
     <section aria-label={`Revisão de ${plano.nome}`}>
       {bloqueado && (plano.estado === "rascunho" || plano.estado === "em_revisao") && (
@@ -396,14 +405,14 @@ function Conteudo({
       )}
       {detalhes.map((item) => (
         <p key={item.rotinaId}>
-          Rotina {item.rotinaId}: {item.pendencias.map((p) => descricao[p] ?? p).join(", ")}
+          {rotuloRotina(item.rotinaId)}: {item.pendencias.map((p) => descricao[p] ?? p).join(", ")}
         </p>
       ))}
       {avisos.map((item, i) => (
         <p key={typeof item === "string" ? item : item.rotinaId}>
           {typeof item === "string"
             ? (descricao[item] ?? item)
-            : `Rotina ${item.rotinaId}: ${item.pendencias.map((p) => descricao[p] ?? p).join(", ")}`}
+            : `${rotuloRotina(item.rotinaId)}: ${item.pendencias.map((p) => descricao[p] ?? p).join(", ")}`}
         </p>
       ))}
       {pendente && (
@@ -510,7 +519,7 @@ function Conteudo({
               />
             )}
           {escolha === "aprovar_revisao" && (
-            <output role="status">
+            <output>
               {flagLigada("VITE_SSO_PROTOCOLO_REVISAO_1731_ENABLED")
                 ? estadoRecibo === "liberado"
                   ? "Recibo completo; o servidor ainda revalidará permissões e impactos antes de aprovar."
