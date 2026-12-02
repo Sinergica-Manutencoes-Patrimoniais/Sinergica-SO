@@ -27,8 +27,16 @@ SLOTS="${SL_SLOTS:-2}"
 ESPERA="${SL_ESPERA_S:-900}"
 MEM_MIN_GB="${SL_MEM_MIN_GB:-3}"
 PROJETO="sinergica"
+TRAVA_PROJ="$LOCKS/$PROJETO-stack.lock"
 
 log() { echo "[sl:$NIVEL] $*" >&2; }
+
+trava_herdada() {
+  # O ambiente carrega PID:descritor mesmo quando um intermediário fecha os FDs herdados.
+  # Confere se o dono ainda tem aberto o mesmo arquivo de trava.
+  [[ "${SL_TRAVA_DONO:-}" =~ ^([1-9][0-9]*):([0-9]+)$ &&
+    "$TRAVA_PROJ" -ef "/proc/${BASH_REMATCH[1]}/fd/${BASH_REMATCH[2]}" ]]
+}
 
 # 1. ambiente
 node "$RAIZ/scripts/sl/guarda-ambiente.mjs"
@@ -41,8 +49,8 @@ fi
 export PATH="$RAIZ/scripts/sl/bin:$(node "$RAIZ/scripts/sl/ferramentas.mjs" --path):$PATH"
 export SL_NIVEL="$NIVEL"
 
-# 3. travas e memória (só para quem sobe container)
-if [[ "$NIVEL" != "a" ]]; then
+# 3. travas e memória (só para quem sobe container e ainda não foi admitido pelo runner pai)
+if [[ "$NIVEL" != "a" ]] && ! trava_herdada; then
   mkdir -p "$LOCKS"
   inicio=$SECONDS
   slot=""
@@ -58,7 +66,7 @@ if [[ "$NIVEL" != "a" ]]; then
       sleep 5
     fi
   done
-  exec {fd_proj}>"$LOCKS/$PROJETO-stack.lock"
+  exec {fd_proj}>"$TRAVA_PROJ"
   restante=$(( ESPERA - (SECONDS - inicio) )); (( restante > 0 )) || restante=1
   flock -w "$restante" "$fd_proj" || { log "trava do projeto ($PROJETO-stack) ocupada há ${ESPERA}s — abortando."; exit 75; }
 
@@ -69,7 +77,10 @@ if [[ "$NIVEL" != "a" ]]; then
     log "memória disponível $((disp_kb/1024)) MB < ${MEM_MIN_GB} GB; esperando…"
     sleep 10
   done
+  export SL_TRAVA_DONO="$BASHPID:$fd_proj"
   log "vaga $slot/$SLOTS da VM + trava $PROJETO-stack em $((SECONDS - inicio))s; memória livre $((disp_kb/1024)) MB"
+elif [[ "$NIVEL" != "a" ]]; then
+  log "reusando a vaga da VM e a trava $PROJETO-stack do runner pai"
 fi
 
 # 4. paralelismo pela carga da VM (E00-S38): SL_WORKERS = núcleos livres / 2, entre 1 e metade dos
