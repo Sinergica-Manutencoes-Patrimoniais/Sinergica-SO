@@ -31,7 +31,16 @@ credenciais, edge-runtime desligado.
 | chamado-1n | chamados-os + jornada `chamado-multiplas-os` | OS-02 (Chamado com escopo restante), OS-03 |
 | visita | visitas, capacidade-agenda | VIS-01, VIS-02, VIS-03 |
 | despesas | despesas-visita | DSP-01 |
+| origem-campo | origem-campo (triagem do Campo a conciliar; `VITE_SSO_TRIAGEM_CHAMADO_CAMPO_ENABLED` não está no `netlify.toml`) | AUV-02 |
 
 Abrir uma jornada aqui **não** é decisão de ativação em produção: é o "ambiente isolado" que o
 caderno pede para os casos Condicionais. Só a jornada `backlog` foi exercitada por E2E; as demais
 estão abertas, não provadas (ver MAPA.md).
+
+## Gates acrescentados na execução de 01/12/2026
+
+A geração varre só as pastas de tela. RPCs chamadas por adapters de `infrastructure/` ficaram de fora.
+Acrescentados à mão depois da execução do caderno: `pcm.sso_aprovacao_versao_esperada_gate` (plano: aprovar
+Plano) e `pcm.sso_reserva_criacao_visita_gate` (visita: criar Visita). Ainda faltam, para revisar o lote do
+levantamento, os gates de conferência e classificação (`conferencia_desabilitada`, `classificacao_desabilitada`).
+Relatório: `~/.orca/bots/devinho/reports/sinergica-caderno-fabricio-2026-12/execucao-local/relatorio.md`.

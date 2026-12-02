@@ -380,4 +380,8 @@ function criarDependenciasDoAmbiente(): DependenciasDoWebhookMeta {
 
 // Dependências lidas por requisição, nunca no import — testar este arquivo não deve exigir
 // SUPABASE_SERVICE_ROLE_KEY (mesmo padrão de atendimento-evolution-webhook).
-serve((req) => criarHandler(criarDependenciasDoAmbiente())(req));
+// Só serve quando é o ponto de entrada (no runtime). Importado por teste, não abre a porta 8000
+// (AddrInUse com outro deno de pé na VM); mesmo padrão de pcm-auvo-push e outras 7.
+if (import.meta.main) {
+  serve((req) => criarHandler(criarDependenciasDoAmbiente())(req));
+}

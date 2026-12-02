@@ -13,7 +13,8 @@
 //   opções: --base <ref> (padrão origin/main) · --sem-fetch · --listar (só mostra o que rodaria)
 import { spawn } from "node:child_process";
 import { availableParallelism } from "node:os";
-import { existsSync, globSync, readdirSync } from "node:fs";
+import { existsSync, globSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { arquivosDaBranch, buscarBase, existeRef, opcoesBase } from "./_git-base.mjs";
 import { binarioFixado, lerFixadas } from "./sl/ferramentas.mjs";
@@ -52,10 +53,13 @@ export const GATES = [
   ...DESIGN.map(([id, motivo]) => ({ id, script: `check-${id}.mjs`, quando: FRONT, motivo })),
   { id: "flags-declaradas", script: "check-flags-declaradas.mjs", quando: FRONT, motivo: "flag VITE_SSO_* no registro (E00-S28)" },
   { id: "revogacao-coberta", script: "check-revogacao-coberta.mjs", quando: /^supabase\/migrations\//, motivo: "policy com releitura ao vivo (E00-S27)" },
+  { id: "policy-readonly", script: "check-policy-readonly.mjs", quando: /^supabase\/migrations\//, motivo: "policy de leitura sem FOR SHARE/UPDATE (25006 em GET, E00-S43)" },
   { id: "lint-migrations", script: "lint-migrations.mjs", quando: MIGRATIONS, motivo: "DROP com reverso, POLICY com GRANT, Squawk" },
   { id: "api-dominio", script: "check-api-dominio-cinco-camadas.mjs", quando: /^supabase\/functions\/(pcm-api-dominio|_shared)\//, motivo: "API de domínio em 5 camadas (E01-S198)" },
   { id: "mcp-ferramentas", script: "check-mcp-ferramentas-controladas.mjs", quando: /^supabase\/functions\/(pcm-mcp|_shared)\//, motivo: "MCP sem acesso direto ao banco (E02-S43)" },
   { id: "validate-mermaid", script: "validate-mermaid.mjs", quando: MARKDOWN, motivo: "diagramas Mermaid válidos" },
+  { id: "serve-importado", script: "check-serve-importado.mjs", quando: /^supabase\/functions\//, motivo: "teste não abre a porta 8000 ao importar index.ts (E00-S44)" },
+  { id: "env-manifesto", script: "check-env-manifesto.mjs", quando: SEMPRE, motivo: "env das Edge Functions no manifesto; flags × netlify.toml × .env.example (E00-S42)" },
   { id: "edge-functions", script: "check-edge-functions.mjs", quando: SEMPRE, motivo: "função declarada no config.toml / invoke sem função (E00-S11)" },
   { id: "audit-esteira", script: "audit-esteira.mjs", quando: SEMPRE, motivo: "frontmatter, links, rastreio da esteira" },
   { id: "eval-spec", script: "eval-spec-fidelity.mjs", quando: SEMPRE, motivo: "fidelidade spec → implementação" },
@@ -69,13 +73,48 @@ const FUNCOES = /^(supabase\/functions\/|deno\.(json|jsonc|lock)$|\.tool-version
  * E00-S36 — `deno check` + `deno test` só das Edge Functions afetadas (classe 11: só rodava na CI).
  * `_shared`, `_template` ou config do deno mudou → todas. Retorna os alvos ou null (nada afetado).
  */
-export function alvosDeno(arquivos, { tudo = false } = {}) {
+export function alvosDeno(arquivos, { tudo = false, importadosDeFora = new Set() } = {}) {
+  // Arquivo de fora de supabase/functions que alguma função importa (ex.: apps/web/src/…/dominio.ts)
+  // também afeta as funções; sem saber quais, roda todas.
+  const deFora = arquivos.some((f) => importadosDeFora.has(f));
   const tocadas = arquivos.filter((f) => FUNCOES.test(f));
-  if (!tudo && tocadas.length === 0) return null;
-  const todas = tudo || tocadas.some((f) => /^(supabase\/functions\/(_shared|_template)\/|deno\.)/.test(f) || /^supabase\/functions\/[^/]+$/.test(f) || f === ".tool-versions");
+  if (!tudo && !deFora && tocadas.length === 0) return null;
+  const todas = tudo || deFora || tocadas.some((f) => /^(supabase\/functions\/(_shared|_template)\/|deno\.)/.test(f) || /^supabase\/functions\/[^/]+$/.test(f) || f === ".tool-versions");
   if (todas) return { check: ["supabase/functions/*/index.ts"], test: ["supabase/functions"] };
   const dirs = [...new Set(tocadas.map((f) => f.split("/")[2]))].sort();
   return { check: dirs.map((d) => `supabase/functions/${d}/index.ts`), test: dirs.map((d) => `supabase/functions/${d}`) };
+}
+
+/** Arquivos fora de supabase/functions importados por alguma Edge Function, transitivamente. */
+export function importsDeForaDasFuncoes(raiz = process.cwd()) {
+  const fora = new Set();
+  const importsDe = (p) => {
+    let codigo = "";
+    try {
+      codigo = readFileSync(p, "utf8");
+    } catch {
+      return [];
+    }
+    return [...codigo.matchAll(/\b(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)].map((m) => resolve(dirname(p), m[1]));
+  };
+  const pendentes = [];
+  const visitar = (dir) => {
+    for (const nome of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, nome.name);
+      if (nome.isDirectory()) {
+        if (nome.name !== "node_modules") visitar(p);
+      } else if (/\.(ts|mts|js|mjs)$/.test(nome.name)) pendentes.push(...importsDe(p));
+    }
+  };
+  visitar(join(raiz, "supabase/functions"));
+  while (pendentes.length) {
+    const abs = pendentes.pop();
+    const alvo = relative(raiz, abs);
+    if (alvo.startsWith("supabase/functions/") || alvo.startsWith("..") || fora.has(alvo)) continue;
+    fora.add(alvo);
+    pendentes.push(...importsDe(abs));
+  }
+  return fora;
 }
 
 const MUDA_TUDO = /^(scripts\/(gates-estaticos|_git-base)\.mjs|scripts\/sl\/ferramentas\.mjs|\.tool-versions|lefthook\.yml|package\.json)$/;
@@ -158,7 +197,7 @@ async function main() {
     );
     tarefas.push(() => executar("testes-dos-scripts", process.execPath, ["--test", ...testes], env));
   }
-  const deno = alvosDeno(arquivos, { tudo: forcarTudo });
+  const deno = alvosDeno(arquivos, { tudo: forcarTudo, importadosDeFora: importsDeForaDasFuncoes() });
   const avisos = [];
   if (deno) {
     const bin = binarioFixado("deno", lerFixadas());

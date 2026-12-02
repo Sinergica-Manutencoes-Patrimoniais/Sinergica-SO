@@ -203,6 +203,22 @@ Deno.test("criarChamadoAutomatico — E01-S99: cria Chamado origem=auvo_sync e r
   assertEquals(db.calls.some((c) => c.table === "chamados_eventos" && c.method === "insert"), true);
 });
 
+Deno.test("criarChamadoAutomatico — E02-S44: origem padrão auvo_sync; o Zé grava whatsapp", async () => {
+  const origemInserida = async (origem?: "auvo_sync" | "whatsapp") => {
+    const db = fakeDb({ chamadoNumero: "CH-0043", chamadoInseridoId: "chamado-2" });
+    await criarChamadoAutomatico(db as never, {
+      clienteId: "cliente-1",
+      titulo: "Vazamento",
+      systemUserId: "user-sistema-1",
+      ...(origem ? { origem } : {}),
+    });
+    const insert = db.calls.find((c) => c.table === "chamados" && c.method === "insert");
+    return (insert?.args[0] as { origem?: string } | undefined)?.origem;
+  };
+  assertEquals(await origemInserida(), "auvo_sync");
+  assertEquals(await origemInserida("whatsapp"), "whatsapp");
+});
+
 Deno.test("marcarChamadoAutomaticoComOs — fecha o ciclo (status + ordem_servico_id + evento)", async () => {
   const db = fakeDb({});
   await marcarChamadoAutomaticoComOs(db as never, "chamado-1", "00000000-0000-4000-8000-000000000001");

@@ -256,7 +256,7 @@ export function PreventivasWorkspace({
         .schema("pcm")
         .rpc("materializar_ocorrencias_preventivas", {
           p_plano_id: data.id,
-          p_ate: ate.toISOString().slice(0, 10),
+          p_ate: dataIsoLocal(ate), // E04-S14: dia civil local, não UTC
         });
       if (materializarErro) throw materializarErro;
       setNovo(false);

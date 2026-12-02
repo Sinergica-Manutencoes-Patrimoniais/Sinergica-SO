@@ -29,16 +29,11 @@ alwaysApply: false
 ## Stories em aberto por épico
 
 ### E00 — Shell & Infra
-_15 concluídas no histórico · maior ID usado: E00-S41_| ID | Título | Owner | Status | Spec |
+_15 concluídas no histórico · maior ID usado: E00-S44_| ID | Título | Owner | Status | Spec |
 |----|--------|-------|--------|------|
-| E00-S41 | Shift-left nível c enxuto e persistente: `sl e2e` sobre a pilha do caderno (`-x`, limites de container, snapshot pós-seed para reset rápido, cron desligado) | Claude (worker Orca, Devinho) | Na fila, depois da E00-S40 | — (chore, sem spec; fatia 7) |
-| E00-S40 | URL base por env + stub único das integrações (Auvo, Mercado Pago, Resend, OpenRouter, Meta), aceito só com Supabase local; `/__calls`, fixtures anonimizadas, testes de contrato (ADR-1711) | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec; fatia 8) |
-| E00-S39 | Testes do `apps/web` que falham só sob carga: converter os ~20 restantes (lista no PR da E00-S38) de `findBy*`/`waitFor` para `esperarElemento`/`esperarAte`; reproduzir com `taskset -c 0 vitest run <arquivos> --maxWorkers=5` (nunca com carga na VM inteira) | — (livre) | Proposta (2026-12-01) | — (chore, sem spec) |
-| E00-S38 | Shift-left: pre-push abaixo de 60 s — `tsc --incremental` com `.tsbuildinfo` em `~/.cache` (99 s → 15 s medido) + `vitest related` dos arquivos do push (23 s medido) no lugar do `turbo typecheck test` afetado (107–162 s); a bateria inteira vira o **selo** (`pnpm selo` = `ci:local`) obrigatório antes do ready. Cache do turbo sozinho não resolve (qualquer arquivo de `apps/web` invalida a tarefa inteira) | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec) |
-| E00-S37 | Shift-left nível b: Postgres local na imagem de produção, referência das migrations da `origin/main` em cache (incremental), merge sintético + só as migrations novas da branch, `check-acoes-sso`, `check-jornadas-flags` e pgTAP seletivo no pre-push | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec; relatório shift-left fatia 4) |
+| E00-S39 | Testes do `apps/web` que falham só sob carga: converter os ~20 restantes (lista no PR da E00-S38) de `findBy*`/`waitFor` para `esperarElemento`/`esperarAte`; reproduzir com `taskset -c 0 vitest run <arquivos> --maxWorkers=5` (nunca com carga na VM inteira) | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec) |
 | E00-S34 | Massa fictícia e pilha Supabase local do caderno de teste de negócio do Fabrício (01/12): seed por perfil, jornadas condicionais, simulador de retorno Auvo e mapa caso → dados → perfil | Claude (worker Orca, Devinho) | Em PR draft (2026-12-01) | — (chore, sem spec; `apps/web/e2e-infra/caderno/`) |
 | E00-S33 | react-router 8.3.0 → 8.5.1: fecha GHSA-2rq8-3rm6-2w8f e GHSA-qhgm-jj2j-75wj (high) e GHSA-mjj8-rxh9-q8f5 (moderate) do `pnpm audit --prod` | Claude (Devinho) | Em PR draft (2026-12-01) | — (chore, sem spec) |
-| E00-S32 | Atualizar os 43 testes E2E pendentes (desatualizados ou dependentes de produção), sem fixture de produção | Claude (worker Orca, Devinho) | Em andamento (2026-12-01), PRs por grupo — lista em `apps/web/e2e-infra/pendentes.ts` | [spec](../../specs/E00-S32-atualizar-specs-e2e-pendentes/spec.md) |
 | E00-S31 | E2E fora de produção — Supabase local, seed fictício e trava que recusa o project ref de produção (SEC-006) | Claude (Devinho) | Em PR draft (2026-11-27) | — (chore, sem spec; `apps/web/e2e-infra/README.md`) |
 | E00-S30 | Destrave do Financeiro e do Comercial — 72 travas de banco abertas e 85 flags declaradas | Claude (sessão Lucas) | Implementada (2026-11-25) — migration 1872, 74 asserções pgTAP. Autorização do Lucas em 25/11 | — (chore, sem spec) |
 | E00-S25 | Workflow enxuto — ROADMAP compacto, Spec Kit, gates só nos afetados | Claude (sessão Lucas) | Em andamento | [spec](../../specs/E00-S25-workflow-enxuto/spec.md) |
@@ -197,7 +192,7 @@ _75 concluídas no histórico · maior ID usado: E01-S209_
 | E01-S209 | Aviso "Avalie o atendimento" do Portal nunca dispara: gatilho `fn_portal_notificar_evento` (0143) compara `status_novo` com `concluida` em vez de `finalizado` | Claude (worker Devinho, 01/12) | Em PR draft — migration 1916, pgTAP 10 asserções; aviso único por OS | — |
 
 ### E02 — Atendimento · Zé
-_6 concluídas no histórico · maior ID usado: E02-S43_
+_6 concluídas no histórico · maior ID usado: E02-S44_
 
 | ID | Título | Owner | Status | Spec |
 |----|--------|-------|--------|------|
@@ -238,6 +233,7 @@ _6 concluídas no histórico · maior ID usado: E02-S43_
 | E02-S41 | Visão de conversa nova: workspace, fila com escopo, timeline tipada, contexto do cliente | — | Spec+design+plan+tasks escritos (2026-11-12). Tier arquitetural; design.md com 3 questões em aberto para o Lucas. Depende de S37 e S38 | [spec](../../specs/E02-S41-visao-de-conversa/spec.md) |
 | E02-S42 | Retirar a rota de prévia simulada `/preview-s41` do build de produção | — | Especificada — implementação não iniciada (2026-11-13) | [spec](../../specs/E02-S42-remover-preview-simulado/spec.md) |
 | E02-S43 | MCP controlado sobre a API de domínio | — | Especificada (2026-11-17) — BL 015, P2. **Bloqueada**: exige E01-S198 homologada. Substitui o design parado de E02-S30 | [spec](../../specs/E02-S43-mcp-controlado/spec.md) |
+| E02-S44 | Zé: erro do PostgREST legível na fila/log (não `[object Object]`), lead que falha deixa rastro na fila, Chamado do WhatsApp com origem `whatsapp` (achados da provisão do `ZE_SYSTEM_USER_ID`) | Claude (worker Devinho, 01/12) | Em PR — bug, sem spec | — |
 
 ### E03 — Comercial
 _7 concluídas no histórico · maior ID usado: E03-S14_

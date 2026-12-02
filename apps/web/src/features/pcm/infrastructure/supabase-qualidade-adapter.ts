@@ -1040,7 +1040,13 @@ export const supabaseQualidadeAdapter: QualidadeGateway = {
       "pcm-auvo-task-checklist",
       { body: { taskId: auvoTaskId } },
     );
-    if (tarefaAoVivoError) throw tarefaAoVivoError;
+    // E00-S32: o erro do SDK é genérico ("Edge Function returned a non-2xx status code"); o motivo
+    // real (tarefa inexistente, Auvo indisponível, sem permissão) vem no `detail` da função.
+    if (tarefaAoVivoError)
+      throw await erroDetalhado(
+        tarefaAoVivoError,
+        `Não foi possível consultar a tarefa ${auvoTaskId} no Auvo. Confira o ID e tente de novo.`,
+      );
 
     const { data: snapshot, error: snapshotError } = await supabase
       .schema("pcm")

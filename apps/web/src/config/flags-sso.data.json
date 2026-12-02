@@ -1294,6 +1294,12 @@
     "descricao": "Detalhe retorno parcial"
   },
   {
+    "nome": "VITE_SSO_DEVOLVER_DEMANDA_BACKLOG_ENABLED",
+    "padrao": false,
+    "jornada": "backlog",
+    "descricao": "Devolver ao Backlog o escopo do Chamado em Demanda"
+  },
+  {
     "nome": "VITE_SSO_DEVOLVER_OS_DEMANDA_ENABLED",
     "padrao": false,
     "jornada": "outra",

@@ -2,7 +2,7 @@ import { Skeleton } from "@sinergica/ui";
 import { AlertTriangle, ChevronDown, ChevronRight, PieChart, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { usePermissoes } from "../../../app/permissoes-context";
-import { formatarMesExtensoBr } from "../../../lib/data-br";
+import { competenciaLocalIso, formatarMesExtensoBr } from "../../../lib/data-br";
 import type { ClienteOpcao } from "../application/financeiro-gateway";
 import type { CustoOsItem } from "../application/financeiro-gateway";
 import { listarClientesOpcoes } from "../application/lancamentos";
@@ -32,7 +32,7 @@ interface ClienteAgregado {
 }
 
 function agregarPorCliente(itens: RentabilidadeMes[]): ClienteAgregado[] {
-  const mesCorrente = `${new Date().toISOString().slice(0, 8)}01`;
+  const mesCorrente = competenciaLocalIso();
   const porCliente = new Map<string, RentabilidadeMes[]>();
   for (const item of itens) {
     const lista = porCliente.get(item.clienteId) ?? [];

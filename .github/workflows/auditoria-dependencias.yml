@@ -1,0 +1,55 @@
+# E00-S44 — `pnpm audit` agendado. Advisory novo publicado num dia qualquer reprovava PR que não
+# mexeu em dependência (7 jobs vermelhos sem mudança de código). Agora: o PR só audita se o
+# pnpm-lock.yaml mudou (ci.yml) e este workflow audita a main todo dia. Com advisory high/critical,
+# abre (ou atualiza) UMA issue com o relatório, para virar story; sem advisory, fecha a issue aberta.
+name: Auditoria de dependências (diária)
+
+on:
+  schedule:
+    - cron: "0 9 * * *" # 06:00 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: auditoria-dependencias
+  cancel-in-progress: true
+
+jobs:
+  auditoria:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: pnpm audit --prod (high/critical)
+        id: audit
+        run: |
+          set +e
+          pnpm audit --prod --audit-level=high > /tmp/audit.txt 2>&1
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+          cat /tmp/audit.txt
+      - name: Abrir ou atualizar a issue do advisory
+        if: steps.audit.outputs.rc != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          titulo="pnpm audit: advisory high/critical em dependência de produção"
+          corpo=$(printf 'Auditoria diária (%s) encontrou advisory high/critical. Vire story (E00) e atualize a dependência.\n\n```\n%s\n```\n' "$(date -u +%F)" "$(tail -c 60000 /tmp/audit.txt)")
+          numero=$(gh issue list --state open --search "in:title \"$titulo\"" --json number --jq '.[0].number')
+          if [ -n "$numero" ]; then gh issue comment "$numero" --body "$corpo"; else gh issue create --title "$titulo" --body "$corpo"; fi
+          exit 1
+      - name: Fechar a issue se não há mais advisory
+        if: steps.audit.outputs.rc == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          titulo="pnpm audit: advisory high/critical em dependência de produção"
+          numero=$(gh issue list --state open --search "in:title \"$titulo\"" --json number --jq '.[0].number')
+          [ -z "$numero" ] || gh issue close "$numero" --comment "Auditoria de $(date -u +%F) sem advisory high/critical."

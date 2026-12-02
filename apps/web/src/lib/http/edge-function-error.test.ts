@@ -31,4 +31,19 @@ describe("erroDetalhado", () => {
     expect(erro).toBeInstanceOf(Error);
     expect(erro.message).toBe("algo deu errado");
   });
+
+  it("E00-S32: sem detail, troca a mensagem genérica do SDK pela mensagem padrão de quem chama", async () => {
+    const original = Object.assign(new Error("Edge Function returned a non-2xx status code"), {
+      context: new Response("<html>502</html>"),
+    });
+    const erro = await erroDetalhado(original, "Não foi possível consultar a tarefa 7 no Auvo.");
+    expect(erro.message).toBe("Não foi possível consultar a tarefa 7 no Auvo.");
+    expect(erro.cause).toBe(original);
+  });
+
+  it("E00-S32: com detail, o detail vence a mensagem padrão", async () => {
+    const contexto = new Response(JSON.stringify({ detail: "Tarefa não encontrada no Auvo" }));
+    const erro = await erroDetalhado({ message: "genérica", context: contexto }, "padrão");
+    expect(erro.message).toBe("Tarefa não encontrada no Auvo");
+  });
 });
