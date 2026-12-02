@@ -2,9 +2,20 @@ import { portalInformarMaterialSchema, portalListaMateriaisSchema } from "@siner
 import { z } from "zod";
 import { flagLigada } from "../../../config/flags-sso";
 import { supabase } from "../../../lib/supabase-client";
+import { itemMaterialPortalSchema } from "./supabase-portal-itens-materiais-adapter";
 
 const lista = portalListaMateriaisSchema;
-export type ListaPortal = z.infer<typeof lista>;
+const listaComItens = lista
+  .extend({
+    itens: z.array(itemMaterialPortalSchema).min(1).max(100).nullable().optional(),
+  })
+  .refine(
+    ({ linhas, itens }) =>
+      !itens ||
+      (itens.length === linhas.length &&
+        new Set(itens.map((item) => item.itemId)).size === itens.length),
+  );
+export type ListaPortal = z.infer<typeof listaComItens>;
 const pedidoSchema = portalInformarMaterialSchema;
 export type PedidoDisponibilidade = z.infer<typeof pedidoSchema>;
 export const validarPedidoDisponibilidade = (input: unknown) => pedidoSchema.parse(input);
@@ -41,18 +52,27 @@ export async function listarMateriaisPortal(
   userId?: string,
 ) {
   const mediada = flagLigada("VITE_SSO_MATERIAIS_ATUAIS_PORTAL_MEDIADOS_ENABLED");
-  if (mediada && !userId) throw new Error("Sessão necessária.");
+  const porItem = flagLigada("VITE_SSO_PORTAL_MATERIAIS_POR_ITEM_ENABLED");
+  if ((mediada || porItem) && !userId) throw new Error("Sessão necessária.");
   if (userId) await conferirSessaoMateriais(userId, signal);
   const parametros = { p_cliente_id: clienteId, p_os_id: osId, p_apos: apos };
-  let consulta = mediada
-    ? supabase
-        .schema("pcm")
-        .rpc("sso_portal_listar_materiais_mediada", { ...parametros, p_ator_id: userId })
-    : supabase.schema("pcm").rpc("sso_portal_listar_materiais", parametros);
+  let consulta = porItem
+    ? supabase.schema("pcm").rpc("sso_portal_listar_materiais_por_item", {
+        ...parametros,
+        p_ator_id: userId,
+      })
+    : mediada
+      ? supabase
+          .schema("pcm")
+          .rpc("sso_portal_listar_materiais_mediada", { ...parametros, p_ator_id: userId })
+      : supabase.schema("pcm").rpc("sso_portal_listar_materiais", parametros);
   if (signal) consulta = consulta.abortSignal(signal);
   const { data, error } = await consulta;
   if (error) throw error;
-  const resultado = z.array(lista).max(20).parse(data);
+  const resultado = z
+    .array(porItem ? listaComItens : lista)
+    .max(20)
+    .parse(data);
   let anterior = apos?.toLowerCase() ?? null;
   for (const item of resultado) {
     if (

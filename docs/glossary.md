@@ -12,6 +12,7 @@ alwaysApply: false
 | Termo | Definição | NÃO confundir com | Contexto (bounded context) |
 |-------|-----------|-------------------|----------------------------|
 | **Situação por item** | Condição operacional de uma linha da lista de materiais, derivada de informação de disponibilidade, conferência em campo, aquisição e encerramento. A lista resume a situação dos itens vigentes. | Situação da lista · despesa da Visita | PCM |
+| **Solicitação de fornecimento** | Pedido do Síndico para a Sinérgica fornecer o saldo de um item da lista publicada da OS. Registra a quantidade solicitada quando conhecida e fica disponível ao PCM na Central de Materiais. | Aquisição acumulada · conferência em campo | PCM · Área do Cliente |
 | **Quantidade adquirida** | Total acumulado obtido pela Sinérgica na unidade do item de material. Quando há quantidade requerida conhecida, o saldo é a diferença entre o requerido e o adquirido. | Quantidade conferida em campo · quantidade faturada | PCM |
 | **ABNT NBR 16747** | Norma brasileira de Inspeção Predial — define o processo, os campos e a classificação de anomalias de uma inspeção profissional. Base do modelo de inspeção do PCM (E01-S73). | PMOC (norma legal de AR condicionado) | PCM |
 | **Análise Microbiológica** | Laudo de laboratório acreditado (INMETRO) obrigatório a cada 6 meses pelo PMOC. Parâmetros: fungos ≤ 750 UFC/m³, relação I/E ≤ 1,5, coliformes = ausência. Resultado não-conforme exige ação imediata. | Inspeção técnica (visual, realizada pela Sinérgica) | PCM/PMOC |

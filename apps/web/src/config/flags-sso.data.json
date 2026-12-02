@@ -3148,6 +3148,13 @@
     "descricao": "Portal comunicacoes"
   },
   {
+    "nome": "VITE_SSO_PORTAL_MATERIAIS_POR_ITEM_ENABLED",
+    "padrao": false,
+    "jornada": "portal",
+    "gate": "pcm.sso_portal_materiais_por_item_gate",
+    "descricao": "Publicação, declaração e solicitação de fornecimento por item no Portal do Síndico."
+  },
+  {
     "nome": "VITE_SSO_PORTAL_MATERIAIS_ENABLED",
     "padrao": false,
     "jornada": "portal",

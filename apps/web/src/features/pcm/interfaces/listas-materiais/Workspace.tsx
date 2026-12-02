@@ -405,7 +405,7 @@ function Conteudo({ usuario, cliente, ordemServico, rascunho, onAlterarRascunho 
                 responsavel={lista.responsavel}
                 textoOriginal={lista.texto_original}
               >
-                {(adotada) => (
+                {(adotada, itens, revisao) => (
                   <>
                     {lista.estado === "concluida" || adotada ? (
                       <HistoricoVersoes
@@ -453,7 +453,8 @@ function Conteudo({ usuario, cliente, ordemServico, rascunho, onAlterarRascunho 
                           cliente={cliente}
                           ordemServico={ordemServico}
                           listaId={lista.id}
-                          revisao={lista.revisao}
+                          revisao={revisao ?? lista.revisao}
+                          itens={itens}
                         />
                         <VisibilidadePortal
                           usuario={usuario}

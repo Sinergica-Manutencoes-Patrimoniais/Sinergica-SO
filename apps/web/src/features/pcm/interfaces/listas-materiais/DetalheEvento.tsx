@@ -102,6 +102,7 @@ export function DetalheEvento({
       <div>
         <p>
           Itens: {evento.itens.map((item) => item.descricao).join(", ")}.
+          {evento.origem === "portal" && " Declaração do Cliente no Portal."}
           {evento.situacao && <> {situacoes[evento.situacao]}.</>}
           {evento.motivo && (
             <>
