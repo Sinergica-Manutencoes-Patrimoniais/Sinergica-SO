@@ -6,6 +6,7 @@ import { useCallback, useId, useState } from "react";
 import { useAuth } from "../../app/auth-context";
 import { flagLigada } from "../../config/flags-sso";
 import { dataIsoLocal } from "../../lib/data-br";
+import { numeroOsParaExibicao } from "../../lib/referencias";
 // E03-S06: o portal reusa a regra de expiração de proposta do Comercial,
 // mesmo padrão já estabelecido de `formatarTextoRelatorioCliente` (E01-S135, importado do PCM
 // logo abaixo) — o portal é o ponto de composição entre módulos, não os módulos entre si.
@@ -19,7 +20,7 @@ import { FilaComunicacoes } from "./components/FilaComunicacoes";
 import { MateriaisOsPortal } from "./components/MateriaisOsPortal";
 import { PendenciasOsPortal } from "./components/PendenciasOsPortal";
 import { PropostasOsPortal } from "./components/PropostasOsPortal";
-import { SituacaoOsPortal } from "./components/SituacaoOsPortal";
+import { SituacaoOsPortal, rotuloSituacaoOs } from "./components/SituacaoOsPortal";
 import { TimelineOsPortal } from "./components/TimelineOsPortal";
 import { VisitasOsPortal } from "./components/VisitasOsPortal";
 import { supabasePortalAdapter } from "./infrastructure/supabase-portal-adapter";
@@ -345,7 +346,7 @@ function OrdensServico({
           <div className="flex justify-between gap-3">
             <div>
               <h2 className="font-semibold">
-                {os.numero} · {os.titulo}
+                {numeroOsParaExibicao(os.numero)} · {os.titulo}
               </h2>
               <p className="text-body text-ink-3">
                 {os.categoria} · aberta em {dataPt(os.createdAt)}
@@ -354,13 +355,13 @@ function OrdensServico({
             {flagLigada("VITE_SSO_PORTAL_SITUACAO_OS_ENABLED") && user?.id ? (
               <SituacaoOsPortal userId={user.id} clienteId={data.cliente.id} osId={os.id} />
             ) : (
-              <Badge texto={os.status} />
+              <Badge texto={rotuloSituacaoOs(os.status)} />
             )}
           </div>
-          {user?.id && (
+          {user?.id && flagLigada("VITE_SSO_PORTAL_MATERIAIS_ENABLED") && (
             <MateriaisOsPortal userId={user.id} clienteId={data.cliente.id} osId={os.id} />
           )}
-          {user?.id && (
+          {user?.id && flagLigada("VITE_SSO_PORTAL_PROPOSTA_OS_ENABLED") && (
             <PropostasOsPortal
               userId={user.id}
               clienteId={data.cliente.id}
@@ -368,20 +369,22 @@ function OrdensServico({
               clienteNome={data.cliente.nome}
             />
           )}
-          {user?.id && (
+          {user?.id && flagLigada("VITE_SSO_PORTAL_COBRANCA_OS_ENABLED") && (
             <CobrancasOsPortal userId={user.id} clienteId={data.cliente.id} osId={os.id} />
           )}
-          {user?.id && (
+          {user?.id && flagLigada("VITE_SSO_PORTAL_TIMELINE_OS_ENABLED") && (
             <TimelineOsPortal userId={user.id} clienteId={data.cliente.id} osId={os.id} />
           )}
-          {user?.id && <AnexosOsPortal userId={user.id} clienteId={data.cliente.id} osId={os.id} />}
-          {user?.id && (
+          {user?.id && flagLigada("VITE_SSO_PORTAL_ANEXOS_OS_ENABLED") && (
+            <AnexosOsPortal userId={user.id} clienteId={data.cliente.id} osId={os.id} />
+          )}
+          {user?.id && flagLigada("VITE_SSO_PORTAL_ANEXOS_PROPRIOS_ENABLED") && (
             <AnexosPropriosOs userId={user.id} clienteId={data.cliente.id} osId={os.id} />
           )}
-          {user?.id && (
+          {user?.id && flagLigada("VITE_SSO_PORTAL_VISITAS_ENABLED") && (
             <VisitasOsPortal userId={user.id} clienteId={data.cliente.id} osId={os.id} />
           )}
-          {user?.id && (
+          {user?.id && flagLigada("VITE_SSO_PORTAL_PENDENCIAS_ENABLED") && (
             <PendenciasOsPortal userId={user.id} clienteId={data.cliente.id} osId={os.id} />
           )}
           {data.osNotas.some((item) => item.referenciaId === os.id) && (
@@ -406,7 +409,7 @@ function OrdensServico({
             />
             <input
               type="file"
-              aria-label={`Anexo do Chamado ${os.numero}`}
+              aria-label={`Anexo do Chamado ${numeroOsParaExibicao(os.numero)}`}
               accept="image/jpeg,image/png,application/pdf"
               onChange={(e) => setArquivos((v) => ({ ...v, [os.id]: e.target.files?.[0] }))}
               className="max-w-52 text-caption"
@@ -633,7 +636,7 @@ function Orcamentos({
           <div className="flex justify-between">
             <div>
               <h2 className="font-semibold">
-                {o.numero} · {o.titulo}
+                {numeroOsParaExibicao(o.numero)} · {o.titulo}
               </h2>
               <p className="text-body text-ink-3">
                 Validade: {o.validoAte ? dataPt(o.validoAte) : "não informada"}
@@ -641,7 +644,7 @@ function Orcamentos({
             </div>
             <div className="text-right">
               <p className="font-semibold">{reais(o.valorCentavos)}</p>
-              <Badge texto={o.status} />
+              <Badge texto={rotuloSituacaoOs(o.status)} />
             </div>
           </div>
           {o.itens.length > 0 && (

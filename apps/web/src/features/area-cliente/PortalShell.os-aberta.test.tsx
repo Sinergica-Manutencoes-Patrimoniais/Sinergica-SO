@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ carregar: vi.fn() }));
@@ -30,7 +30,8 @@ const os = (id: string, status: string) => ({
 // cancelada (status reais do sistema) ficam de fora, mesmo presentes na lista.
 it("OS em andamento = só a aberta; finalizada e cancelada não entram", async () => {
   mocks.carregar.mockResolvedValue({
-    cliente: { nome: "Condomínio" },
+    cliente: { id: "cliente", nome: "Condomínio" },
+    osNotas: [],
     notificacoes: [],
     visitas: [],
     os: [os("OS-1", "solicitacao"), os("OS-2", "finalizado"), os("OS-3", "cancelado")],
@@ -53,4 +54,10 @@ it("OS em andamento = só a aberta; finalizada e cancelada não entram", async (
   const titulo = await screen.findByText("OS em andamento");
   expect(titulo.parentElement?.textContent).toContain("1");
   expect(titulo.parentElement?.textContent).not.toContain("3");
+
+  fireEvent.click(screen.getByRole("button", { name: "Ordens de serviço" }));
+  expect(screen.getByText("Solicitação")).toBeTruthy();
+  expect(screen.getByText("Marcada finalizada")).toBeTruthy();
+  expect(screen.getByText("Cancelada")).toBeTruthy();
+  expect(screen.queryByText(/Este recurso existe/)).toBeNull();
 });
