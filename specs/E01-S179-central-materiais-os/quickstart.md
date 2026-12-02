@@ -77,3 +77,5 @@ No MAT-01, o Síndico declara um item que já tem conferência em campo. O Porta
 O pgTAP `E01-S179_portal_materiais_por_item.test.sql` cobre as mesmas transições no banco, incluindo retirada da publicação, item aposentado, replay, lista geral, vínculo revogado e gate fechado. Execute na pilha de teste com os gates novos em seus valores iniciais.
 
 Em 02/12/2026, o reteste usou uma pilha isolada do script do Caderno, com a migration 1944, P-12 ativo e perfis fictícios. O pgTAP do Portal e o da Central passaram em 106 asserções. O Playwright passou no login e em MAT-01 e MAT-02. O Portal exibiu a declaração e a conferência de campo do pincel, sem mudar o rolo. O PCM recebeu a solicitação de 11 anéis e registrou 10 adquiridos. O Síndico A viu saldo 1 e o Síndico B consultou a própria OS. As flags e os gates da jornada foram abertos somente nessa pilha.
+
+O PR #219 levou a main à migration 1944. A migration do Portal recebeu o número 1945 com o mesmo SQL exercitado no reteste.

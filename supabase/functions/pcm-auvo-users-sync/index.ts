@@ -20,7 +20,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { getSupabaseServiceKey, HttpError, requireServiceRole } from "../_shared/auth.ts";
-import { AuvoApiError, auvoGet } from "../_shared/auvo/client.ts";
+import { AuvoApiError, auvoConfigurado, auvoGet } from "../_shared/auvo/client.ts";
 import { auvoPaginate, DEFAULT_PAGE_SIZE } from "../_shared/auvo/paginate.ts";
 
 const FN = "pcm-auvo-users-sync";
@@ -73,6 +73,10 @@ serve(async (req) => {
 
     // 1) Auth — chamada interna sistema→sistema (cron ou invocação manual autenticada), nunca frontend.
     requireServiceRole(req);
+
+    if (!auvoConfigurado()) {
+      return json(200, { estado: "desabilitado", motivo: "credenciais_auvo_ausentes" }, cors);
+    }
 
     const url = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceKey = getSupabaseServiceKey();

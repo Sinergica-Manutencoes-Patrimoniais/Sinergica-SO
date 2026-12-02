@@ -5,7 +5,7 @@
 //   deno test supabase/functions/_shared/auvo/client.test.ts --allow-env
 
 import { assertEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { AuvoApiError, auvoDelete, auvoPatch } from "./client.ts";
+import { AuvoApiError, auvoConfigurado, auvoDelete, auvoPatch } from "./client.ts";
 
 /** Instala um `Deno.env.get` fake para as credenciais exigidas pelo login, e devolve uma função
  * de restauração — evita vazar mock entre testes. */
@@ -48,6 +48,21 @@ function withFetch(handler: (req: Request, callIndex: number) => Response): () =
 }
 
 const ENV = { AUVO_API_KEY: "fake-key", AUVO_USER_TOKEN: "fake-token" };
+
+Deno.test("auvoConfigurado exige as duas credenciais do Auvo", () => {
+  for (const [vars, esperado] of [
+    [ENV, true],
+    [{ ...ENV, AUVO_API_KEY: "" }, false],
+    [{ ...ENV, AUVO_USER_TOKEN: " " }, false],
+  ] as const) {
+    const restoreEnv = withEnv(vars);
+    try {
+      assertEquals(auvoConfigurado(), esperado);
+    } finally {
+      restoreEnv();
+    }
+  }
+});
 
 Deno.test("auvoPatch — envia método PATCH com corpo e devolve o JSON de resposta", async () => {
   const restoreEnv = withEnv(ENV);

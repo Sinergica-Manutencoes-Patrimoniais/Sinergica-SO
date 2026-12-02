@@ -76,14 +76,24 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function lerCredenciaisAuvo(): { apiKey: string; userToken: string } | null {
+  const apiKey = Deno.env.get("AUVO_API_KEY");
+  const userToken = Deno.env.get("AUVO_USER_TOKEN");
+  return apiKey?.trim() && userToken?.trim() ? { apiKey, userToken } : null;
+}
+
+export function auvoConfigurado(): boolean {
+  return lerCredenciaisAuvo() !== null;
+}
+
 /** Faz login no Auvo. Lança AuvoApiError se as credenciais estiverem ausentes ou a chamada falhar. */
 async function login(): Promise<string> {
-  const apiKey = Deno.env.get("AUVO_API_KEY") ?? "";
-  const userToken = Deno.env.get("AUVO_USER_TOKEN") ?? "";
-  if (!apiKey || !userToken) {
+  const credenciais = lerCredenciaisAuvo();
+  if (!credenciais) {
     throw new AuvoApiError(500, "AUVO_API_KEY/AUVO_USER_TOKEN ausentes no ambiente da Edge Function");
   }
 
+  const { apiKey, userToken } = credenciais;
   const url = `${urlBaseIntegracao("auvo")}/login?apiKey=${encodeURIComponent(apiKey)}&apiToken=${encodeURIComponent(userToken)}`;
   const res = await fetch(url, { method: "GET" });
   const requestId = res.headers.get("X-Request-Id");

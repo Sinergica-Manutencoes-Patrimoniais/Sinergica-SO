@@ -18,7 +18,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { getSupabaseServiceKey, HttpError, requireServiceRole } from "../_shared/auth.ts";
-import { AuvoApiError, auvoGet, buildParamFilter } from "../_shared/auvo/client.ts";
+import { AuvoApiError, auvoConfigurado, auvoGet, buildParamFilter } from "../_shared/auvo/client.ts";
 import { auvoNaiveToUtc } from "../_shared/auvo/datetime.ts";
 import { auvoPaginate, DEFAULT_PAGE_SIZE } from "../_shared/auvo/paginate.ts";
 import { capturarEnvelopeCampo, resolverEnvelopeCampo } from "../_shared/auvo/captura-inbox.ts";
@@ -165,6 +165,16 @@ if (import.meta.main) serve(async (req) => {
     // Auth — chamada interna sistema→sistema (cron ou invocação manual autenticada), nunca frontend.
     requireServiceRole(req);
 
+    if (!auvoConfigurado()) {
+      return json(200, { estado: "desabilitado", motivo: "credenciais_auvo_ausentes" }, cors);
+    }
+
+    const inboxExclusiva = Deno.env.get("SSO_ORIGEM_CAMPO_INBOX_EXCLUSIVA_ENABLED") === "true";
+    const capturaHabilitada = Deno.env.get("SSO_CAPTURA_INBOX_CAMPO_POLLING_ENABLED") === "true";
+    if (inboxExclusiva && !capturaHabilitada) {
+      return json(200, { estado: "desabilitado", motivo: "captura_de_origem_desabilitada" }, cors);
+    }
+
     const url = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceKey = getSupabaseServiceKey();
     if (!url || !serviceKey) throw new HttpError(500, "Ambiente Supabase incompleto");
@@ -194,9 +204,6 @@ if (import.meta.main) serve(async (req) => {
 
     // Pagina TODAS as páginas de `GET /tasks` (se qualquer página falhar, propaga → catch →
     // nenhuma escrita no banco, mesma guarda de `pcm-auvo-customers-import`).
-    const inboxExclusiva = Deno.env.get("SSO_ORIGEM_CAMPO_INBOX_EXCLUSIVA_ENABLED") === "true";
-    const capturaHabilitada = Deno.env.get("SSO_CAPTURA_INBOX_CAMPO_POLLING_ENABLED") === "true";
-    if (inboxExclusiva && !capturaHabilitada) throw new HttpError(503, "Captura de origem indisponível");
     const tarefas = await auvoPaginate<AuvoTask>(
       (pageNumber, pageSize) =>
         auvoGet<AuvoTasksResponse>(

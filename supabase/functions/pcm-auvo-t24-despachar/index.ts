@@ -13,7 +13,7 @@
 // mora aqui — se houver divergência de comportamento, ela está nos módulos compartilhados.
 //
 // TRÊS TRAVAS INDEPENDENTES, TODAS FECHADAS POR PADRÃO
-//   1. `SSO_T24_DESPACHAR_ENABLED` — a função responde 503 enquanto não for "true".
+//   1. `SSO_T24_DESPACHAR_ENABLED` — a função responde 200 com estado desabilitado enquanto não for "true".
 //   2. `SSO_T24_CONTRATO_APROVADO_SHA256` — impressão digital do contrato de campos do Auvo.
 //      Sem ela conferindo, `contratoComprovado()` devolve false e a orquestração recusa com
 //      `contrato_nao_comprovado` ANTES de qualquer efeito remoto. É a trava que atende ao
@@ -27,7 +27,8 @@
 // O agendamento vive na migration 1844 (`pcm.fn_invoke_t24_despachar` + `pg_cron`), no mesmo
 // padrão de `fn_invoke_auvo_pull` (0037): sem os secrets do Vault, o cron é no-op silencioso.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { getSupabaseServiceKey } from "../_shared/auth.ts";
+import { getSupabaseServiceKey, requireServiceRole } from "../_shared/auth.ts";
+import { auvoConfigurado } from "../_shared/auvo/client.ts";
 import { criarComposicaoHttpT24 } from "../_shared/auvo/composicao-http-t24.ts";
 import { criarLeitorIdentidadeHttpT24 } from "../_shared/auvo/leitor-identidade-http-t24.ts";
 import type { ContratoLeituraT24 } from "../_shared/auvo/fornecedor-t24.ts";
@@ -93,8 +94,25 @@ const desembrulhar = (resposta: unknown): unknown => {
 
 Deno.serve(async (req) => {
   const habilitado = () => Deno.env.get("SSO_T24_DESPACHAR_ENABLED") === "true";
-  if (!habilitado()) return indisponivel();
   try {
+    const motivo = !habilitado()
+      ? "despacho_t24_desabilitado"
+      : !auvoConfigurado() ? "credenciais_auvo_ausentes" : null;
+    if (motivo) {
+      if (req.method !== "POST") {
+        return Response.json({ erro: "metodo_nao_permitido" }, { status: 405 });
+      }
+      try {
+        requireServiceRole(req);
+      } catch {
+        return Response.json({ erro: "nao_autorizado" }, { status: 403 });
+      }
+      return Response.json(
+        { estado: "desabilitado", motivo },
+        { headers: { "cache-control": "no-store" } },
+      );
+    }
+
     const url = Deno.env.get("SUPABASE_URL") ?? "";
     if (!url) throw new Error("Configuração indisponível.");
     const banco = createClient(url, getSupabaseServiceKey(), {
