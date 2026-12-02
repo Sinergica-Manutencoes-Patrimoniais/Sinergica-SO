@@ -77,6 +77,7 @@ function EncerrarChamadoConferidoInterno({
       }),
       cache.invalidateQueries({ queryKey: ["aptidao-chamado", usuario, cliente, chamado] }),
       cache.invalidateQueries({ queryKey: ["aptidao-chamado-itens", usuario, cliente, chamado] }),
+      cache.invalidateQueries({ queryKey: ["reabrir-chamado", usuario, cliente, chamado] }),
     ]);
   }
   const envio = useMutation({

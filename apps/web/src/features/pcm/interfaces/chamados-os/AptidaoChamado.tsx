@@ -54,19 +54,15 @@ export function AptidaoChamado({
       if (antes.error || antes.data.user?.id !== usuario || signal.aborted)
         throw new Error("Sessão alterada.");
       const requisicao = diagnosticoDevolvida
-        ? supabase
-            .schema("pcm")
-            .rpc("sso_diagnosticar_aptidao_continuacao_devolvida", {
-              p_ator_id: usuario,
-              p_cliente_id: cliente,
-              p_chamado_id: chamado,
-            })
-        : supabase
-            .schema("pcm")
-            .rpc("sso_diagnosticar_aptidao_chamado", {
-              p_cliente_id: cliente,
-              p_chamado_id: chamado,
-            });
+        ? supabase.schema("pcm").rpc("sso_diagnosticar_aptidao_continuacao_devolvida", {
+            p_ator_id: usuario,
+            p_cliente_id: cliente,
+            p_chamado_id: chamado,
+          })
+        : supabase.schema("pcm").rpc("sso_diagnosticar_aptidao_chamado", {
+            p_cliente_id: cliente,
+            p_chamado_id: chamado,
+          });
       const { data, error } = await requisicao.abortSignal(signal);
       if (error) throw error;
       const resultado = diagnosticoSchema.parse(data);
@@ -132,11 +128,13 @@ export function AptidaoChamado({
       {acessoConfirmado && resumo.data && (
         <p>
           Revisão {resumo.data.revision} ·{" "}
-          {flagLigada("VITE_SSO_CONTINUACAO_DEVOLVIDA_ENABLED") && !diagnosticoDevolvida
-            ? "aptidão indeterminada: diagnóstico de continuidade indisponível"
-            : resumo.data.aptoIndicativo
-              ? "apto indicativo"
-              : "pendências ou dados ausentes"}{" "}
+          {resumo.data.encerrado
+            ? "Chamado encerrado"
+            : flagLigada("VITE_SSO_CONTINUACAO_DEVOLVIDA_ENABLED") && !diagnosticoDevolvida
+              ? "aptidão indeterminada: diagnóstico de continuidade indisponível"
+              : resumo.data.aptoIndicativo
+                ? "apto indicativo"
+                : "pendências ou dados ausentes"}{" "}
           · composição {resumo.data.composicaoCompleta ? "completa" : "não declarada"} · parcelas{" "}
           {String(resumo.data.parcelas)}, pendentes/inconsistentes{" "}
           {String(resumo.data.parcelasPendentesOuInconsistentes)} · continuações pendentes{" "}
