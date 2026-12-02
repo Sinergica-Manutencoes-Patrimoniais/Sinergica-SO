@@ -1,4 +1,4 @@
--- E00-S46_escopo_cliente_chamado_os.test.sql — pgTAP da F1 (ADR-1713, migration 1931).
+-- E00-S46_escopo_cliente_chamado_os.test.sql — pgTAP da F1 (ADR-1713, migration 1932).
 -- Reproduz o ADM-01 do caderno: Gestor (supervisor, pcm:escrita) com concessão só no Cliente A
 -- não vê o Cliente B nem nada dele, não cria Chamado/OS no B e não move linha do A para o B.
 -- Positivo e negativo por tabela; gate desligado = comportamento antigo; revogação imediata.

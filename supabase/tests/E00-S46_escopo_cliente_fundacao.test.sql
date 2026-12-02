@@ -1,4 +1,4 @@
--- E00-S46_escopo_cliente_fundacao.test.sql — pgTAP da F0 (ADR-1713, migration 1930).
+-- E00-S46_escopo_cliente_fundacao.test.sql — pgTAP da F0 (ADR-1713, migration 1931).
 -- Regra de concessão do escopo por Cliente: positivo e negativo para cada origem (papel global,
 -- concessão individual, por perfil, global por cliente_id nulo, síndico), gate, revogação
 -- imediata, papel do JWT divergente, guarda das RPCs e relatório de impacto.

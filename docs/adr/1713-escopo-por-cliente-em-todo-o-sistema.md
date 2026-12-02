@@ -6,7 +6,7 @@ alwaysApply: false
 
 # ADR-1713 — Escopo por Cliente em todo o sistema (P-12)
 
-**Status:** decidida (01/12/2026) — desenho aprovado pelo coordenador; perguntas 1–5 respondidas (técnicas pelo coordenador, de negócio pelo dono; ver *Decisões*). Story: E00-S46. Implementação: F0 (migration 1930) e F1 (migration 1931).
+**Status:** decidida (01/12/2026) — desenho aprovado pelo coordenador; perguntas 1–5 respondidas (técnicas pelo coordenador, de negócio pelo dono; ver *Decisões*). Story: E00-S46. Implementação: F0 (migration 1931) e F1 (migration 1932).
 Não edita ADR-0029 nem ADR-1676: complementa (o que lá vale para a *ação mediada* passa a valer
 também para *ver e escrever* o dado do Cliente).
 
@@ -211,7 +211,7 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
 
 ## Revisão adversarial do #192 (02/12/2026)
 
-- **MÉDIO-1 (corrigido na 1931):** filhas com `cliente_id` próprio e pai Chamado/OS (`os_notas`,
+- **MÉDIO-1 (corrigido na 1932):** filhas com `cliente_id` próprio e pai Chamado/OS (`os_notas`,
   `chamados_interacoes`, `requisicoes_servico`, `sso_devolucoes_os_demanda`) conferiam só o
   `cliente_id` da linha. Um Gestor com escopo no A gravava nota na OS do B declarando
   `cliente_id = A`. A restritiva passou a exigir também `exists` no pai **com o mesmo Cliente**
