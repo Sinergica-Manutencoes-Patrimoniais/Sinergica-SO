@@ -1,0 +1,33 @@
+[
+  {
+    "perguntaId": "p1",
+    "questionId": 90101,
+    "questionDescription": "Aperto dos bornes",
+    "reply": "OK",
+    "resultado": "ok"
+  },
+  {
+    "perguntaId": "p2",
+    "questionId": 90102,
+    "questionDescription": "Identificação ausente no QD-01",
+    "reply": "Não OK",
+    "resultado": "nao_ok",
+    "observacao": "QD-01 sem identificação dos circuitos"
+  },
+  {
+    "perguntaId": "p3",
+    "questionId": 90103,
+    "questionDescription": "Verificação opcional",
+    "reply": "Não aplicável",
+    "resultado": "nao_aplicavel",
+    "observacao": "Item ausente no quadro inspecionado"
+  },
+  {
+    "perguntaId": "p4",
+    "questionId": 90104,
+    "questionDescription": "Limpeza do filtro",
+    "reply": "Corrigido",
+    "resultado": "corrigido",
+    "observacao": "Filtro limpo em campo"
+  }
+]

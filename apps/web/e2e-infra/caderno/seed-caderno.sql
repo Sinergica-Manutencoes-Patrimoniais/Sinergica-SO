@@ -122,7 +122,9 @@ end $f$;
 
 -- Cadeia preventiva fictícia (mesmo desenho de seed-backlog-e2e.sql / E01-S193): plano aprovado →
 -- rotina no sistema → ocorrência → retorno com respostas Não OK → Pendências técnicas.
-create function pg_temp.cadeia_pendencias(p_cliente uuid, p_sistema uuid, p_perguntas text[], p_semente integer)
+create function pg_temp.cadeia_pendencias(
+  p_cliente uuid, p_sistema uuid, p_perguntas text[], p_semente integer, p_tarefa_campo bigint default null
+)
 returns uuid language plpgsql as $f$
 declare
   ator constant uuid := 'cade0000-0000-4000-8000-000000000001';
@@ -130,18 +132,24 @@ declare
   pla uuid := gen_random_uuid(); ver uuid := gen_random_uuid(); rot uuid := gen_random_uuid();
   rlog uuid := gen_random_uuid(); leg uuid := gen_random_uuid(); oco uuid := gen_random_uuid();
   prep uuid := gen_random_uuid(); cic uuid := gen_random_uuid(); os uuid := gen_random_uuid();
-  ret uuid := gen_random_uuid(); resp uuid; perguntas jsonb; i integer;
+  ret uuid := gen_random_uuid(); resp uuid; perguntas jsonb;
+  contratos_perguntas jsonb; contratos_evidencias jsonb; i integer;
   auvo_base integer := 1990000000 + p_semente * 10;
 begin
-  select jsonb_agg(jsonb_build_object('id', 'p' || n, 'texto', t) order by n)
-    into perguntas from unnest(p_perguntas) with ordinality as x(t, n);
+  select jsonb_agg(jsonb_build_object('id', 'p' || n, 'texto', t) order by n),
+         jsonb_agg(jsonb_build_object('rotinaId', rot, 'questionarioId', qst, 'perguntaId', 'p' || n, 'obrigatoria', true) order by n),
+         jsonb_agg(jsonb_build_object('rotinaId', rot, 'questionarioId', qst, 'perguntaId', 'p' || n, 'exigida', n = 2) order by n)
+    into perguntas, contratos_perguntas, contratos_evidencias
+    from unnest(p_perguntas) with ordinality as x(t, n);
   insert into pcm.questionarios(id, auvo_id, nome, ativo) values (qst, auvo_base, 'Inspeção de quadro (Caderno)', true);
   insert into pcm.tipos_tarefa(id, nome, auvo_id, created_by, updated_by) values (tip, 'Preventiva (Caderno)', auvo_base + 1, ator, ator);
   insert into pcm.planos_manutencao(id, cliente_id, nome, created_by) values (pla, p_cliente, 'Plano aprovado fictício (Caderno)', ator);
   insert into pcm.plano_versoes(id, plano_id, numero, estado, snapshot, created_by) values (ver, pla, 1, 'aprovado',
     jsonb_build_object('rotinas', jsonb_build_array(jsonb_build_object(
-      'id', rot, 'rotina_logica_id', rlog, 'alvo_tipo', 'sistema', 'sistema_id', p_sistema, 'questionario_id', qst,
-      'questionario', jsonb_build_object('id', qst, 'perguntas', perguntas)))), ator);
+      'id', rot, 'rotina_logica_id', rlog, 'alvo_tipo', 'sistema', 'sistema_id', p_sistema,
+      'modo', 'calendario', 'questionario_id', qst,
+      'questionario', jsonb_build_object('id', qst, 'perguntas', perguntas))),
+      'contratos_perguntas', contratos_perguntas, 'contratos_evidencias', contratos_evidencias), ator);
   insert into pcm.rotinas_manutencao(id, rotina_logica_id, plano_id, versao_id, nome, alvo_tipo, sistema_id, modo, created_by)
     values (rot, rlog, pla, ver, 'Inspeção mensal do quadro (Caderno)', 'sistema', p_sistema, 'calendario', ator);
   insert into pcm.planos_preventivos(id, cliente_id, sistema_id, questionario_id, tipo_tarefa_id, nome, primeira_data, intervalo_unidade, intervalo_n, created_by)
@@ -152,6 +160,14 @@ begin
     values (prep, pla, ver, rot, rlog, 'sistema', p_sistema, 0, current_date, 0, 0, ator);
   insert into pcm.ciclos_rotina_identidades(id, rotina_logica_id, alvo_tipo, alvo_id, created_by) values (cic, rlog, 'sistema', p_sistema, ator);
   insert into pcm.ocorrencias_rotina_vinculos(ocorrencia_preparada_id, ciclo_id, ocorrencia_legada_id, created_by) values (prep, cic, oco, ator);
+  if p_tarefa_campo is not null then
+    -- PLN-02: OS legada sem Chamado, sem retorno e sem achado pré-gravados.
+    insert into pcm.ordens_servico(id, client_id, numero, titulo, categoria, status, prioridade, origem,
+      created_by, updated_at, ocorrencia_preventiva_id, auvo_task_id)
+      values (os, p_cliente, 'CAD-PREV-' || p_semente, 'Preventiva em execução do QD-01 (Caderno)', 'preventiva',
+        'em_execucao', 'media', 'manual', ator, now(), oco, p_tarefa_campo);
+    return os;
+  end if;
   insert into pcm.ordens_servico(id, client_id, numero, titulo, categoria, status, prioridade, origem, created_by, ocorrencia_preventiva_id)
     values (os, p_cliente, 'CAD-PREV-' || p_semente, 'Preventiva executada com Não OK (Caderno)', 'corretiva', 'finalizado', 'media', 'manual', ator, oco);
   insert into pcm.retorno_os_preparado(id, cliente_id, os_id, versao_id, rotina_id, chave_evento, origem)
@@ -226,6 +242,8 @@ select pg_temp.conceder('cade0000-0000-4000-8000-000000000005', array['faturavel
 select pg_temp.conceder('cade0000-0000-4000-8000-000000000006', array['orcamento.emitir','orcamento.operacional.ler','orcamento.dispensar','custo.ler'], 'cade0000-0000-4000-8000-00000000c00a');
 -- O administrador (superadmin) recebe as mesmas do Gestor no A: papel não basta nas RPCs mediadas.
 select pg_temp.conceder('cade0000-0000-4000-8000-000000000001', array(select codigo from config.sso_acoes), 'cade0000-0000-4000-8000-00000000c00a');
+-- PLN-02: a triagem global fica com o administrador de teste.
+select pg_temp.conceder('cade0000-0000-4000-8000-000000000001', array['integracao.reconciliar'], null);
 
 -- ---------------------------------------------------------------------------------------------
 -- 4) Estrutura do Cliente A (EST-01/EST-02, INS-01, BKL-01)
@@ -251,6 +269,11 @@ from (values
   ('cade0000-0000-4000-8000-0000000d0003'::uuid, 'cade0000-0000-4000-8000-0000000b0004'::uuid, 'VRF Torre A', 'VRF-TRA', 'Climatização', 'Sistema VRF: 1 condensadora e 2 evaporadoras (fictício)'),
   ('cade0000-0000-4000-8000-0000000d0004'::uuid, 'cade0000-0000-4000-8000-0000000b0003'::uuid, 'Bombas de recalque', 'BOM-TRA', null, 'Conjunto de bombas da Casa de Bombas (fictício)')
 ) v(id, local_id, nome, codigo, cat, descr);
+
+-- EST-02/AUV-01: correspondências da fixture /v2/equipments do stub local.
+update pcm.sistemas
+set auvo_equipment_id = case codigo when 'QD-01' then 990300001 when 'EXT-TRA' then 990300002 end
+where id in ('cade0000-0000-4000-8000-0000000d0001', 'cade0000-0000-4000-8000-0000000d0002');
 
 insert into pcm.equipamentos (id, client_id, area_id, local_id, nome, identificador, tipo, categoria_id, created_by)
 select v.id, 'cade0000-0000-4000-8000-00000000c00a', 'cade0000-0000-4000-8000-0000000a0001', v.local_id, v.nome, v.ident, 'equipamento',
@@ -318,6 +341,8 @@ select pg_temp.cadeia_pendencias('cade0000-0000-4000-8000-00000000c00a', 'cade00
   'Identificação dos circuitos ilegível', 'Aterramento sem continuidade'], 1);
 select pg_temp.cadeia_pendencias('cade0000-0000-4000-8000-00000000c00b', 'cade0000-0000-4000-8000-0000000d000b',
   array['Pendência do Cliente B (não deve aparecer no A)'], 2);
+select pg_temp.cadeia_pendencias('cade0000-0000-4000-8000-00000000c00a', 'cade0000-0000-4000-8000-0000000d0001',
+  array['Aperto dos bornes', 'Identificação ausente no QD-01', 'Verificação opcional', 'Limpeza do filtro'], 3, 990200003);
 
 -- ---------------------------------------------------------------------------------------------
 -- 7) Técnicos fictícios (sem Auvo real: auvo_user_id fictício só para o simulador de retorno)
@@ -356,6 +381,12 @@ select pg_temp.chamado_os('cade0000-0000-4000-8000-0000000c1011', 'cade0000-0000
 select pg_temp.chamado_os('cade0000-0000-4000-8000-0000000c1012', 'cade0000-0000-4000-8000-000000051012', 'cade0000-0000-4000-8000-00000000c00a',
   'Falha de envio simulada ao Auvo (Caderno)', array['planejamento']);
 select pg_temp.sair();
+
+-- AUV-01: ambas as corretivas têm tipo exportável e o mesmo sistema fictício.
+update pcm.ordens_servico
+set sistema_id = 'cade0000-0000-4000-8000-0000000d0001',
+    tipo_tarefa_id = (select id from pcm.tipos_tarefa where auvo_id = 1990000011)
+where id in ('cade0000-0000-4000-8000-000000051010', 'cade0000-0000-4000-8000-000000051011');
 
 -- Chamado só aberto (fila Solicitações, sem OS) e Chamado em Demanda (OS-01 compara as filas).
 insert into pcm.chamados (id, numero, cliente_id, titulo, descricao, origem, status, created_by, updated_by)
@@ -424,8 +455,9 @@ from (values
   ('cade0000-0000-4000-8000-0000000a1001'::uuid, 'cade0000-0000-4000-8000-0000000f1001'::uuid, 'Técnico líder'),
   ('cade0000-0000-4000-8000-0000000a1001', 'cade0000-0000-4000-8000-0000000f1002', 'Eletricista'),
   ('cade0000-0000-4000-8000-0000000a1004', 'cade0000-0000-4000-8000-0000000f1001', 'Técnico líder'),
-  -- AUV-01: Visita B precisa de equipe para poder ser confirmada (sem ela: visita_incompleta).
+  -- AUV-01: o despacho e a transferência com nova janela exigem equipe declarada.
   ('cade0000-0000-4000-8000-0000000a1003', 'cade0000-0000-4000-8000-0000000f1002', 'Eletricista'),
+  ('cade0000-0000-4000-8000-0000000a1005', 'cade0000-0000-4000-8000-0000000f1001', 'Técnico líder'),
   ('cade0000-0000-4000-8000-0000000a1002', 'cade0000-0000-4000-8000-0000000f1001', 'Técnico líder')
 ) x(v, f, p);
 

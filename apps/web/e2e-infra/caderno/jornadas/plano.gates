@@ -43,6 +43,7 @@ pcm.sso_excecao_visita_gate
 pcm.sso_exigencia_legal_gate
 pcm.sso_fila_obrigacoes_preparadas_gate
 pcm.sso_fila_preventiva_pcm_gate
+pcm.sso_fila_sem_vinculo_gate
 pcm.sso_fila_visita_gate
 pcm.sso_foto_atestado_grupo_mediada_gate
 pcm.sso_fotografia_feriados_gate

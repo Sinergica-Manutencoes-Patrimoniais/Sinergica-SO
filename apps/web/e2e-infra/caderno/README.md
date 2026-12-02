@@ -70,6 +70,13 @@ processador real do webhook com envelope fictício.
 
 - `seed-caderno.sql`: massa (usuários, clientes, estrutura, inspeções, pendências, OS, visitas,
   monitor T−24, retornos simulados, materiais, capacidade, PMOC). Idempotente.
+- `fixtures/est03-campo.json`: payload de um segundo levantamento fictício para
+  `levantamento.criar_lote` na Edge Function local `pcm-api-dominio`. Envie as fotos ao lote
+  retornado antes da conferência PCM.
+- `fixtures/pln02-checklist.json`: quatro respostas distintas para a tarefa fictícia `990200003`;
+  complemente com o horário da execução antes de entregar ao simulador.
+- `fixtures/vis01-auvo.json`: envelope da OS de levantamento na Visita mista. Preencha
+  `dataAgendada` com data civil do contrato, sem offset. A projeção usa o instante UTC equivalente.
 - `abrir-gates.sql` + `jornadas/*.gates|*.flags`: jornadas condicionais (ver `jornadas/LEIAME.md`).
 - `simular-retorno-auvo.sh|.sql`: simulador de retorno de campo.
 - `MAPA.md`: caso do caderno → dados → perfil → situação local (coberto, parcial, bloqueado e por quê).

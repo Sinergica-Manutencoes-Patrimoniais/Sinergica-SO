@@ -1,0 +1,52 @@
+{
+  "origem": "campo",
+  "chaveOrigem": "campo-caderno-est03",
+  "linhas": [
+    {
+      "chave": "Torre-A",
+      "tipo": "area",
+      "atributos": {
+        "nome": "Torre A"
+      }
+    },
+    {
+      "chave": "Casa-de-Bombas",
+      "tipo": "local",
+      "atributos": {
+        "nome": "Casa de Bombas — acesso revisado",
+        "referenciaPai": "Torre-A"
+      }
+    },
+    {
+      "chave": "Extintor-PQS",
+      "tipo": "equipamento",
+      "atributos": {
+        "nome": "Extintor PQS 6 kg",
+        "codigoInformado": "EXT-05",
+        "quantidade": 1,
+        "referenciaPai": "Casa-de-Bombas",
+        "sistemaProvisorio": "Extintores Torre A"
+      }
+    },
+    {
+      "chave": "Extintor-CO2",
+      "tipo": "equipamento",
+      "atributos": {
+        "nome": "Extintor CO2 6 kg",
+        "codigoInformado": "EXT-06",
+        "quantidade": 1,
+        "referenciaPai": "Casa-de-Bombas",
+        "sistemaProvisorio": "Extintores Torre A"
+      }
+    },
+    {
+      "chave": "Luminarias",
+      "tipo": "grupo_quantitativo",
+      "atributos": {
+        "nome": "Luminárias da Casa de Bombas",
+        "quantidade": 3,
+        "referenciaPai": "Casa-de-Bombas"
+      }
+    }
+  ]
+}
