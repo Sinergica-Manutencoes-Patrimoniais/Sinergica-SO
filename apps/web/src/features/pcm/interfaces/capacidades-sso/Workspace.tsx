@@ -38,6 +38,7 @@ const LABELS: Record<AcaoSso, string> = {
   "anexo_os.publicar": "Publicar anexo de OS",
   "backlog.promover": "Promover backlog",
   "execucao.contingencia_auvo": "Abrir OS no Auvo em contingência",
+  "cliente.acessar": "Acessar o Cliente (somente ver)",
 };
 
 type ConsultaPaginada<T> = {

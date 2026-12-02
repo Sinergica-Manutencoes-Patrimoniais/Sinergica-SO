@@ -29,8 +29,9 @@ alwaysApply: false
 ## Stories em aberto por épico
 
 ### E00 — Shell & Infra
-_15 concluídas no histórico · maior ID usado: E00-S45_| ID | Título | Owner | Status | Spec |
+_15 concluídas no histórico · maior ID usado: E00-S46_| ID | Título | Owner | Status | Spec |
 |----|--------|-------|--------|------|
+| E00-S46 | Escopo por Cliente em todo o sistema (P-12, ADM-01): ver/criar/agir só em Cliente com concessão — F0 fundação + F1 Cliente/Chamado/OS (ADR-1713) | Claude (worker Orca) | Em andamento (2026-12-01) — F0 | [spec](../../specs/E00-S46-escopo-cliente/spec.md) |
 | E00-S45 | Caderno do Fabrício, defeitos A e B: 14 RPCs com 42702 em execução e 6 RPCs da UI sem GRANT (migration 1928, ADR-1712) + gate `check-rpcs-sso` (plpgsql_check e `.rpc()` × privilégio, baseline 53 + 75 que só encolhe). Continuam com 42501: `VinculoChamado.tsx:32-34` (`sso_chamados_para_backlog`, `sso_itens_para_vinculo_backlog`) e `AgendaTecnicoContexto.tsx:42` (`sso_listar_agenda_tecnico_filtrada`) — ADR-1712 | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (fix, sem spec) |
 | E00-S39 | Testes do `apps/web` que falham só sob carga: converter os ~20 restantes (lista no PR da E00-S38) de `findBy*`/`waitFor` para `esperarElemento`/`esperarAte`; reproduzir com `taskset -c 0 vitest run <arquivos> --maxWorkers=5` (nunca com carga na VM inteira) | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec) |
 | E00-S34 | Massa fictícia e pilha Supabase local do caderno de teste de negócio do Fabrício (01/12): seed por perfil, jornadas condicionais, simulador de retorno Auvo e mapa caso → dados → perfil | Claude (worker Orca, Devinho) | Em PR draft (2026-12-01) | — (chore, sem spec; `apps/web/e2e-infra/caderno/`) |
