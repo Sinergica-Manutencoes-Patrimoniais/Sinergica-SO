@@ -1,7 +1,9 @@
-// E00-S36 — contraprova da trava anti-produção: cada caminho para produção é recusado.
+// E00-S36 — contraprovas das travas do runner local e da proteção anti-produção.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import test from "node:test";
 import { comandoRemoto, PROJECT_REF_PRODUCAO, verificarAmbiente } from "./guarda-ambiente.mjs";
 
@@ -73,4 +75,49 @@ test("o shim recusa qualquer comando se o ambiente tiver o ref de produção", (
   });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /PRODUÇÃO/);
+});
+
+test("nível b aninhado no nível c reaproveita as travas do pai", (t) => {
+  const raiz = mkdtempSync(join(tmpdir(), "sl-run-"));
+  t.after(() => rmSync(raiz, { recursive: true, force: true }));
+  const sl = join(raiz, "scripts/sl");
+  mkdirSync(sl, { recursive: true });
+  for (const arquivo of ["run", "ferramentas.mjs", "guarda-ambiente.mjs"]) {
+    copyFileSync(join(import.meta.dirname, arquivo), join(sl, arquivo));
+  }
+  // Isola o teste dos binários fixados e das travas dos outros workers.
+  writeFileSync(join(raiz, ".tool-versions"), "");
+  const run = join(sl, "run");
+  const env = {
+    PATH: process.env.PATH,
+    HOME: raiz,
+    SL_LOCKS_DIR: join(raiz, "locks"),
+    SL_ESPERA_S: "0",
+    SL_MEM_MIN_GB: "0",
+    SL_SLOTS: "2",
+  };
+  // Como no pnpm, spawnSync passa o ambiente ao filho sem repassar os descritores extras.
+  const comando = `
+    const assert = require("node:assert/strict");
+    const { spawnSync } = require("node:child_process");
+    const { join } = require("node:path");
+    const filho = spawnSync(process.argv[1], ["--nivel", "b", "--", "true"], { encoding: "utf8" });
+    assert.equal(filho.status, 0, filho.stderr);
+    for (const arquivo of ["sinergica-stack.lock", "vm-heavy.1.lock"]) {
+      const concorrente = spawnSync("flock", ["-n", join(process.env.SL_LOCKS_DIR, arquivo), "true"]);
+      assert.equal(concorrente.status, 1, arquivo);
+    }
+  `;
+  const pai = spawnSync(run, ["--nivel", "c", "--", process.execPath, "-e", comando, run], {
+    encoding: "utf8",
+    env,
+    timeout: 15_000,
+  });
+  assert.ifError(pai.error);
+  assert.equal(pai.status, 0, pai.stderr);
+  assert.equal(existsSync(join(env.SL_LOCKS_DIR, "vm-heavy.2.lock")), false);
+
+  const proximo = spawnSync(run, ["--nivel", "b", "--", "true"], { encoding: "utf8", env, timeout: 15_000 });
+  assert.ifError(proximo.error);
+  assert.equal(proximo.status, 0, proximo.stderr);
 });

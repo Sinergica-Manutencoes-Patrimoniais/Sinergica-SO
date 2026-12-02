@@ -204,7 +204,8 @@ pnpm e2e:sl status | derrubar [--tudo]
   recompila tudo e deixa os testes para o selo.
 - **selo** (`pnpm selo`): a bateria da CI na VM — gates `--tudo`, Biome com baseline, typecheck,
   testes e build afetados, arquitetura, prévia fora do bundle e, se a branch mexe em `supabase/`, o
-  nível b com o pgTAP inteiro. Grava o SHA do HEAD em `.git/sinergica-selo`.
+  nível b com o pgTAP inteiro. Rode `pnpm selo` diretamente, sem envolver com `scripts/sl/run`.
+  O selo já chama o runner em cada etapa e grava o SHA do HEAD em `.git/sinergica-selo`.
 - **`scripts/pr-pronto.sh`** tira o PR de draft só com o selo do HEAD, árvore limpa e HEAD publicado.
 - **Paralelismo pela carga**: `scripts/sl/run` exporta `SL_WORKERS` (núcleos livres / 2, mínimo 1);
   vitest e turbo usam esse valor. Com load ≥ núcleos, 1 worker e uma tarefa por vez.
