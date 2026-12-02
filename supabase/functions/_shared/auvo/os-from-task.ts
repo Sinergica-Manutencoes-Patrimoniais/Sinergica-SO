@@ -119,7 +119,13 @@ export interface ChamadoAutomatico {
  * quando o gatilho é o Auvo. Substitui a antiga `proximoNumeroOs` (E01-S88, prefixo "OS-"). */
 export async function criarChamadoAutomatico(
   db: UntypedSupabaseClient,
-  input: { clienteId: string; titulo: string; systemUserId: string },
+  input: {
+    clienteId: string;
+    titulo: string;
+    systemUserId: string;
+    /** E02-S44: quem abriu. O sync do Auvo é o padrão; o Zé passa `whatsapp`. */
+    origem?: "auvo_sync" | "whatsapp";
+  },
 ): Promise<ChamadoAutomatico> {
   const { data: numero, error: numeroError } = await db
     .schema("pcm")
@@ -132,7 +138,7 @@ export async function criarChamadoAutomatico(
       numero,
       cliente_id: input.clienteId,
       titulo: input.titulo,
-      origem: "auvo_sync",
+      origem: input.origem ?? "auvo_sync",
       created_by: input.systemUserId,
       updated_by: input.systemUserId,
     })
