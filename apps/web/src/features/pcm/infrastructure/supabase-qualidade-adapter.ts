@@ -24,6 +24,7 @@ import type {
   QualidadeGateway,
   TipoInspecao,
 } from "../application/qualidade-gateway";
+import type { PedidoBacklogInspecao } from "../application/qualidade-queries";
 import { type QuestaoAuvo, mapearQuestionarioParaQuestoes } from "../domain/assessment";
 import type {
   DestinoItemAssessment,
@@ -1160,3 +1161,25 @@ export const supabaseQualidadeAdapter: QualidadeGateway = {
     return mapInspecao(data as InspecaoRow, clientes, tipos);
   },
 };
+
+export async function gerarBacklogEscopoInspecao(pedido: PedidoBacklogInspecao) {
+  const { error } = await supabase.schema("pcm").rpc("sso_gerar_backlog_inspecao", {
+    p_request_id: pedido.requestId,
+    p_cliente_id: pedido.clienteId,
+    p_inspecao_id: pedido.inspecaoId,
+    p_itens: pedido.itens,
+  });
+  if (error) {
+    if (error.code === "55000")
+      throw new Error("Backlog de escopo da inspeção disponível, não ativado.");
+    if (error.code === "42501")
+      throw new Error("Você não tem permissão para gerar backlog neste Cliente.");
+    if (error.message === "achado_indisponivel") {
+      throw new Error("Um achado já foi encaminhado ou não está elegível. Atualize a inspeção.");
+    }
+    if (error.message === "alvo_indisponivel") {
+      throw new Error("Um ativo selecionado não está mais disponível neste Cliente.");
+    }
+    throw new Error("Não foi possível confirmar o backlog. Tente novamente.");
+  }
+}

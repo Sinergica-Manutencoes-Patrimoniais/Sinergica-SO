@@ -351,6 +351,33 @@ describe("assessment (use case)", () => {
       expect(resultado.itens[0]).toMatchObject({ itemId: "item-1", gravidade: 3, esforcoHoras: 0 });
     });
 
+    it("preserva o GUT do inspetor quando a IA falha", async () => {
+      const gatewayQualidade = gatewayQualidadeFake();
+      gatewayQualidade.classificarItensGutd = vi
+        .fn()
+        .mockRejectedValue(new Error("IA indisponível"));
+      const resultado = await classificarItensParaBacklog(gatewayQualidade, [
+        {
+          id: "item-1",
+          localizacao: null,
+          descricao: "Vazamento",
+          gravidade: 4,
+          urgencia: 4,
+          tendencia: 3,
+          dorCliente: null,
+          esforcoHoras: 2,
+        },
+      ]);
+      expect(resultado.correlacionou).toBe(false);
+      expect(resultado.itens[0]).toMatchObject({
+        gravidade: 4,
+        urgencia: 4,
+        tendencia: 3,
+        dorCliente: null,
+        esforcoHoras: 2,
+      });
+    });
+
     it("lista vazia não chama a IA", async () => {
       const gatewayQualidade = gatewayQualidadeFake();
       const resultado = await classificarItensParaBacklog(gatewayQualidade, []);

@@ -29,6 +29,7 @@ import {
 } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { usePermissoes } from "../../../app/permissoes-context";
+import { flagLigada } from "../../../config/flags-sso";
 import { carregarSheetJs as carregarSheetJsCompartilhado } from "../../../lib/sheetjs";
 import { carregarDadosAberturaOs } from "../application/abrir-ordem-servico";
 import {
@@ -57,6 +58,10 @@ import type {
   MidiaItem,
   TipoInspecao,
 } from "../application/qualidade-gateway";
+import {
+  type AlvoBacklogInspecao,
+  useGerarBacklogInspecao,
+} from "../application/qualidade-queries";
 import {
   parsearPlanilhaLevantamento,
   prepararRevisaoImportacaoExcel,
@@ -89,7 +94,11 @@ import {
 } from "../domain/priorizacao-backlog";
 import { supabaseChamadosAdapter } from "../infrastructure/supabase-chamados-adapter";
 import { supabaseOrdemServicoAdapter } from "../infrastructure/supabase-ordem-servico-adapter";
-import { supabaseQualidadeAdapter } from "../infrastructure/supabase-qualidade-adapter";
+import {
+  gerarBacklogEscopoInspecao,
+  supabaseQualidadeAdapter,
+} from "../infrastructure/supabase-qualidade-adapter";
+import { SelecionarAtivoBacklogInspecao } from "../interfaces/inspecoes/SelecionarAtivoBacklogInspecao";
 
 type Estado =
   | { fase: "carregando" }
@@ -189,8 +198,14 @@ export function InspecoesPage({
     itens: ItemClassificado[];
     correlacionou: boolean;
     origens: OrigemRevisaoBacklog[];
+    inspecaoId: string;
   } | null>(null);
   const [confirmandoBacklog, setConfirmandoBacklog] = useState(false);
+
+  const backlogEscopo = flagLigada("VITE_SSO_INSPECAO_BACKLOG_ESCOPO_ENABLED");
+  const envioBacklog = useGerarBacklogInspecao(user?.id, gerarBacklogEscopoInspecao);
+  const pedidoBacklog = useRef<{ assinatura: string; requestId: string } | null>(null);
+  const enviandoBacklog = useRef(false);
 
   const temLeitura = podeAcessar("pcm", "leitura");
   const temEscrita = podeAcessar("pcm", "escrita");
@@ -394,20 +409,19 @@ export function InspecoesPage({
   // E01-S143 AC-4: monta o lote selecionado, chama a IA (mesmo endpoint do import) e abre a revisão.
   async function handleAbrirRevisaoBacklog() {
     const selecionados = itens.filter((item) => selecionadosBacklog.has(item.id));
-    if (selecionados.length === 0) return;
+    if (!inspecaoSelecionada || selecionados.length === 0) return;
     setClassificandoBacklog(true);
     setErroAcao(null);
     try {
-      if (!dadosOs) setDadosOs(await carregarDadosAberturaOs(supabaseOrdemServicoAdapter));
-      const resultado = await classificarItensParaBacklog(
-        supabaseQualidadeAdapter,
-        selecionados.map((item) => ({
-          id: item.id,
-          localizacao: item.localizacao,
-          descricao: item.descricao,
-        })),
-      );
-      setRevisaoBacklog({ ...resultado, origens: selecionados });
+      if (!backlogEscopo && !dadosOs) {
+        setDadosOs(await carregarDadosAberturaOs(supabaseOrdemServicoAdapter));
+      }
+      const resultado = await classificarItensParaBacklog(supabaseQualidadeAdapter, selecionados);
+      setRevisaoBacklog({
+        ...resultado,
+        origens: selecionados,
+        inspecaoId: inspecaoSelecionada.id,
+      });
     } catch (error) {
       setErroAcao(
         error instanceof Error ? error.message : "Não foi possível classificar os itens.",
@@ -417,29 +431,58 @@ export function InspecoesPage({
     }
   }
 
-  // E01-S143 AC-5: confirma a revisão (já editada pelo operador) — grava GUT/esforço e gera 1 OS
-  // de backlog por item.
-  async function handleConfirmarBacklog(itensRevisados: ItemClassificado[]) {
-    if (!user || !inspecaoSelecionada) return;
+  async function handleConfirmarBacklog(
+    itensRevisados: ItemClassificado[],
+    alvos: Readonly<Record<string, AlvoBacklogInspecao>>,
+  ) {
+    if (
+      !user ||
+      !inspecaoSelecionada ||
+      enviandoBacklog.current ||
+      revisaoBacklog?.inspecaoId !== inspecaoSelecionada.id
+    )
+      return;
+    enviandoBacklog.current = true;
     setConfirmandoBacklog(true);
     setErroAcao(null);
     try {
-      const dados = dadosOs ?? (await carregarDadosAberturaOs(supabaseOrdemServicoAdapter));
-      if (!dadosOs) setDadosOs(dados);
-      const tipoTarefaId = dados.tiposTarefa[0]?.id;
-      if (!tipoTarefaId)
-        throw new Error("Nenhum tipo de tarefa cadastrado — configure antes de gerar backlog.");
-      const porId = new Map(itens.map((item) => [item.id, item]));
-      await confirmarGerarBacklog(
-        supabaseQualidadeAdapter,
-        supabaseOrdemServicoAdapter,
-        itensRevisados.map((classificacao) => {
-          const item = porId.get(classificacao.itemId);
-          if (!item) throw new Error("Item não encontrado.");
-          return { item, classificacao };
-        }),
-        { clientId: inspecaoSelecionada.clientId, tipoTarefaId, userId: user.id },
-      );
+      if (backlogEscopo) {
+        const itensDoPedido = itensRevisados.map((classificacao) => {
+          const alvo = alvos[classificacao.itemId];
+          if (!alvo) throw new Error("Selecione um ativo para cada inconformidade.");
+          return { ...classificacao, ...alvo };
+        });
+        const { id: inspecaoId, clientId: clienteId } = inspecaoSelecionada;
+        const assinatura = JSON.stringify([user.id, clienteId, inspecaoId, itensDoPedido]);
+        if (pedidoBacklog.current?.assinatura !== assinatura) {
+          pedidoBacklog.current = { assinatura, requestId: crypto.randomUUID() };
+        }
+        await envioBacklog.mutateAsync({
+          requestId: pedidoBacklog.current.requestId,
+          clienteId,
+          inspecaoId,
+          itens: itensDoPedido,
+        });
+        pedidoBacklog.current = null;
+      } else {
+        const dados = dadosOs ?? (await carregarDadosAberturaOs(supabaseOrdemServicoAdapter));
+        if (!dadosOs) setDadosOs(dados);
+        const tipoTarefaId = dados.tiposTarefa[0]?.id;
+        if (!tipoTarefaId) {
+          throw new Error("Nenhum tipo de tarefa cadastrado — configure antes de gerar backlog.");
+        }
+        const porId = new Map(itens.map((item) => [item.id, item]));
+        await confirmarGerarBacklog(
+          supabaseQualidadeAdapter,
+          supabaseOrdemServicoAdapter,
+          itensRevisados.map((classificacao) => {
+            const item = porId.get(classificacao.itemId);
+            if (!item) throw new Error("Item não encontrado.");
+            return { item, classificacao };
+          }),
+          { clientId: inspecaoSelecionada.clientId, tipoTarefaId, userId: user.id },
+        );
+      }
       setItens((atuais) =>
         atuais.map((atual) => {
           const classificacao = itensRevisados.find((c) => c.itemId === atual.id);
@@ -450,6 +493,7 @@ export function InspecoesPage({
             gravidade: classificacao.gravidade,
             urgencia: classificacao.urgencia,
             tendencia: classificacao.tendencia,
+            dorCliente: classificacao.dorCliente,
             esforcoHoras: classificacao.esforcoHoras,
             justificativaEsforco: classificacao.justificativaEsforco,
             citacaoNormativa: classificacao.citacaoNormativa,
@@ -461,6 +505,7 @@ export function InspecoesPage({
     } catch (error) {
       setErroAcao(error instanceof Error ? error.message : "Não foi possível gerar o backlog.");
     } finally {
+      enviandoBacklog.current = false;
       setConfirmandoBacklog(false);
     }
   }
@@ -543,7 +588,7 @@ export function InspecoesPage({
       // O checkbox do modal é um atalho pra pular essa triagem manual e mandar tudo direto pro
       // Backlog GUT (sem Chamado — `semChamado: true`, mesma pré-triagem da E01-S151); ele nunca
       // cria Chamado, essa ação continua sendo só individual, via `handleAbrirChamado`.
-      if (input.enviarBacklog) {
+      if (input.enviarBacklog && !backlogEscopo) {
         const itensCriados = await supabaseQualidadeAdapter.listarItensInspecao(criada.id);
         try {
           for (const item of itensCriados) {
@@ -978,8 +1023,16 @@ export function InspecoesPage({
           onSubmit={handleImportar}
         />
       )}
-      {revisaoBacklog && (
+      {revisaoBacklog && revisaoBacklog.inspecaoId === inspecaoSelecionada?.id && (
         <RevisaoBacklogModal
+          contextoAtivos={
+            backlogEscopo && user
+              ? {
+                  userId: user.id,
+                  clienteId: inspecaoSelecionada.clientId,
+                }
+              : undefined
+          }
           itens={revisaoBacklog.itens}
           origens={revisaoBacklog.origens}
           correlacionou={revisaoBacklog.correlacionou}
@@ -1204,15 +1257,18 @@ function ItemInspecaoCard({
           )}
           {emTriagem && temEscrita && (
             <div className="mt-2 flex items-center gap-3">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-caption font-semibold text-orange">
-                <input
-                  type="checkbox"
-                  checked={selecionadoBacklog}
-                  onChange={onToggleSelecaoBacklog}
-                  className="h-3.5 w-3.5"
-                />
-                Selecionar p/ backlog
-              </label>
+              {(!flagLigada("VITE_SSO_INSPECAO_BACKLOG_ESCOPO_ENABLED") ||
+                item.resultado === "nao_conforme") && (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-caption font-semibold text-orange">
+                  <input
+                    type="checkbox"
+                    checked={selecionadoBacklog}
+                    onChange={onToggleSelecaoBacklog}
+                    className="h-3.5 w-3.5"
+                  />
+                  Selecionar p/ backlog
+                </label>
+              )}
               <button
                 type="button"
                 onClick={onDescartar}
@@ -1315,13 +1371,15 @@ function ItemInspecaoCard({
   );
 }
 
-type OrigemRevisaoBacklog = Pick<InspecaoItem, "id" | "descricao" | "sistema" | "localizacao">;
+type OrigemRevisaoBacklog = Pick<InspecaoItem, "id" | "descricao" | "sistema" | "localizacao"> &
+  Partial<Pick<InspecaoItem, "identificacao">>;
 
 // E01-S143 AC-4/AC-5: revisão editável do que a IA calculou antes de confirmar o backlog — mesmo
 // princípio do `ImportarRelatorioModal` (IA é copiloto, humano confirma antes de gravar).
 export function RevisaoBacklogModal({
   itens,
   origens,
+  contextoAtivos,
   correlacionou,
   confirmando,
   onClose,
@@ -1329,12 +1387,18 @@ export function RevisaoBacklogModal({
 }: {
   itens: ItemClassificado[];
   origens: readonly OrigemRevisaoBacklog[];
+  contextoAtivos?: { userId: string; clienteId: string };
   correlacionou: boolean;
   confirmando: boolean;
   onClose: () => void;
-  onConfirmar: (itens: ItemClassificado[]) => void;
+  onConfirmar: (
+    itens: ItemClassificado[],
+    alvos: Readonly<Record<string, AlvoBacklogInspecao>>,
+  ) => void;
 }) {
   const [edicoes, setEdicoes] = useState<ItemClassificado[]>(itens);
+  const [alvos, setAlvos] = useState<Record<string, AlvoBacklogInspecao>>({});
+  const faltamAtivos = contextoAtivos && edicoes.some(({ itemId }) => !alvos[itemId]);
 
   function atualizar(itemId: string, patch: Partial<ItemClassificado>) {
     setEdicoes((atuais) =>
@@ -1346,7 +1410,7 @@ export function RevisaoBacklogModal({
     <Modal
       open
       onOpenChange={(aberto) => {
-        if (!aberto) onClose();
+        if (!aberto && !confirmando) onClose();
       }}
       titulo="Revisar antes de gerar backlog"
       tamanho="md"
@@ -1354,8 +1418,8 @@ export function RevisaoBacklogModal({
       <div className="flex flex-col gap-4">
         {!correlacionou && (
           <div className="mx-4 mt-3 rounded-md border border-warning-line bg-warning-soft px-3 py-2 text-caption text-warning">
-            A IA não classificou todos os itens — os que faltaram vieram com 3/3/3/3 e esforço 0
-            como ponto de partida. Revise cada item antes de confirmar.
+            A IA não classificou todos os itens. A revisão manteve os valores já registrados e
+            preencheu os campos obrigatórios que faltavam com valores padrão.
           </div>
         )}
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
@@ -1373,6 +1437,7 @@ export function RevisaoBacklogModal({
             return (
               <fieldset
                 key={item.itemId}
+                disabled={confirmando}
                 className="min-w-0 rounded-md border border-line-soft p-3"
               >
                 <legend className="px-1 text-body font-semibold text-ink">
@@ -1384,6 +1449,20 @@ export function RevisaoBacklogModal({
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
+                )}
+                {contextoAtivos && (
+                  <SelecionarAtivoBacklogInspecao
+                    {...contextoAtivos}
+                    identificacao={origem?.identificacao ?? null}
+                    onSelecionar={(alvo) =>
+                      setAlvos((atuais) => {
+                        const atualizados = { ...atuais };
+                        if (alvo) atualizados[item.itemId] = alvo;
+                        else delete atualizados[item.itemId];
+                        return atualizados;
+                      })
+                    }
+                  />
                 )}
                 <div className="mb-2 flex items-center justify-between">
                   <span
@@ -1464,8 +1543,8 @@ export function RevisaoBacklogModal({
           </Button>
           <Button
             variant="primary"
-            onClick={() => onConfirmar(edicoes)}
-            disabled={confirmando}
+            onClick={() => onConfirmar(edicoes, alvos)}
+            disabled={confirmando || faltamAtivos}
             loading={confirmando}
           >
             {`Gerar backlog (${edicoes.length})`}
@@ -2289,19 +2368,25 @@ function ImportarRelatorioModal({
             </div>
           </div>
 
-          <label className="flex items-start gap-2 rounded-lg border border-line bg-paper px-3 py-2 text-body text-ink-2">
-            <input
-              type="checkbox"
-              checked={enviarBacklog}
-              onChange={(event) => setEnviarBacklog(event.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-navy"
-            />
-            <span>
-              Após revisar, enviar cada item selecionado direto pro Backlog GUT (sem Chamado). Deixe
-              desmarcado para os itens ficarem só na inspeção — Fabrício escolhe depois, item por
-              item, o que vira Chamado, o que vai pro Backlog GUT ou o que é descartado.
-            </span>
-          </label>
+          {flagLigada("VITE_SSO_INSPECAO_BACKLOG_ESCOPO_ENABLED") ? (
+            <p className="text-body text-ink-2">
+              Após importar, selecione as inconformidades na inspeção para revisar e gerar backlog.
+            </p>
+          ) : (
+            <label className="flex items-start gap-2 rounded-lg border border-line bg-paper px-3 py-2 text-body text-ink-2">
+              <input
+                type="checkbox"
+                checked={enviarBacklog}
+                onChange={(event) => setEnviarBacklog(event.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-navy"
+              />
+              <span>
+                Após revisar, enviar cada item selecionado direto pro Backlog GUT (sem Chamado).
+                Deixe desmarcado para os itens ficarem só na inspeção — Fabrício escolhe depois,
+                item por item, o que vira Chamado, o que vai pro Backlog GUT ou o que é descartado.
+              </span>
+            </label>
+          )}
 
           <div className="max-h-[46vh] space-y-2 overflow-y-auto pr-1">
             {itens.map((item, index) => {

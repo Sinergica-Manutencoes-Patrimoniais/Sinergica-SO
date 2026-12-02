@@ -118,7 +118,7 @@ export async function derivarItemParaOsOuBacklog(
 
 /** E01-S143 AC-4: classifica em lote os itens que Fabrício selecionou pra backlog — mesmo endpoint
  * de IA do import de planilha (`processarRelatorioInspecao`, E01-S105), sem prompt novo. Devolve
- * uma revisão editável (nada é gravado ainda); `correlacionou=false` sinaliza fallback 3/3/3 pra UI
+ * uma revisão editável (nada é gravado ainda); `correlacionou=false` sinaliza a falta de classificação da IA pra UI
  * avisar, sem bloquear o fluxo (IA é copiloto). */
 export async function classificarItensParaBacklog(
   gatewayQualidade: QualidadeGateway,

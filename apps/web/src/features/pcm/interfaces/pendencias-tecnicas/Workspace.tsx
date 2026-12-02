@@ -184,8 +184,9 @@ function Lista({ userId, clienteId }: { userId: string; clienteId: string }) {
     <section>
       <h2>Pendências técnicas</h2>
       <p>
-        Resultados explícitos Não OK de retornos aprovados. A lista ainda não contém evidências ou
-        fontes anteriores ao novo fluxo.
+        {flagLigada("VITE_SSO_INSPECAO_BACKLOG_ESCOPO_ENABLED")
+          ? "Inconformidades de inspeção e resultados Não OK de retornos aprovados."
+          : "Resultados explícitos Não OK de retornos aprovados. A lista ainda não contém evidências ou fontes anteriores ao novo fluxo."}
       </p>
       {alvoSelecionado && (
         <p>

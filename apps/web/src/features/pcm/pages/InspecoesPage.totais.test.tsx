@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { InspecoesPage } from "./InspecoesPage";
@@ -12,6 +13,7 @@ vi.mock("../../../app/permissoes-context", () => ({
   }),
 }));
 vi.mock("../infrastructure/supabase-qualidade-adapter", () => ({
+  gerarBacklogEscopoInspecao: vi.fn(),
   supabaseQualidadeAdapter: {
     listarClientes: async () => [{ id: "cliente", nome: "Condomínio fictício" }],
     listarInspecoes: async () => [
@@ -46,7 +48,11 @@ vi.mock("../infrastructure/supabase-qualidade-adapter", () => ({
 afterEach(cleanup);
 
 it("separa os itens não avaliados dos não aplicáveis no resumo da inspeção", async () => {
-  render(<InspecoesPage />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <InspecoesPage />
+    </QueryClientProvider>,
+  );
   await screen.findByText("Ocorrência fictícia 1");
   expect(screen.queryByText("N/A")).toBeNull();
   expect(

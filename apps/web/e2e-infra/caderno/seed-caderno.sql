@@ -295,7 +295,7 @@ insert into pcm.inspecao_itens (id, inspecao_id, client_id, sistema, localizacao
 values
   ('cade0000-0000-4000-8000-000000001101', 'cade0000-0000-4000-8000-000000001001', 'cade0000-0000-4000-8000-00000000c00a', 'eletrico',
    'Torre A / 6º andar / Hall', 'QD-01', 'Quadro QD-01 sem identificação dos circuitos', 'nao_conforme', 'media',
-   'Identificar os circuitos', '["caderno/ficticio/qd-01-diagnostico.jpg"]', 1, 3, 3, 2, 'cade0000-0000-4000-8000-000000000004'),
+   'Identificar os circuitos', '["caderno/ficticio/qd-01-diagnostico.jpg"]', 1, 4, 4, 3, 'cade0000-0000-4000-8000-000000000004'),
   ('cade0000-0000-4000-8000-000000001102', 'cade0000-0000-4000-8000-000000001001', 'cade0000-0000-4000-8000-00000000c00a', 'incendio',
    'Torre A / 6º andar / Hall', 'EXT-05', 'Extintor dentro da validade', 'conforme', 'baixa', null, '[]', 2, null, null, null, 'cade0000-0000-4000-8000-000000000004'),
   ('cade0000-0000-4000-8000-000000001201', 'cade0000-0000-4000-8000-000000001002', 'cade0000-0000-4000-8000-00000000c00a', 'hidrossanitario',
