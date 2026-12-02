@@ -2,6 +2,7 @@ import { AvisoCarregando, Button } from "@sinergica/ui";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { flagLigada } from "../../../../config/flags-sso";
+import { numeroOsParaExibicao } from "../../../../lib/referencias";
 import { visitasQueryKeys } from "../../application/visitas-queries";
 import { supabaseCapacidadesSsoAdapter } from "../../infrastructure/supabase-capacidades-sso-adapter";
 import { supabaseVisitasAdapter } from "../../infrastructure/supabase-visitas-adapter";
@@ -23,20 +24,10 @@ import { TransferirOs } from "./TransferirOs";
 import { TransicaoVisita } from "./TransicaoVisita";
 import { TriagemSyncEquipe } from "./TriagemSyncEquipe";
 import { VincularOsRotina } from "./VincularOsRotina";
+import { estadosVisita, formatarHorarioVisita } from "./apresentacao";
 
 const limite = 20;
 type Props = { userId: string; clienteId: string; clienteNome: string };
-const estados: Record<string, string> = {
-  rascunho: "Rascunho",
-  planejada: "Planejada",
-  confirmada: "Confirmada",
-  enviada: "Enviada",
-  em_execucao: "Em execução",
-  parcial: "Parcial",
-  concluida: "Concluída",
-  reprogramada: "Reprogramada",
-  cancelada: "Cancelada",
-};
 
 function periodoInicial() {
   const hoje = new Date();
@@ -45,17 +36,6 @@ function periodoInicial() {
   const data = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   return { inicio: data(inicio), fim: data(fim) };
-}
-function horario(tempo: string, fuso: string) {
-  try {
-    return new Intl.DateTimeFormat("pt-BR", {
-      dateStyle: "short",
-      timeStyle: "short",
-      timeZone: fuso,
-    }).format(new Date(tempo));
-  } catch {
-    return tempo;
-  }
 }
 
 export function VisitasWorkspace(props: Props) {
@@ -203,8 +183,9 @@ function Conteudo({ userId, clienteId, clienteNome }: Props) {
               className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2"
             >
               <span>
-                {horario(visita.inicioEm, visita.fuso)} a {horario(visita.fimEm, visita.fuso)} (
-                {visita.fuso}) — {estados[visita.estado] ?? visita.estado} —{" "}
+                {formatarHorarioVisita(visita.inicioEm, visita.fuso)} a{" "}
+                {formatarHorarioVisita(visita.fimEm, visita.fuso)} ({visita.fuso}) —{" "}
+                {estadosVisita[visita.estado] ?? visita.estado} —{" "}
                 {visita.natureza === "extra"
                   ? "Extra"
                   : visita.natureza === "regular"
@@ -213,7 +194,7 @@ function Conteudo({ userId, clienteId, clienteNome }: Props) {
               </span>
               <Button
                 variant="secondary"
-                aria-label={`Abrir Visita de ${horario(visita.inicioEm, visita.fuso)}`}
+                aria-label={`Abrir Visita de ${formatarHorarioVisita(visita.inicioEm, visita.fuso)}`}
                 onClick={(e) => {
                   acionador.current = e.currentTarget;
                   setSelecionada(visita.id);
@@ -354,7 +335,7 @@ function Detalhe({
       <div hidden={detalhe.isFetching || detalhe.isError}>
         {detalhe.data && (
           <p>
-            {estados[detalhe.data.estado]} — {detalhe.data.quantidadeOs} OS —{" "}
+            {estadosVisita[detalhe.data.estado]} — {detalhe.data.quantidadeOs} OS —{" "}
             {detalhe.data.quantidadeEquipe} pessoa(s) — deslocamento{" "}
             {detalhe.data.deslocamentoMinutos} min
           </p>
@@ -363,9 +344,10 @@ function Detalhe({
           detalhe.data.intervaloFimEm &&
           detalhe.data.duracaoLiquidaMinutos !== undefined && (
             <p>
-              Intervalo de {horario(detalhe.data.intervaloInicioEm, detalhe.data.fuso)} a{" "}
-              {horario(detalhe.data.intervaloFimEm, detalhe.data.fuso)}. Janela líquida de{" "}
-              {Math.floor(detalhe.data.duracaoLiquidaMinutos / 60)} h{" "}
+              Intervalo de{" "}
+              {formatarHorarioVisita(detalhe.data.intervaloInicioEm, detalhe.data.fuso)} a{" "}
+              {formatarHorarioVisita(detalhe.data.intervaloFimEm, detalhe.data.fuso)}. Janela
+              líquida de {Math.floor(detalhe.data.duracaoLiquidaMinutos / 60)} h{" "}
               {detalhe.data.duracaoLiquidaMinutos % 60} min.
             </p>
           )}
@@ -392,6 +374,8 @@ function Detalhe({
             userId={userId}
             clienteId={clienteId}
             visitaId={visitaId}
+            ordens={!os.isError ? os.data?.pages.flat() : undefined}
+            equipe={!equipe.isError ? equipe.data?.pages.flat() : undefined}
             bloqueado={bloqueado || detalhe.isFetching || detalhe.isError}
           />
         )}
@@ -480,17 +464,17 @@ function Detalhe({
               <ol>
                 {os.data?.pages.flat().map((o) => (
                   <li key={o.id}>
-                    {o.sequencia}. {o.numero} — {o.titulo} ({o.categoria})
+                    {o.sequencia}. {numeroOsParaExibicao(o.numero)} — {o.titulo} ({o.categoria})
                     {historico &&
                       (o.encerradoEm
-                        ? ` — encerrado em ${horario(o.encerradoEm, detalhe.data?.fuso ?? "UTC")} — motivo: ${o.encerramentoMotivo ?? "não informado"}`
+                        ? ` — encerrado em ${formatarHorarioVisita(o.encerradoEm, detalhe.data?.fuso ?? "UTC")} — motivo: ${o.encerramentoMotivo ?? "não informado"}`
                         : " — vigente")}
                     {!o.encerradoEm && !bloqueado && !detalhe.isFetching && !detalhe.isError && (
                       <MateriaisDaOrdem
                         usuario={userId}
                         cliente={clienteId}
                         ordem={o.osId}
-                        numero={o.numero}
+                        numero={numeroOsParaExibicao(o.numero)}
                       />
                     )}
                     {flagLigada("VITE_SSO_PORTAL_VISITAS_PUBLICACAO_ENABLED") &&
@@ -621,7 +605,7 @@ function Detalhe({
                       : ` — ${p.estimativaMinutos} min`}
                     {historico &&
                       (p.encerradoEm
-                        ? ` — encerrada em ${horario(p.encerradoEm, detalhe.data?.fuso ?? "UTC")} — motivo: ${p.encerramentoMotivo ?? "não informado"}`
+                        ? ` — encerrada em ${formatarHorarioVisita(p.encerradoEm, detalhe.data?.fuso ?? "UTC")} — motivo: ${p.encerramentoMotivo ?? "não informado"}`
                         : " — vigente")}
                   </li>
                 ))}

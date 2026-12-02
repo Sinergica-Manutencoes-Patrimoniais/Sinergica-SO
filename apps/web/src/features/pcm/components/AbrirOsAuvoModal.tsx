@@ -45,7 +45,11 @@ export function AbrirOsAuvoModal({
         body: { osId, dryRun: true },
       });
       if (error) {
-        if (ativo) setErro((await erroDetalhado(error)).message);
+        const falha = await erroDetalhado(
+          error,
+          "Não foi possível consultar a prévia da OS no Auvo. Confira a disponibilidade da integração.",
+        );
+        if (ativo) setErro(falha.message);
         return;
       }
       if (ativo) setPreview(data as PreviewAuvo);
@@ -67,7 +71,11 @@ export function AbrirOsAuvoModal({
       const { data, error } = await supabase.functions.invoke("pcm-auvo-open-task", {
         body: { osId, dryRun: false, requestId: crypto.randomUUID(), motivo: motivo.trim() },
       });
-      if (error) throw await erroDetalhado(error);
+      if (error)
+        throw await erroDetalhado(
+          error,
+          "Não foi possível confirmar a abertura no Auvo. Confira se uma tarefa foi criada antes de tentar novamente.",
+        );
       const resultado = data as { ok?: boolean; taskId?: number; detail?: string };
       if (!resultado.ok)
         throw new Error(resultado.detail ?? "Auvo não confirmou a abertura. Tente novamente.");

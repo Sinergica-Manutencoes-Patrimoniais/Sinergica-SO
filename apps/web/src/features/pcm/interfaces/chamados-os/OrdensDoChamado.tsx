@@ -1,6 +1,7 @@
 import { RecursoNaoAtivado } from "@sinergica/ui";
 import { useQuery } from "@tanstack/react-query";
 import { FLAGS_SSO, flagLigada } from "../../../../config/flags-sso";
+import { numeroOsParaExibicao } from "../../../../lib/referencias";
 import { supabase } from "../../../../lib/supabase-client";
 import { useOrdensDoChamado } from "../../application/chamados-os-queries";
 import { carregarResumosChamados } from "../../application/resumos-chamados-lote";
@@ -116,17 +117,17 @@ function OrdensLegadas({ usuario, cliente, chamado, leitura, onAbrirOs }: Props)
         <ul>
           {ordens.map((os) => (
             <li key={os.id}>
-              {os.numero} · {os.titulo} · {os.status}
+              {numeroOsParaExibicao(os.numero)} · {os.titulo} · {os.status}
               {onAbrirOs && (
                 <button type="button" onClick={() => onAbrirOs(os.id)}>
-                  Abrir OS {os.numero}
+                  Abrir OS {numeroOsParaExibicao(os.numero)}
                 </button>
               )}
               <MateriaisDaOrdem
                 usuario={usuario}
                 cliente={cliente}
                 ordem={os.id}
-                numero={os.numero}
+                numero={numeroOsParaExibicao(os.numero)}
               />
             </li>
           ))}

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { useAuth } from "../../../app/auth-context";
 import { flagLigada } from "../../../config/flags-sso";
+import { numeroOsParaExibicao } from "../../../lib/referencias";
 import { carregarDadosAberturaOs } from "../application/abrir-ordem-servico";
 import type { OrdemServicoResumo } from "../application/cliente-360-gateway";
 import { cliente360QueryKeys } from "../application/cliente-360-query-keys";
@@ -103,7 +104,7 @@ export function OrdemServicoDetalheDrawer({
   return (
     <Cliente360Drawer
       aberto={aberto}
-      titulo={`OS ${ordem.numero}`}
+      titulo={`OS ${numeroOsParaExibicao(ordem.numero)}`}
       descricao={`${ordem.titulo} · ${ordem.status}`}
       originElementId={originElementId}
       onFechar={onFechar}
