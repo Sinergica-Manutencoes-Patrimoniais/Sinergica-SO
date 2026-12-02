@@ -7,7 +7,7 @@ begin;
 -- transação, o estado de que precisa (o `rollback` do fim desfaz). Onde o teste reabre o gate
 -- mais adiante, a abertura continua valendo.
 update financeiro.sso_repasse_despesa_gate set habilitado = false where id;
-select plan(10);
+select plan(14);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values
  ('18890000-0000-4000-8000-000000000011', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 's189-despesa@test.local', crypt('x', gen_salt('bf')), '{}', '{}', now(), now()),
@@ -121,6 +121,38 @@ select is(
 
 -- ── Os três núcleos continuam revogados — só os mediadores receberam grant ───────────────
 reset role;
+-- FIN-01: as duas capacidades são necessárias no Cliente da Despesa, mesmo com o gate aberto.
+insert into config.usuario_modulos(user_id,modulo,nivel) values
+ ('18890000-0000-4000-8000-000000000012','financeiro','escrita'),
+ ('18890000-0000-4000-8000-000000000012','pcm','leitura');
+insert into config.sso_concessoes(usuario_id,acao,cliente_id) values
+ ('18890000-0000-4000-8000-000000000012','despesa_visita.gerir','18890000-0000-4000-8000-00000000001a'),
+ ('18890000-0000-4000-8000-000000000012','faturavel.efetivar','18890000-0000-4000-8000-00000000001a');
+update config.sso_escopo_cliente_config set habilitado=true where id;
+set local request.jwt.claims = '{"sub":"18890000-0000-4000-8000-000000000012","role":"authenticated","user_role":"colaborador"}';
+set local role authenticated;
+select throws_ok($$ select financeiro.sso_declarar_repasse_despesa_mediada('18890000-0000-4000-8000-0000000000e5','18890000-0000-4000-8000-00000000006b',
+  2,'2026-11-01','Contrato prevê repasse integral','Combinado com o Cliente') $$,
+  '42501','despesa_nao_encontrada_ou_sem_acesso','Financeiro com PCM somente leitura não declara repasse');
+reset role;
+update config.usuario_modulos set nivel='escrita' where user_id='18890000-0000-4000-8000-000000000012' and modulo='pcm';
+update config.sso_concessoes set ativa=false
+ where usuario_id='18890000-0000-4000-8000-000000000012' and acao='faturavel.efetivar';
+set local role authenticated;
+select throws_ok($$ select financeiro.sso_declarar_repasse_despesa_mediada('18890000-0000-4000-8000-0000000000e5','18890000-0000-4000-8000-00000000006b',
+  2,'2026-11-01','Contrato prevê repasse integral','Combinado com o Cliente') $$,
+  '42501','despesa_nao_encontrada_ou_sem_acesso','Gestor sem concessão de faturável não envia para conferência');
+reset role;
+update config.sso_concessoes set ativa=true
+ where usuario_id='18890000-0000-4000-8000-000000000012' and acao='faturavel.efetivar';
+set local role authenticated;
+select is(financeiro.sso_declarar_repasse_despesa_mediada('18890000-0000-4000-8000-0000000000e5','18890000-0000-4000-8000-00000000006b',
+  2,'2026-11-01','Contrato prevê repasse integral','Combinado com o Cliente')->>'aggregateId', :'repasse'::jsonb->>'aggregateId',
+  'Com as duas capacidades no Cliente o repasse retorna o único item da origem');
+reset role;
+select is((select count(*) from financeiro.itens_faturaveis where origem_id='18890000-0000-4000-8000-00000000006b'),
+  1::bigint,'A declaração por outro ator autorizado mantém a unicidade da origem');
+
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where (n.nspname, p.proname) in (

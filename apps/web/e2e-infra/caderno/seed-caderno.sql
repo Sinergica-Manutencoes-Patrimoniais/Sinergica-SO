@@ -172,13 +172,13 @@ select pg_temp.usuario('cade0000-0000-4000-8000-000000000001', 'caderno-admin@si
   'Administrador (Caderno)', 'superadmin', null);
 select pg_temp.usuario('cade0000-0000-4000-8000-000000000002', 'caderno-gestor-pcm@sinergica.invalid',
   'Gestor PCM (Caderno)', 'supervisor',
-  array['pcm:escrita','operacao:escrita','comercial:escrita','financeiro:leitura','gestao:leitura']);
+  array['pcm:escrita','operacao:escrita','comercial:escrita','financeiro:escrita','gestao:leitura']);
 select pg_temp.usuario('cade0000-0000-4000-8000-000000000003', 'caderno-operador-pcm@sinergica.invalid',
   'Operador PCM (Caderno)', 'colaborador', array['pcm:escrita','operacao:escrita']);
 select pg_temp.usuario('cade0000-0000-4000-8000-000000000004', 'caderno-inspetor@sinergica.invalid',
   'Inspetor (Caderno)', 'colaborador', array['pcm:escrita']);
 select pg_temp.usuario('cade0000-0000-4000-8000-000000000005', 'caderno-financeiro@sinergica.invalid',
-  'Financeiro (Caderno)', 'colaborador', array['financeiro:escrita','pcm:leitura']);
+  'Financeiro (Caderno)', 'colaborador', array['financeiro:escrita','pcm:escrita']);
 select pg_temp.usuario('cade0000-0000-4000-8000-000000000006', 'caderno-comercial@sinergica.invalid',
   'Comercial (Caderno)', 'colaborador', array['comercial:escrita','pcm:leitura']);
 select pg_temp.usuario('cade0000-0000-4000-8000-000000000007', 'caderno-revogavel@sinergica.invalid',
@@ -209,7 +209,8 @@ insert into config.usuario_cliente (user_id, cliente_id) values
 -- ---------------------------------------------------------------------------------------------
 -- 3) Concessões de capacidade. Gestor: todas as ações do PCM/Comercial no Cliente A e no C, nada
 --    no B (ADM-01: "Cliente B fora do escopo"). Operador: só leitura de cadastro (é a conta "sem a
---    capacidade em teste"). Financeiro e Comercial: as do próprio módulo no A.
+--    capacidade em teste"). Financeiro e Comercial: concessões no A. Para FIN-01, Gestor e
+--    Financeiro têm no A as duas capacidades exigidas pelo ADR-0135 para declarar o repasse.
 -- ---------------------------------------------------------------------------------------------
 select pg_temp.conceder('cade0000-0000-4000-8000-000000000002', array[
   'anexo_os.publicar','backlog.promover','cadastro.aprovar','cadastro.gerir','cadastro.ler','capacidade.gerir',
@@ -218,6 +219,7 @@ select pg_temp.conceder('cade0000-0000-4000-8000-000000000002', array[
   'material.gerir','orcamento.dispensar','orcamento.emitir','orcamento.excecao_preco','orcamento.operacional.ler',
   'plano.gerir','visita.cancelar','visita.confirmar'], c.id)
 from (values ('cade0000-0000-4000-8000-00000000c00a'::uuid), ('cade0000-0000-4000-8000-00000000c00c'::uuid)) c(id);
+select pg_temp.conceder('cade0000-0000-4000-8000-000000000002', array['faturavel.efetivar'], 'cade0000-0000-4000-8000-00000000c00a');
 select pg_temp.conceder('cade0000-0000-4000-8000-000000000003', array['cadastro.ler'], 'cade0000-0000-4000-8000-00000000c00a');
 select pg_temp.conceder('cade0000-0000-4000-8000-000000000004', array['cadastro.ler','cadastro.gerir'], 'cade0000-0000-4000-8000-00000000c00a');
 select pg_temp.conceder('cade0000-0000-4000-8000-000000000005', array['faturavel.efetivar','custo.ler','orcamento.operacional.ler','despesa_visita.gerir'], 'cade0000-0000-4000-8000-00000000c00a');
