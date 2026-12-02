@@ -3,7 +3,7 @@
 -- concessão individual, por perfil, global por cliente_id nulo, síndico), gate, revogação
 -- imediata, papel do JWT divergente, guarda das RPCs e relatório de impacto.
 begin;
-select plan(40);
+select plan(41);
 
 -- Massa: A e B; superadmin, Gestor (supervisor), Operador (colaborador), síndico do A.
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values
@@ -70,7 +70,8 @@ select is(config.sso_cliente_no_escopo('e0045000-0000-4000-8000-00000000000a'), 
 select is(config.sso_cliente_no_escopo('e0045000-0000-4000-8000-00000000000b'), false, 'negativo (ADM-01): Gestor sem concessão em B não tem B no escopo');
 select throws_ok($$select config.sso_exigir_cliente_no_escopo('e0045000-0000-4000-8000-00000000000b')$$, '42501', 'sem_acesso', 'negativo: guarda recusa B com 42501 sem_acesso');
 select lives_ok($$select config.sso_exigir_cliente_no_escopo('e0045000-0000-4000-8000-00000000000a')$$, 'positivo: guarda aceita A');
-select lives_ok($$select config.sso_exigir_cliente_no_escopo(null)$$, 'linha sem Cliente (nulo) fica só na regra de módulo');
+select throws_ok($$select config.sso_exigir_cliente_no_escopo(null)$$, '42501', 'sem_acesso', 'guarda estrita (F2): Cliente nulo em RPC é recusado, nunca vira "sem Cliente"');
+select is(config.sso_cliente_no_escopo(null), true, 'semântica de linha: sso_cliente_no_escopo(null) segue true (policies)');
 select pg_temp.sair();
 
 -- 5. Concessão por perfil (qualquer ação, inclusive cliente.acessar); perfil/vínculo inativos não contam

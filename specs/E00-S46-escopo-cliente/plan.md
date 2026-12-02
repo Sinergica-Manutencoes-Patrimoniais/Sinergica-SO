@@ -32,3 +32,9 @@ e herda o escopo. Nenhuma RPC SECURITY DEFINER de Chamado/OS ficou fora da guard
 - `supabase/tests/E00-S46_escopo_cliente_chamado_os.test.sql` (55)
 - `supabase/tests/E00-S46_escopo_cliente_lint.test.sql` (5)
 - `apps/web/e2e/e00-s46-escopo-cliente/jornada.mjs` na pilha do caderno (`--jornadas escopo-cliente --app`)
+
+## Migration 1935 — Preventiva e Agenda (F2)
+
+Restritivas `escopo_cliente` em `agenda_tecnico`, `planos_preventivos`, `ocorrencias_preventivas`,
+`avaliacoes_preventivas`, `achados_preventivos`; guarda estrita contra Cliente nulo; guarda em
+`pcm.sso_estados_legadas_inertes`. Teste: `supabase/tests/E00-S46_escopo_cliente_preventiva.test.sql` (27).
