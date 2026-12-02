@@ -54,3 +54,8 @@ Consistência (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f4.sql`.
 
 Detalhe no ADR-1713, seção F5. Teste: `supabase/tests/E00-S46_escopo_cliente_comercial_financeiro.test.sql` (92).
 Consistência (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f5.sql`.
+
+## Migration 1942 — Edge Functions com service_role (F6)
+
+Detalhe no ADR-1713, seção F6. Testes: `supabase/tests/E00-S46_escopo_cliente_edge.test.sql` (34),
+`supabase/functions/_shared/escopo-cliente.test.ts` e `scripts/check-escopo-edge.test.mjs`.

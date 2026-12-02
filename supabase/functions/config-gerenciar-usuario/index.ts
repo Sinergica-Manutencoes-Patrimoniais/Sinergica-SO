@@ -7,6 +7,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { badRequest, getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.ts";
 import { InputSchema } from "./entrada.ts";
+import { exigirEscopoCliente } from "../_shared/escopo-cliente.ts";
 
 const FN = "config-gerenciar-usuario";
 
@@ -53,6 +54,8 @@ serve(async (req) => {
     }
 
     if (input.clienteId) {
+      // E00-S46 F6: só vincula síndico a Cliente do escopo de quem cria (resolvido no banco).
+      await exigirEscopoCliente(serviceClient, userId, "cliente", input.clienteId);
       const { data: vinculoExistente, error: vinculoConsultaError } = await serviceClient
         .schema("config")
         .from("usuario_cliente")

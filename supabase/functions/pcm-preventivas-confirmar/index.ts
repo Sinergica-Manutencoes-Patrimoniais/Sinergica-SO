@@ -19,6 +19,7 @@ import { taskTemQuestionario } from "../_shared/auvo/task.ts";
 import { envioLegadoBloqueado } from "../_shared/auvo/trava-envio-legado.ts";
 import { identidadeOsProvisoria } from "../_shared/numero-os.ts";
 import { classificarFalhaEnvioPreventiva, origemPreventivaLegada } from "../_shared/preventivas/confirmacao.ts";
+import { exigirEscopoCliente } from "../_shared/escopo-cliente.ts";
 
 const FN = "pcm-preventivas-confirmar";
 const Input = z.object({
@@ -111,6 +112,8 @@ if (import.meta.main) {
       const db = createClient(url, serviceKey, {
         auth: { persistSession: false, autoRefreshToken: false },
       });
+      // E00-S46 F6: escopo por Cliente do usuário real, com o Cliente resolvido no banco a partir do registro.
+      await exigirEscopoCliente(db, userId, "ocorrencia_preventiva", input.ocorrenciaId);
 
       const { data: contrato, error: contratoErro } = await db.schema("pcm").from(
         "preventiva_auvo_contrato",

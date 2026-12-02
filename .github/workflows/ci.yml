@@ -67,6 +67,11 @@ jobs:
         run: |
           node --test scripts/check-env-manifesto.test.mjs
           node scripts/check-env-manifesto.mjs
+      - name: Escopo por Cliente nas Edge Functions com service_role (E00-S46 F6)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          node --test scripts/check-escopo-edge.test.mjs
+          node scripts/check-escopo-edge.mjs
       - name: Revogação imediata — policy nova sem releitura ao vivo (E00-S27)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/check-revogacao-coberta.mjs

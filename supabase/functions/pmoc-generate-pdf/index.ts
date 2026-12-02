@@ -9,6 +9,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.ts";
 import { enviarEmailResend } from "../_shared/resend.ts";
+import { exigirEscopoCliente } from "../_shared/escopo-cliente.ts";
 
 const InputSchema = z.object({ recordId: z.string().uuid() });
 
@@ -31,7 +32,7 @@ serve(async (req) => {
 
   try {
     if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
-    await requireAuth(req);
+    const { userId } = await requireAuth(req);
     const claims = claimsFrom(req);
     if (claims.user_role !== "superadmin" && claims.user_modulos?.pcm !== "escrita") {
       throw new HttpError(403, "Sem permissão de escrita no PCM");
@@ -43,6 +44,8 @@ serve(async (req) => {
     const db = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    // E00-S46 F6: escopo por Cliente do usuário real, com o Cliente resolvido no banco a partir do registro.
+    await exigirEscopoCliente(db, userId, "pmoc_record", recordId);
 
     const { data: record, error: recordError } = await db
       .schema("pcm")

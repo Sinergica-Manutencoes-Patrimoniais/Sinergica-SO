@@ -6,6 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.ts";
 import { criarPagamentoBoleto, criarPagamentoPix, MercadoPagoApiError } from "../_shared/mercadopago/client.ts";
+import { exigirEscopoCliente } from "../_shared/escopo-cliente.ts";
 
 const FN = "financeiro-cobranca-emitir";
 const InputSchema = z.object({ lancamentoId: z.string().uuid(), tipo: z.enum(["pix", "boleto"]) });
@@ -45,7 +46,7 @@ serve(async (req) => {
 
   try {
     if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
-    await requireAuth(req);
+    const { userId } = await requireAuth(req);
     const claims = claimsFrom(req);
     if (claims.user_role !== "superadmin" && claims.user_modulos?.financeiro !== "escrita") {
       throw new HttpError(403, "Sem permissão de escrita no Financeiro");
@@ -56,6 +57,8 @@ serve(async (req) => {
     const serviceKey = getSupabaseServiceKey();
     // biome-ignore lint/suspicious/noExplicitAny: cliente supabase-js sem tipos gerados no repo (schemas não-public)
     const db: any = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    // E00-S46 F6: escopo por Cliente do usuário real, com o Cliente resolvido no banco a partir do registro.
+    await exigirEscopoCliente(db, userId, "lancamento", lancamentoId);
 
     const { data: lancamento, error: lancamentoError } = await db
       .schema("financeiro")

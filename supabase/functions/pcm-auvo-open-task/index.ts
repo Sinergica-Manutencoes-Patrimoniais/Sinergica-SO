@@ -12,6 +12,7 @@ import { getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.t
 import { resolveAuvoPriority } from "../_shared/auvo/priority-map.ts";
 import { resolveAuvoTaskTypeId } from "../_shared/auvo/task-type-map.ts";
 import { envioLegadoBloqueado } from "../_shared/auvo/trava-envio-legado.ts";
+import { exigirEscopoCliente } from "../_shared/escopo-cliente.ts";
 
 const FN = "pcm-auvo-open-task";
 const InputSchema = z.object({
@@ -40,7 +41,7 @@ serve(async (req) => {
 
   try {
     if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
-    await requireAuth(req);
+    const { userId } = await requireAuth(req);
     const claims = claimsFrom(req);
     if (claims.user_role !== "superadmin" && claims.user_modulos?.pcm !== "escrita") {
       throw new HttpError(403, "Sem permissão de escrita no PCM");
@@ -56,6 +57,8 @@ serve(async (req) => {
     });
     // biome-ignore lint/suspicious/noExplicitAny: schemas Supabase não têm tipos gerados no repo.
     const db: any = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    // E00-S46 F6: escopo por Cliente do usuário real, com o Cliente resolvido no banco a partir do registro.
+    await exigirEscopoCliente(db, userId, "os", input.osId);
     const { data: os, error: osError } = await db
       .schema("pcm")
       .from("ordens_servico")
