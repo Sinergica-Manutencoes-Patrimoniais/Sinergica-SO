@@ -173,7 +173,8 @@ export const supabaseEquipamentosAdapter: EquipamentosGateway = {
   },
 
   async editar(input: EditarEquipamentoCommand) {
-    if (input.alterarIdentificador) throw new Error("Alteração de código deve usar a jornada de códigos públicos.");
+    if (input.alterarIdentificador)
+      throw new Error("Alteração de código deve usar a jornada de códigos públicos.");
     const cliente = await buscarCliente(input.clientId ?? null);
     const { data, error } = await supabase
       .schema("pcm")
@@ -290,20 +291,38 @@ export const supabaseEquipamentosAdapter: EquipamentosGateway = {
       const local = await supabase
         .schema("pcm")
         .from("locais")
-        .select("nome,area_id")
+        .select("nome,area_id,parent_id")
         .eq("id", item.localId)
         .maybeSingle();
       if (local.data) {
+        const areaId = local.data.area_id as string;
         const area = await supabase
           .schema("pcm")
           .from("areas")
           .select("nome")
-          .eq("id", local.data.area_id as string)
+          .eq("id", areaId)
           .maybeSingle();
+        let paiId = local.data.parent_id as string | null;
+        const caminho = [local.data.nome as string];
+        const visitados = new Set([item.localId]);
+        while (paiId && !visitados.has(paiId) && caminho.length < 64) {
+          visitados.add(paiId);
+          const pai = await supabase
+            .schema("pcm")
+            .from("locais")
+            .select("nome,parent_id")
+            .eq("area_id", areaId)
+            .eq("id", paiId)
+            .maybeSingle();
+          if (!pai.data) break;
+          caminho.unshift(pai.data.nome as string);
+          paiId = pai.data.parent_id as string | null;
+        }
         breadcrumb = {
           clienteNome: item.clienteNome,
           areaNome: (area.data?.nome as string | undefined) ?? null,
           localNome: local.data.nome as string,
+          caminhoLocal: paiId ? undefined : caminho,
         };
       }
     } else if (item.areaId) {

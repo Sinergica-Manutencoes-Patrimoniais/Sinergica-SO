@@ -150,7 +150,7 @@ function Lista({ userId, clienteId }: { userId: string; clienteId: string }) {
   for (const item of dadosCarregados) {
     const chave = JSON.stringify([item.alvo_tipo, item.alvo_id.toLowerCase()]);
     const grupo = agrupados.get(chave) ?? {
-      nome: `${item.alvo_tipo} · ${item.alvo_nome ?? item.alvo_id}`,
+      nome: `${item.alvo_tipo} · ${item.alvo_nome ?? "Nome indisponível"}`,
       itens: [],
     };
     grupo.itens.push(item);
@@ -191,8 +191,8 @@ function Lista({ userId, clienteId }: { userId: string; clienteId: string }) {
       {alvoSelecionado && (
         <p>
           Seleção atual: {alvoSelecionado.alvo_tipo} ·{" "}
-          {alvoSelecionado.alvo_nome ?? alvoSelecionado.alvo_id}. Apenas Pendências deste alvo podem
-          ser agrupadas.
+          {alvoSelecionado.alvo_nome ?? "Nome indisponível"}. Apenas Pendências deste alvo podem ser
+          agrupadas.
         </p>
       )}
       {itensSelecionados.length > 0 && !selecaoConferida && (
@@ -646,7 +646,7 @@ function Decidir({
   return (
     <article>
       <h3>
-        {item.alvo_tipo} · {item.alvo_nome ?? "Nome indisponível"} · {item.alvo_id}
+        {item.alvo_tipo} · {item.alvo_nome ?? "Nome indisponível"}
       </h3>
       <p>
         {rotuloPergunta(item.pergunta, textoPergunta)} · {item.estado} · revisão {item.revisao}

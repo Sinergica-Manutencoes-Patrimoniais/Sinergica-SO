@@ -40,6 +40,7 @@ export interface ItemContexto {
     clienteNome: string | null;
     areaNome: string | null;
     localNome: string | null;
+    caminhoLocal?: string[];
   } | null;
   sistemas: Array<{ id: string; nome: string; codigo: string | null }>;
   componentesFilhos: EquipamentoItem[];

@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-q
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { supabase } from "../../../../lib/supabase-client";
+import { rotuloPergunta, useTextosPerguntas } from "./textos-perguntas";
 const itemSchema = z
   .object({
     pendencia_id: z.string().guid(),
@@ -58,7 +59,8 @@ export function DividirComposicao({
   });
   async function conferirSessao(signal?: AbortSignal) {
     const r = await supabase.auth.getUser();
-    if (r.error || r.data.user?.id !== userId || signal?.aborted) throw new Error("Sessão alterada.");
+    if (r.error || r.data.user?.id !== userId || signal?.aborted)
+      throw new Error("Sessão alterada.");
   }
   const lista = useInfiniteQuery({
     queryKey: ["backlog-divisao-itens", userId, clienteId, composicaoId],
@@ -77,32 +79,53 @@ export function DividirComposicao({
       if (error) throw error;
       const pagina = z.array(itemSchema).max(20).parse(data);
       let anterior = pageParam?.toLowerCase() ?? "";
-      for (const item of pagina) { const atual = item.pendencia_id.toLowerCase(); if (atual <= anterior) throw new Error("Página divergente."); anterior = atual; }
+      for (const item of pagina) {
+        const atual = item.pendencia_id.toLowerCase();
+        if (atual <= anterior) throw new Error("Página divergente.");
+        anterior = atual;
+      }
       await conferirSessao(signal);
       return pagina;
     },
     getNextPageParam: (p) => (p.length === 20 ? p.at(-1)?.pendencia_id : undefined),
   });
   const linhas = lista.data?.pages.flat() ?? [];
-  const divergentes = linhas.some((item, i) => i > 0 && item.pendencia_id.toLowerCase() <= linhas[i - 1]!.pendencia_id.toLowerCase());
-  const fotografia = JSON.stringify([userId, clienteId, composicaoId, revisao, total, [...selecionadas].sort(), motivo.trim(),
-    linhas.filter(item => selecionadas.includes(item.pendencia_id))]);
+  const textos = useTextosPerguntas(
+    userId,
+    clienteId,
+    linhas.map((item) => item.pendencia_id),
+  );
+  const divergentes = linhas.some((item, i) => {
+    const anterior = linhas[i - 1];
+    return (
+      anterior != null && item.pendencia_id.toLowerCase() <= anterior.pendencia_id.toLowerCase()
+    );
+  });
+  const fotografia = JSON.stringify([
+    userId,
+    clienteId,
+    composicaoId,
+    revisao,
+    total,
+    [...selecionadas].sort(),
+    motivo.trim(),
+    linhas.filter((item) => selecionadas.includes(item.pendencia_id)),
+  ]);
   const confirmado = confirmacao === fotografia;
   const envio = useMutation({
     mutationFn: async (p: Pedido) => {
       await conferirSessao();
-      if (sessionStorage.getItem(storage) !== JSON.stringify(p)) throw new Error("Tentativa divergente.");
-      const { data, error } = await supabase
-        .schema("pcm")
-        .rpc("sso_dividir_composicao_backlog", {
-          p_request_id: p.requestId,
-          p_cliente_id: p.clienteId,
-          p_origem_id: p.origemId,
-          p_expected_revision: p.revisao,
-          p_destino_id: p.destinoId,
-          p_itens: p.itens,
-          p_motivo: p.motivo,
-        });
+      if (sessionStorage.getItem(storage) !== JSON.stringify(p))
+        throw new Error("Tentativa divergente.");
+      const { data, error } = await supabase.schema("pcm").rpc("sso_dividir_composicao_backlog", {
+        p_request_id: p.requestId,
+        p_cliente_id: p.clienteId,
+        p_origem_id: p.origemId,
+        p_expected_revision: p.revisao,
+        p_destino_id: p.destinoId,
+        p_itens: p.itens,
+        p_motivo: p.motivo,
+      });
       if (error) throw error;
       const r = z
         .object({
@@ -225,32 +248,45 @@ export function DividirComposicao({
         </p>
       )}
       {lista.isPending && <output>Consultando itens…</output>}
-      <fieldset disabled={!!pendente || envio.isPending || lista.isFetching || lista.isError || divergentes}>
+      <fieldset
+        disabled={!!pendente || envio.isPending || lista.isFetching || lista.isError || divergentes}
+      >
         <ul>
-          {!lista.isFetching && !lista.isError && !divergentes && linhas.map((p) => (
-            <li key={p.pendencia_id}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={selecionadas.includes(p.pendencia_id)}
-                  disabled={p.situacao !== "sem_parcela" || p.revisao_atual !== p.revisao_origem}
-                  onChange={(e) => {
-                    setConfirmacao(null);
-                    setSelecionadas((atual) =>
-                      e.target.checked
-                        ? [...atual, p.pendencia_id]
-                        : atual.filter((id) => id !== p.pendencia_id),
-                    );
-                  }}
-                />{" "}
-                Chave da pergunta {p.pergunta} · Pendência {p.pendencia_id} · {p.situacao}
-              </label>
-            </li>
-          ))}
+          {!lista.isFetching &&
+            !lista.isError &&
+            !divergentes &&
+            linhas.map((p) => (
+              <li key={p.pendencia_id}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={selecionadas.includes(p.pendencia_id)}
+                    disabled={p.situacao !== "sem_parcela" || p.revisao_atual !== p.revisao_origem}
+                    onChange={(e) => {
+                      setConfirmacao(null);
+                      setSelecionadas((atual) =>
+                        e.target.checked
+                          ? [...atual, p.pendencia_id]
+                          : atual.filter((id) => id !== p.pendencia_id),
+                      );
+                    }}
+                  />{" "}
+                  {rotuloPergunta(p.pergunta, textos.data?.get(p.pendencia_id.toLowerCase()))} ·{" "}
+                  {p.situacao === "sem_parcela" ? "Sem parcela" : "Pendência alterada"}
+                </label>
+              </li>
+            ))}
         </ul>
         <label>
           Motivo{" "}
-          <textarea value={motivo} maxLength={2000} onChange={(e) => { setMotivo(e.target.value); setConfirmacao(null); }} />
+          <textarea
+            value={motivo}
+            maxLength={2000}
+            onChange={(e) => {
+              setMotivo(e.target.value);
+              setConfirmacao(null);
+            }}
+          />
         </label>
         <p>
           Selecionadas: {selecionadas.length} de {total} · revisão da composição {revisao}.
@@ -292,7 +328,7 @@ export function DividirComposicao({
           Repetir tentativa de divisão
         </button>
       )}
-      {aviso && <p role="status">{aviso}</p>}
+      {aviso && <output>{aviso}</output>}
     </section>
   );
 }

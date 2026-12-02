@@ -209,8 +209,10 @@ function Conteudo({ userId, clienteId, localId, caminho }: Props) {
       tipoItem?: "equipamento" | "componente";
     }[]
   >();
+  const titulos = new Map<string, string>();
   function adicionar(
     secao: string,
+    titulo: string,
     entrada: {
       id: string;
       nome: string;
@@ -222,12 +224,13 @@ function Conteudo({ userId, clienteId, localId, caminho }: Props) {
     const anterior = secoes.get(secao) ?? [];
     anterior.push(entrada);
     secoes.set(secao, anterior);
+    if (!titulos.has(secao)) titulos.set(secao, titulo);
   }
   for (const i of itensCarregados) {
     const sistemas = relacoes.filter((r) => r.item_id === i.id);
     const unico = sistemas.length === 1 ? sistemas[0] : undefined;
     const secao = unico
-      ? `Sistema ${unico.sistemas.nome}${unico.sistemas.ativo ? "" : " (inativo)"} · ${unico.sistema_id}`
+      ? `Sistema ${unico.sistemas.nome}${unico.sistemas.ativo ? "" : " (inativo)"}`
       : sistemas.length > 1
         ? "Múltiplos vínculos — revisar"
         : "Sistema não identificado nas páginas carregadas";
@@ -236,10 +239,10 @@ function Conteudo({ userId, clienteId, localId, caminho }: Props) {
       : null;
     const referenciaPai = i.parent_item_id
       ? pai
-        ? `${pai.nome} (${pai.id})`
-        : `${i.parent_item_id} (nome fora dos itens carregados)`
+        ? `${pai.nome}`
+        : "nome fora dos itens carregados"
       : "não informado";
-    adicionar(secao, {
+    adicionar(unico?.sistema_id ?? secao, secao, {
       id: i.id,
       nome: i.nome,
       tipoItem: i.tipo,
@@ -251,14 +254,14 @@ function Conteudo({ userId, clienteId, localId, caminho }: Props) {
     const categoria = categoriasCarregadas.find((c) => c.id === g.categoria_id);
     const secao = g.sistema_id
       ? sistema
-        ? `Sistema ${sistema.nome}${sistema.ativo ? "" : " (inativo)"} · ${g.sistema_id}`
-        : `Sistema ${g.sistema_id} · nome indisponível nas páginas carregadas`
+        ? `Sistema ${sistema.nome}${sistema.ativo ? "" : " (inativo)"}`
+        : "Sistema com nome indisponível nas páginas carregadas"
       : "Sistema não informado";
-    adicionar(secao, {
+    adicionar(g.sistema_id ?? secao, secao, {
       id: g.id,
       nome: g.nome,
       grupoId: g.id,
-      descricao: `Grupo Quantitativo · ${g.nome} · quantidade ${g.quantidade} · categoria ${categoria ? categoria.nome : `${g.categoria_id} (nome indisponível nas páginas carregadas)`}`,
+      descricao: `Grupo Quantitativo · ${g.nome} · quantidade ${g.quantidade} · categoria ${categoria?.nome ?? "nome indisponível nas páginas carregadas"}`,
     });
   }
   return (
@@ -300,9 +303,9 @@ function Conteudo({ userId, clienteId, localId, caminho }: Props) {
         gruposCarregados.length === 0 && (
           <p>Nenhum ativo carregado; isso não comprova ausência física.</p>
         )}
-      {Array.from(secoes.entries()).map(([nome, linhas]) => (
-        <section key={nome}>
-          <h5>{nome}</h5>
+      {Array.from(secoes.entries()).map(([chave, linhas]) => (
+        <section key={chave}>
+          <h5>{titulos.get(chave)}</h5>
           {(["componente", "equipamento", "grupo"] as const).map((tipo) => {
             const itensDoTipo = linhas.filter((linha) =>
               tipo === "grupo" ? !!linha.grupoId : linha.tipoItem === tipo,

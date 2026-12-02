@@ -285,7 +285,7 @@ function Conteudo({ detalhe }: { detalhe: DetalheAtivo }) {
   const caminho = [
     breadcrumb?.clienteNome,
     breadcrumb?.areaNome,
-    breadcrumb?.localNome ?? "Sem local",
+    ...(breadcrumb?.caminhoLocal ?? [breadcrumb?.localNome ?? "Sem local"]),
   ]
     .filter((v) => v != null && v !== "")
     .join(" › ");

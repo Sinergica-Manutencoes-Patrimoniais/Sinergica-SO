@@ -220,6 +220,13 @@ function Conteudo({ userId, clienteId, tipo, ativoId, onAtualizado }: Props) {
       </p>
     );
   if (!permitido) return null;
+  const erroCiclo = ciclo.error as { code?: string } | null;
+  const mensagemCiclo =
+    erroCiclo?.code === "55000"
+      ? "A edição do código ainda não foi liberada."
+      : erroCiclo?.code === "42501"
+        ? "O código ainda não tem um registro de edição disponível para este acesso."
+        : "Não foi possível consultar a edição do código.";
   const cicloAtual = !ciclo.isFetching && !ciclo.isError ? ciclo.data : undefined;
   const protegido = !!(
     cicloAtual?.aprovado_em ||
@@ -239,10 +246,12 @@ function Conteudo({ userId, clienteId, tipo, ativoId, onAtualizado }: Props) {
       {ciclo.isFetching && <output>Consultando ciclo do código…</output>}
       {ciclo.isError && (
         <p role="alert">
-          Ciclo indisponível ou não autorizado.{" "}
-          <button type="button" onClick={() => void ciclo.refetch()}>
-            Tentar novamente
-          </button>
+          {mensagemCiclo}{" "}
+          {erroCiclo?.code !== "55000" && erroCiclo?.code !== "42501" && (
+            <button type="button" onClick={() => void ciclo.refetch()}>
+              Tentar novamente
+            </button>
+          )}
         </p>
       )}
       {cicloAtual && (
