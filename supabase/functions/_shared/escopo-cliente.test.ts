@@ -25,17 +25,17 @@ Deno.test("gate desligado (banco devolve true): segue sem erro, como antes", asy
   }]);
 });
 
-Deno.test("fora do escopo (banco devolve false): 403 sem_acesso", async () => {
+Deno.test("fora do escopo ou inexistente (banco devolve false): o mesmo 404, sem oráculo", async () => {
   const { db } = falso({ data: false, error: null });
   const erro = await assertRejects(() => exigirEscopoCliente(db, "u1", "lancamento", "l-1"), HttpError);
-  assertEquals((erro as HttpError).status, 403);
-  assertEquals((erro as HttpError).message, "sem_acesso");
+  assertEquals((erro as HttpError).status, 404);
+  assertEquals((erro as HttpError).message, "nao_encontrado_ou_sem_acesso");
 });
 
 Deno.test("resposta inesperada (não boolean true): nega", async () => {
   const { db } = falso({ data: null, error: null });
   const erro = await assertRejects(() => exigirEscopoCliente(db, "u1", "os", "os-1"), HttpError);
-  assertEquals((erro as HttpError).status, 403);
+  assertEquals((erro as HttpError).status, 404);
 });
 
 Deno.test("função do banco ainda não publicada (PGRST202/42883): nada muda", async () => {

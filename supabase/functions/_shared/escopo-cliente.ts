@@ -5,7 +5,7 @@
 // do registro (config.sso_registro_no_escopo_do_usuario), nunca de um cliente_id vindo do corpo.
 //
 // Com o gate desligado a função do banco devolve true para tudo: a Edge Function segue exatamente como
-// antes. Registro inexistente também devolve true, para a Edge responder o mesmo 404 de sempre.
+// antes. Com o gate ligado, registro inexistente e de outro Cliente dão o mesmo erro (sem oráculo).
 import { HttpError } from "./auth.ts";
 
 export type TipoRegistroEscopo =
@@ -41,5 +41,7 @@ export async function exigirEscopoCliente(
     if (error.code && FUNCAO_AUSENTE.has(error.code)) return;
     throw new HttpError(503, "Verificação de acesso indisponível");
   }
-  if (data !== true) throw new HttpError(403, "sem_acesso");
+  // Registro de outro Cliente e registro inexistente dão o MESMO erro (BAIXO-3 da revisão do #215):
+  // com o gate ligado, o banco responde false para os dois.
+  if (data !== true) throw new HttpError(404, "nao_encontrado_ou_sem_acesso");
 }

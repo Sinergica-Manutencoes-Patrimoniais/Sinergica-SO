@@ -378,6 +378,29 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
 - Os testes de todas as RPCs `*_servico` e de personificação (193 arquivos pgTAP) seguem verdes com a nova regra de
   sistema.
 
+## Revisão adversarial do #215 e nits do #214 (02/12/2026, migration 1943)
+
+- **BAIXO-1:** o `check-escopo-edge` agora segue os imports relativos (`./x`, `../_shared/...`) a partir do `index.ts`.
+  Ignora só o `_shared/auth.ts`, que apenas define `requireAuth`/`getSupabaseServiceKey`. Além disso, **toda** pasta de
+  função tem de estar em `GUARDADAS`, `CLASSIFICADAS` ou `SEM_USUARIO`: função nova nunca passa sem decisão escrita.
+  Seguindo os imports, apareceram e foram classificadas:
+  - `pcm-cronograma-xlsx-receber`, `pcm-estrutura-xlsx-receber` e `pcm-receber-levantamento-estruturado`: autorizam com
+    o JWT do usuário e usam `service_role` só no rate limit;
+  - `importar-relatorio-pdf` e `pcm-classificar-itens-gutd`: `service_role` só na configuração e no custo do OpenRouter.
+
+  Hoje são 84 pastas: 8 com guarda, 47 classificadas e 29 sem usuário final (cron, integração interna, webhooks).
+- **BAIXO-2 (mantido):** qualquer erro do banco na verificação de escopo vira 503 na Edge Function. Fica assim de
+  propósito, porque falha fechado: a função não segue sem verificar. A única exceção é a função do banco ainda não
+  publicada (`PGRST202`/`42883`), que mantém o comportamento anterior durante a janela de deploy.
+- **BAIXO-3:** com o gate ligado, `config.sso_registro_no_escopo_do_usuario` devolve false também para registro
+  inexistente, e o helper responde o mesmo `404 nao_encontrado_ou_sem_acesso` para inexistente e outro Cliente. Fecha o
+  oráculo 403/404. Com escopo global, ou com o gate desligado, segue para o 404 da própria função, como antes.
+- **Nits do #214:**
+  - pgTAP do baixo (c) com um usuário que tem escopo em A **e** C: o contrato do A com proposta do C é recusado pela
+    policy (mesmo Cliente), com o trigger de origem desligado no teste para isolar a policy;
+  - `marketing.fn_vincular_oportunidade` dá o mesmo `sem_acesso` para oportunidade inexistente e fora do escopo. Com
+    escopo global, inclusive com o gate desligado, mantém `oportunidade_inexistente`.
+
 ## Decisões (01/12/2026)
 
 1. Escopo global por papel: **só `superadmin`**. Gestor/`supervisor` e demais sempre por concessão

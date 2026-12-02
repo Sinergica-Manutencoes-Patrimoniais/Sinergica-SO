@@ -1,13 +1,36 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { analisarFuncao, CLASSIFICADAS, GUARDADAS } from "./check-escopo-edge.mjs";
+import { analisarFuncao, CLASSIFICADAS, fontesDaFuncao, GUARDADAS, SEM_USUARIO } from "./check-escopo-edge.mjs";
 
 const AUTH = 'import { getSupabaseServiceKey, requireAuth } from "../_shared/auth.ts";\n';
 const guardada = (corpo) => [`${AUTH}const { userId } = await requireAuth(req);\n${corpo}`];
 
-test("função sem usuário ou sem chave de serviço: fora do check", () => {
-  assert.deepEqual(analisarFuncao("x-nova", ["const db = createClient(url, getSupabaseServiceKey());"]), []);
-  assert.deepEqual(analisarFuncao("x-nova", ["await requireAuth(req); db.from('a')"]), []);
+test("BAIXO-1: pasta não classificada falha mesmo sem usuário ou sem chave de serviço", () => {
+  assert.match(analisarFuncao("x-nova", ["const db = createClient(url, getSupabaseServiceKey());"])[0], /sem classificação/);
+  assert.match(analisarFuncao("x-nova", ["await requireAuth(req); db.from('a')"])[0], /sem classificação/);
+});
+
+test("SEM_USUARIO passa sem usuário; se passar a autenticar usuário com service_role, falha", () => {
+  const nome = Object.keys(SEM_USUARIO)[0];
+  assert.deepEqual(analisarFuncao(nome, ["requireServiceRole(req); getSupabaseServiceKey();"]), []);
+  assert.match(analisarFuncao(nome, [`${AUTH}await requireAuth(req); getSupabaseServiceKey();`])[0], /reclassifique/);
+});
+
+test("BAIXO-1: segue imports relativos (../_shared) e ignora só a definição em _shared/auth.ts", async () => {
+  const arquivos = {
+    "/f/nova/index.ts": 'import { entrada } from "../_shared/x/entrada.ts";\nentrada();',
+    "/f/_shared/x/entrada.ts": 'import { borda } from "./borda.ts";\nimport { requireAuth } from "../auth.ts";',
+    "/f/_shared/x/borda.ts": 'const s = ler("SUPABASE_SERVICE_ROLE_KEY"); await usuario.auth.getUser();',
+    "/f/_shared/auth.ts": "export async function requireAuth() {} export function getSupabaseServiceKey() {}",
+  };
+  const fontes = await fontesDaFuncao("/f", "nova", async (c) => {
+    if (!(c in arquivos)) throw new Error("ausente");
+    return arquivos[c];
+  });
+  assert.equal(fontes.length, 4);
+  assert.match(analisarFuncao("nova", fontes)[0], /sem exigirEscopoCliente nem classificação/);
+  const soDefinicao = await fontesDaFuncao("/f", "outra", async (c) => (c === "/f/outra/index.ts" ? 'import { requireAuth } from "../_shared/auth.ts";' : arquivos[c]));
+  assert.match(analisarFuncao("outra", soDefinicao)[0], /sem classificação/);
 });
 
 test("função nova com usuário + service_role, sem guarda e sem classificação: falha", () => {
@@ -41,5 +64,6 @@ test("guardada sem a chamada falha; chamada fora de GUARDADAS exige registro", (
 });
 
 test("listas não se sobrepõem", () => {
-  for (const nome of Object.keys(GUARDADAS)) assert.equal(CLASSIFICADAS[nome], undefined, nome);
+  for (const nome of Object.keys(GUARDADAS)) assert.equal(CLASSIFICADAS[nome] ?? SEM_USUARIO[nome], undefined, nome);
+  for (const nome of Object.keys(CLASSIFICADAS)) assert.equal(SEM_USUARIO[nome], undefined, nome);
 });

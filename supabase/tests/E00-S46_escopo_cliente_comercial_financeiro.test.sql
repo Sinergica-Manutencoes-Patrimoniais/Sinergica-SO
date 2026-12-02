@@ -3,7 +3,7 @@
 -- desta fatia: com o gate desligado ninguém vê menos — usuário só do Financeiro (sem PCM) segue
 -- vendo o lançamento ligado a OS; com o gate ligado, vê no Cliente do escopo.
 begin;
-select plan(92);
+select plan(96);
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values
  ('e0046500-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','s46f5-admin@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now()),
  ('e0046500-0000-4000-8000-000000000002','00000000-0000-0000-0000-000000000000','authenticated','authenticated','s46f5-fin@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now()),
@@ -84,6 +84,18 @@ insert into pcm.sistemas(id,cliente_id,nome) values ('e0046500-0000-4000-8000-00
 insert into pcm.planos_preventivos(id,cliente_id,sistema_id,questionario_id,tipo_tarefa_id,nome,primeira_data,intervalo_unidade,intervalo_n,created_by,estado) values ('e0046500-0000-4000-8000-000000000139','e0046500-0000-4000-8000-00000000000b','e0046500-0000-4000-8000-000000000138','e0046500-0000-4000-8000-00000000012e','e0046500-0000-4000-8000-00000000012f','[TESTE] Plano B',current_date,'meses',1,'e0046500-0000-4000-8000-000000000001','ativo');
 insert into financeiro.lancamentos(id,tipo,valor_centavos,data_competencia,categoria_id,status,data_vencimento,os_id) values ('e0046500-0000-4000-8000-00000000013a','entrada',100,current_date,(select id from financeiro.categorias where tipo='entrada' limit 1),'previsto',current_date,'e0046500-0000-4000-8000-000000000117');
 
+-- Nit do #214: usuário com escopo em A e C (o baixo (c) exige o MESMO Cliente mesmo vendo os dois).
+-- O trigger de origem do contrato (0955) recusa antes; aqui fica desligado para provar a policy.
+alter table comercial.contratos disable trigger e03_s07_validar_origem_contrato;
+insert into auth.users(id,instance_id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values
+ ('e0046500-0000-4000-8000-0000000000c2','00000000-0000-0000-0000-000000000000','authenticated','authenticated','s46f5-com2@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now());
+insert into config.usuarios(user_id,papel,nome,ativo) values ('e0046500-0000-4000-8000-0000000000c2','colaborador','Comercial A e C S46 F5',true);
+insert into config.usuario_modulos(user_id,modulo,nivel) values ('e0046500-0000-4000-8000-0000000000c2','comercial','escrita');
+insert into pcm.clientes(id,nome,ativo,created_by) values ('e0046500-0000-4000-8000-00000000000c','[TESTE] Cliente C S46 F5',true,'e0046500-0000-4000-8000-000000000001');
+insert into config.sso_concessoes(usuario_id,acao,cliente_id) values ('e0046500-0000-4000-8000-0000000000c2','cliente.acessar','e0046500-0000-4000-8000-00000000000a'), ('e0046500-0000-4000-8000-0000000000c2','cliente.acessar','e0046500-0000-4000-8000-00000000000c');
+insert into comercial.oportunidades(id,cliente_id,etapa_id,titulo) values ('e0046500-0000-4000-8000-0000000c0c01','e0046500-0000-4000-8000-00000000000c',(select id from comercial.etapas_funil order by ordem limit 1),'[TESTE] Oportunidade C');
+insert into comercial.propostas(id,tipo,oportunidade_id) values ('e0046500-0000-4000-8000-0000000c0c02','simples','e0046500-0000-4000-8000-0000000c0c01'), ('e0046500-0000-4000-8000-0000000c0c03','simples','e0046500-0000-4000-8000-0000000c0c01');
+
 create function pg_temp.como(p_id uuid, p_papel text, p_mod jsonb) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims', jsonb_build_object('sub',p_id,'role','authenticated','user_role',p_papel,'user_modulos',p_mod)::text, true);
@@ -114,6 +126,7 @@ select is(pg_temp.ve($$select 1 from comercial.oportunidades where id in ('e0046
 select is(pg_temp.ve($$select 1 from comercial.oportunidade_eventos where id in ('e0046500-0000-4000-8000-000000000106','e0046500-0000-4000-8000-00000000011a')$$), 2, 'gate desligado: comercial.oportunidade_eventos do A e do B (Comercial)');
 select is(pg_temp.ve($$select 1 from comercial.proposta_decisoes where id in ('e0046500-0000-4000-8000-00000000010b','e0046500-0000-4000-8000-00000000011f')$$), 2, 'gate desligado: comercial.proposta_decisoes do A e do B (Comercial)');
 select is(pg_temp.ve($$select 1 from comercial.contratos where id in ('e0046500-0000-4000-8000-00000000010c','e0046500-0000-4000-8000-000000000120')$$), 2, 'gate desligado: comercial.contratos do A e do B (Comercial)');
+select throws_ok($$select marketing.fn_vincular_oportunidade('e0046500-0000-4000-8000-0000000000ee','e0046500-0000-4000-8000-0000000c0cff')$$, '22023', 'oportunidade_inexistente', 'gate desligado: oportunidade inexistente segue oportunidade_inexistente (como antes)');
 select pg_temp.sair();
 select pg_temp.como('e0046500-0000-4000-8000-000000000001','superadmin','{}');
 select is(pg_temp.ve($$select 1 from comercial.propostas where id in ('e0046500-0000-4000-8000-000000000107','e0046500-0000-4000-8000-00000000011b')$$), 2, 'gate desligado: comercial.propostas do A e do B (superadmin)');
@@ -185,6 +198,11 @@ select lives_ok($$select comercial.fn_encerrar_contrato('e0046500-0000-4000-8000
 select throws_ok($$select marketing.fn_vincular_oportunidade('e0046500-0000-4000-8000-0000000000ee','e0046500-0000-4000-8000-000000000119')$$, '42501', 'sem_acesso', 'fn_vincular_oportunidade negativo: oportunidade do B');
 select throws_ok($$select marketing.fn_vincular_oportunidade('e0046500-0000-4000-8000-0000000000ee','e0046500-0000-4000-8000-000000000105')$$, '22023', 'entrada_inexistente', 'fn_vincular_oportunidade positivo: oportunidade do A passa pela guarda (falha só por não haver entrada)');
 select throws_matching($$insert into comercial.contratos(proposta_id,cliente_id,tipo,vigencia_inicio,created_by) values ('e0046500-0000-4000-8000-000000000136','e0046500-0000-4000-8000-00000000000a','residente',current_date,'e0046500-0000-4000-8000-000000000003')$$, 'row-level security|contrato_indisponivel', 'baixo (c): contrato do A com proposta do B recusado (policy de mesmo Cliente ou guarda do contrato)');
+select throws_ok($$select marketing.fn_vincular_oportunidade('e0046500-0000-4000-8000-0000000000ee','e0046500-0000-4000-8000-0000000c0cff')$$, '42501', 'sem_acesso', 'nit #214: oportunidade inexistente dá o mesmo erro que a de outro Cliente (sem oráculo)');
+select pg_temp.sair();
+select pg_temp.como('e0046500-0000-4000-8000-0000000000c2','colaborador','{"comercial":"escrita"}');
+select throws_ok($$insert into comercial.contratos(proposta_id,cliente_id,tipo,vigencia_inicio,created_by) values ('e0046500-0000-4000-8000-0000000c0c02','e0046500-0000-4000-8000-00000000000a','residente',current_date,'e0046500-0000-4000-8000-0000000000c2')$$, '42501', null, 'nit #214 / baixo (c): quem vê A e C não grava contrato do A com proposta do C (mesmo Cliente)');
+select lives_ok($$insert into comercial.contratos(proposta_id,cliente_id,tipo,vigencia_inicio,created_by) values ('e0046500-0000-4000-8000-0000000c0c03','e0046500-0000-4000-8000-00000000000c','residente',current_date,'e0046500-0000-4000-8000-0000000000c2')$$, 'baixo (c) positivo: contrato do C com proposta do C');
 select pg_temp.sair();
 
 -- Propostas e custos (só superadmin hoje): prova com papeis_globais sem superadmin
