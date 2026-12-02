@@ -22,13 +22,13 @@ export interface AlocacaoFormData {
 
 /** AC-1: semana em colunas seg–sáb (6 dias, mesmo formato da referência visual da reunião).
  * `referencia` pode ser qualquer dia da semana — sempre normaliza pra segunda-feira daquela semana. */
-export function diasDaSemana(referencia: Date): string[] {
+export function diasDaSemana(referencia: Date, incluirDomingo = false): string[] {
   const dia = referencia.getDay(); // 0=dom..6=sáb
   const deslocamentoSegunda = dia === 0 ? -6 : 1 - dia;
   const segunda = new Date(referencia);
   segunda.setDate(referencia.getDate() + deslocamentoSegunda);
   segunda.setHours(0, 0, 0, 0);
-  return Array.from({ length: 6 }, (_, i) => {
+  return Array.from({ length: incluirDomingo ? 7 : 6 }, (_, i) => {
     const d = new Date(segunda);
     d.setDate(segunda.getDate() + i);
     return d.toISOString().slice(0, 10);
