@@ -52,5 +52,5 @@ Consistência (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f4.sql`.
 
 ## Migration 1941 — Comercial e Financeiro (F5)
 
-Detalhe no ADR-1713, seção F5. Teste: `supabase/tests/E00-S46_escopo_cliente_comercial_financeiro.test.sql` (78).
+Detalhe no ADR-1713, seção F5. Teste: `supabase/tests/E00-S46_escopo_cliente_comercial_financeiro.test.sql` (92).
 Consistência (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f5.sql`.

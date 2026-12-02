@@ -35,19 +35,25 @@ escopada as (
   select qn from com_policy c where not exists (select 1 from pol p where p.qn=c.qn and p.permissive='PERMISSIVE' and p.expr !~ 'sso_autorizar_acao'))
 select distinct qn from filho where qn not in (select qn from escopada);
 
+-- RPC com dado de Cliente = cita cliente_id/client_id/pcm.clientes OU qualquer tabela que já tem
+-- policy escopo_cliente (o conjunto vem do catálogo e cresce com as fatias). Schemas marketing e
+-- growth entram (MÉDIO-3 da revisão do #214); atendimento fica fora por decisão do dono.
 create temp view v_rpc as
-with recursive f as (
+with recursive esc as (
+  select string_agg(distinct regexp_replace(schemaname||'.'||tablename, '\.', '\.'), '|') padrao
+  from pg_policies where policyname like 'escopo_cliente%'),
+f as (
   select p.oid, n.nspname||'.'||p.proname qn, p.prosrc src, p.prosecdef d, p.prorettype
   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-  where n.nspname in ('pcm','comercial','financeiro','config','public','gestao') and p.prokind='f'),
-chama as (select distinct f.qn de, lower(m[1]) para from f, regexp_matches(f.src, '((?:pcm|config|comercial|financeiro|public|gestao)\.[a-z0-9_]+)\s*\(', 'gi') m),
+  where n.nspname in ('pcm','comercial','financeiro','config','public','gestao','marketing','growth') and p.prokind='f'),
+chama as (select distinct f.qn de, lower(m[1]) para from f, regexp_matches(f.src, '((?:pcm|config|comercial|financeiro|public|gestao|marketing|growth)\.[a-z0-9_]+)\s*\(', 'gi') m),
 coberta(qn) as (
   select qn from f where src ~ '(sso_autorizar_acao|sso_exigir_cliente_no_escopo|sso_clientes_no_escopo|usuario_cliente)'
   union
   select c.de from chama c join coberta k on k.qn = c.para)
-select distinct f.qn from f
+select distinct f.qn from f, esc
 where f.d and f.prorettype <> 'trigger'::regtype and has_function_privilege('authenticated', f.oid, 'EXECUTE')
-  and f.src ~* '(cliente_id|client_id|pcm\.clientes|pcm\.chamados|pcm\.ordens_servico)'
+  and (f.src ~* '(cliente_id|client_id|pcm\.clientes)' or f.src ~* ('\m(' || esc.padrao || ')\M'))
   and f.qn not in (select qn from coberta);
 
 
@@ -62,6 +68,10 @@ insert into rpcs_isentas values
     ('config.sso_listar_concessoes', 'só superadmin (sso_verificar_consulta_admin), escopo global'),
     ('financeiro.fn_portal_cobrancas', 'Portal: só cliente-sindico, preso ao cliente_id do vínculo'),
     ('financeiro.fn_portal_faturas', 'Portal: só cliente-sindico, preso ao cliente_id do vínculo'),
+    ('config.sso_linha_do_cliente', 'oráculo booleano documentado (F5): só diz se o registro de id conhecido é do Cliente de id conhecido; usado no WITH CHECK de comercial/financeiro.contratos'),
+    ('config.sso_local_pai_mesma_area', 'oráculo booleano documentado (F4): só diz se um local de id conhecido está numa área de id conhecido; usado na policy de locais'),
+    ('financeiro.fn_aliquota_efetiva_atual', 'devolve só a alíquota efetiva da empresa (agregado fiscal de todas as receitas), nenhum dado por Cliente'),
+    ('marketing.fn_receita_por_campanha', 'Marketing: pergunta ao dono para a F8 (fica fora como o Atendimento ou entra?), ADR-1713'),
     ('pcm.portal_marcar_notificacao_lida', 'Portal: só cliente-sindico, preso ao cliente_id do JWT'),
     ('pcm.sso_contar_orfaos_fila_admin', 'só superadmin, escopo global'),
     ('pcm.sso_inventariar_codigos_legados', 'só superadmin, escopo global');

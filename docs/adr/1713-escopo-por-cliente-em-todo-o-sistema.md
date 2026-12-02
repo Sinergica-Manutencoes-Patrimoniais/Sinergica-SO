@@ -322,6 +322,28 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
   `sso_linha_no_escopo` ou `exists` no pai; o global sozinho não conta.
 - Consultas de consistência (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f5.sql` — divergências
   (0 no local) e contagens informativas de linhas sem Cliente.
+- **Revisão adversarial do #214 (FAIL, 3 médios — corrigidos no mesmo PR):**
+  - MÉDIO-1: `comercial.fn_encerrar_contrato` e `financeiro.fn_encerrar_plano_faturamento` só checavam módulo;
+    agora exigem o escopo pelo Cliente da linha travada (no plano, resolvido e travado antes do update).
+  - MÉDIO-2: `financeiro.sso_comprovante_autorizado` (download do comprovante) exige o Cliente do lançamento no
+    escopo (sem Cliente = só módulo), com a mesma mensagem de "não encontrado".
+  - MÉDIO-3 (causa raiz): o lint de RPC só via corpos com `cliente_id`/`client_id`/`pcm.clientes|chamados|ordens_servico`.
+    Agora considera dado de Cliente também **qualquer tabela que já tem policy `escopo_cliente`** (conjunto lido do
+    catálogo) e cobre os schemas `marketing` e `growth`. Apareceram e foram guardadas também
+    `pcm.materializar_ocorrencias_preventivas`, `pcm.fn_recalcular_totais_inspecao` (que nem checava módulo) e
+    `marketing.fn_vincular_oportunidade` (escreve referência a oportunidade do Comercial). Isentas com motivo:
+    `financeiro.fn_aliquota_efetiva_atual` (só a alíquota da empresa), `marketing.fn_receita_por_campanha` (ver
+    pergunta abaixo) e os helpers booleanos `config.sso_local_pai_mesma_area` e `config.sso_linha_do_cliente`.
+  - Baixo (c): os WITH CHECK de `comercial.contratos` × proposta e `financeiro.contratos` × contrato comercial
+    exigem o **mesmo** Cliente (`config.sso_linha_do_cliente`, só com o gate ligado).
+  - Baixos (a) e (d), oráculos booleanos: `sso_linha_no_escopo`, `sso_linha_do_cliente` e
+    `sso_local_pai_mesma_area` precisam de EXECUTE para `authenticated` (a policy roda com o papel do usuário) e
+    respondem só sim/não para ids que a pessoa já tem; não devolvem nome, Cliente nem linha. Documentado, não
+    reduzido (reduzir exigiria tirar o helper da policy, o que traria de volta o RLS de outro módulo).
+- **Pergunta ao dono para a F8 — Marketing:** `marketing.fn_receita_por_campanha` soma receita de todos os
+  Clientes por campanha. O Marketing fica fora do escopo por Cliente, como o Atendimento (a campanha é da
+  empresa), ou entra (cada usuário só vê receita dos Clientes do seu escopo)? Até a decisão, a função está isenta
+  no lint com esse motivo. `fn_vincular_oportunidade` já respeita o escopo, porque grava em dado do Comercial.
 - Próximo: F6 (Edge Functions com `service_role`) e F8 (ligar o gate em produção).
 
 ## Decisões (01/12/2026)

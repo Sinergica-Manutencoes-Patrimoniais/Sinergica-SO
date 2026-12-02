@@ -3,13 +3,13 @@
 -- desta fatia: com o gate desligado ninguém vê menos — usuário só do Financeiro (sem PCM) segue
 -- vendo o lançamento ligado a OS; com o gate ligado, vê no Cliente do escopo.
 begin;
-select plan(78);
+select plan(92);
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values
  ('e0046500-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','s46f5-admin@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now()),
  ('e0046500-0000-4000-8000-000000000002','00000000-0000-0000-0000-000000000000','authenticated','authenticated','s46f5-fin@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now()),
  ('e0046500-0000-4000-8000-000000000003','00000000-0000-0000-0000-000000000000','authenticated','authenticated','s46f5-com@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now());
 insert into config.usuarios(user_id,papel,nome,ativo) values ('e0046500-0000-4000-8000-000000000001','superadmin','Admin S46 F5',true), ('e0046500-0000-4000-8000-000000000002','colaborador','Financeiro S46 F5',true), ('e0046500-0000-4000-8000-000000000003','colaborador','Comercial S46 F5',true);
-insert into config.usuario_modulos(user_id,modulo,nivel) values ('e0046500-0000-4000-8000-000000000002','financeiro','escrita'), ('e0046500-0000-4000-8000-000000000003','comercial','escrita');
+insert into config.usuario_modulos(user_id,modulo,nivel) values ('e0046500-0000-4000-8000-000000000002','financeiro','escrita'), ('e0046500-0000-4000-8000-000000000003','comercial','escrita'), ('e0046500-0000-4000-8000-000000000003','marketing','escrita');
 insert into pcm.clientes(id,nome,ativo,created_by) values ('e0046500-0000-4000-8000-00000000000a','[TESTE] Cliente A S46 F5',true,'e0046500-0000-4000-8000-000000000001'), ('e0046500-0000-4000-8000-00000000000b','[TESTE] Cliente B S46 F5',true,'e0046500-0000-4000-8000-000000000001');
 insert into config.sso_concessoes(usuario_id,acao,cliente_id) values ('e0046500-0000-4000-8000-000000000002','cliente.acessar','e0046500-0000-4000-8000-00000000000a'), ('e0046500-0000-4000-8000-000000000003','cliente.acessar','e0046500-0000-4000-8000-00000000000a'), ('e0046500-0000-4000-8000-000000000001','cliente.acessar','e0046500-0000-4000-8000-00000000000a');
 insert into financeiro.contas_bancarias(id,nome,saldo_inicial_em) values ('e0046500-0000-4000-8000-000000000100','[TESTE] Conta 1',current_date), ('e0046500-0000-4000-8000-000000000101','[TESTE] Conta 2',current_date);
@@ -66,7 +66,23 @@ insert into comercial.propostas(id,tipo,oportunidade_id,assessment_id) values ('
 --  as asserções de proposta com assessment aceitam a recusa pelo RLS)
 insert into financeiro.lancamentos(id,tipo,valor_centavos,data_competencia,categoria_id,status,data_vencimento) values ('e0046500-0000-4000-8000-00000000012c','entrada',100,current_date,(select id from financeiro.categorias where tipo='entrada' limit 1),'previsto',current_date);
 insert into financeiro.regras_classificacao(id,padrao) values ('e0046500-0000-4000-8000-00000000012d','s46f5-geral');
-insert into financeiro.lancamentos(id,tipo,valor_centavos,data_competencia,categoria_id,status,data_vencimento,os_id) values ('e0046500-0000-4000-8000-00000000012e','entrada',100,current_date,(select id from financeiro.categorias where tipo='entrada' limit 1),'previsto',current_date,'e0046500-0000-4000-8000-000000000117');
+-- RPCs da revisão do #214: contrato comercial ativo, comprovante e plano preventivo por lado
+insert into storage.buckets(id,name) values ('financeiro-comprovantes','financeiro-comprovantes') on conflict (id) do nothing;
+insert into pcm.questionarios(id,auvo_id,nome,ativo) values ('e0046500-0000-4000-8000-00000000012e',994650001,'[TESTE] Questionário S46 F5',true);
+insert into pcm.tipos_tarefa(id,nome,created_by,updated_by) values ('e0046500-0000-4000-8000-00000000012f','[TESTE] Tipo S46 F5','e0046500-0000-4000-8000-000000000001','e0046500-0000-4000-8000-000000000001');
+insert into comercial.propostas(id,tipo,oportunidade_id) values ('e0046500-0000-4000-8000-000000000130','simples','e0046500-0000-4000-8000-000000000105'), ('e0046500-0000-4000-8000-000000000131','simples','e0046500-0000-4000-8000-000000000105');
+insert into comercial.contratos(id,proposta_id,cliente_id,tipo,vigencia_inicio,valor_mensal_centavos,status,created_by) values ('e0046500-0000-4000-8000-000000000132','e0046500-0000-4000-8000-000000000130','e0046500-0000-4000-8000-00000000000a','residente',current_date,100,'ativo','e0046500-0000-4000-8000-000000000001');
+update financeiro.lancamentos set comprovante_path='s46f5/a.pdf' where id='e0046500-0000-4000-8000-00000000010e';
+insert into storage.objects(bucket_id,name) values ('financeiro-comprovantes','s46f5/a.pdf');
+insert into pcm.sistemas(id,cliente_id,nome) values ('e0046500-0000-4000-8000-000000000133','e0046500-0000-4000-8000-00000000000a','[TESTE] Sistema A');
+insert into pcm.planos_preventivos(id,cliente_id,sistema_id,questionario_id,tipo_tarefa_id,nome,primeira_data,intervalo_unidade,intervalo_n,created_by,estado) values ('e0046500-0000-4000-8000-000000000134','e0046500-0000-4000-8000-00000000000a','e0046500-0000-4000-8000-000000000133','e0046500-0000-4000-8000-00000000012e','e0046500-0000-4000-8000-00000000012f','[TESTE] Plano A',current_date,'meses',1,'e0046500-0000-4000-8000-000000000001','ativo');
+insert into comercial.propostas(id,tipo,oportunidade_id) values ('e0046500-0000-4000-8000-000000000135','simples','e0046500-0000-4000-8000-000000000119'), ('e0046500-0000-4000-8000-000000000136','simples','e0046500-0000-4000-8000-000000000119');
+insert into comercial.contratos(id,proposta_id,cliente_id,tipo,vigencia_inicio,valor_mensal_centavos,status,created_by) values ('e0046500-0000-4000-8000-000000000137','e0046500-0000-4000-8000-000000000135','e0046500-0000-4000-8000-00000000000b','residente',current_date,100,'ativo','e0046500-0000-4000-8000-000000000001');
+update financeiro.lancamentos set comprovante_path='s46f5/b.pdf' where id='e0046500-0000-4000-8000-000000000122';
+insert into storage.objects(bucket_id,name) values ('financeiro-comprovantes','s46f5/b.pdf');
+insert into pcm.sistemas(id,cliente_id,nome) values ('e0046500-0000-4000-8000-000000000138','e0046500-0000-4000-8000-00000000000b','[TESTE] Sistema B');
+insert into pcm.planos_preventivos(id,cliente_id,sistema_id,questionario_id,tipo_tarefa_id,nome,primeira_data,intervalo_unidade,intervalo_n,created_by,estado) values ('e0046500-0000-4000-8000-000000000139','e0046500-0000-4000-8000-00000000000b','e0046500-0000-4000-8000-000000000138','e0046500-0000-4000-8000-00000000012e','e0046500-0000-4000-8000-00000000012f','[TESTE] Plano B',current_date,'meses',1,'e0046500-0000-4000-8000-000000000001','ativo');
+insert into financeiro.lancamentos(id,tipo,valor_centavos,data_competencia,categoria_id,status,data_vencimento,os_id) values ('e0046500-0000-4000-8000-00000000013a','entrada',100,current_date,(select id from financeiro.categorias where tipo='entrada' limit 1),'previsto',current_date,'e0046500-0000-4000-8000-000000000117');
 
 create function pg_temp.como(p_id uuid, p_papel text, p_mod jsonb) returns void language plpgsql as $$
 begin
@@ -90,6 +106,7 @@ select is(pg_temp.ve($$select 1 from financeiro.extrato_transacoes where id in (
 select is(pg_temp.ve($$select 1 from financeiro.transferencias where id in ('e0046500-0000-4000-8000-000000000115','e0046500-0000-4000-8000-000000000129')$$), 2, 'gate desligado: financeiro.transferencias do A e do B (usuário só do Financeiro)');
 select is(pg_temp.ve($$select 1 from financeiro.contratos where id in ('e0046500-0000-4000-8000-00000000010d','e0046500-0000-4000-8000-000000000121')$$), 2, 'gate desligado: financeiro.contratos do A e do B (usuário só do Financeiro)');
 select is(pg_temp.ve($$select 1 from financeiro.regras_classificacao where id in ('e0046500-0000-4000-8000-000000000116','e0046500-0000-4000-8000-00000000012a')$$), 2, 'gate desligado: financeiro.regras_classificacao do A e do B (usuário só do Financeiro)');
+select is(financeiro.sso_comprovante_autorizado('e0046500-0000-4000-8000-000000000122'), 's46f5/b.pdf', 'gate desligado: comprovante do B como antes');
 select is(pg_temp.ve($$select 1 from financeiro.lancamentos where os_id is not null and id in ('e0046500-0000-4000-8000-00000000010e','e0046500-0000-4000-8000-000000000122')$$), 2, 'gate desligado: lançamento ligado a OS segue visível para quem não lê PCM');
 select pg_temp.sair();
 select pg_temp.como('e0046500-0000-4000-8000-000000000003','colaborador','{"comercial":"escrita"}');
@@ -130,7 +147,7 @@ select is(pg_temp.ve($$select 1 from financeiro.regras_classificacao where id='e
 select is(pg_temp.ve($$select 1 from financeiro.regras_classificacao where id='e0046500-0000-4000-8000-00000000012a'$$), 0, 'financeiro.regras_classificacao negativo: B invisível');
 select is(pg_temp.ve($$select 1 from financeiro.lancamentos where id='e0046500-0000-4000-8000-00000000010e' and os_id is not null$$), 1, 'regra da fatia: lançamento do A ligado a OS visível a quem não lê PCM (helper sem RLS do PCM)');
 select is(pg_temp.ve($$select 1 from financeiro.lancamentos where id='e0046500-0000-4000-8000-00000000012c'$$), 1, 'lançamento sem Cliente: segue só na regra de módulo');
-select is(pg_temp.ve($$select 1 from financeiro.lancamentos where id='e0046500-0000-4000-8000-00000000012e'$$), 0, 'lançamento sem Cliente ligado a OS do B: invisível para quem só tem o A (referência conferida na leitura)');
+select is(pg_temp.ve($$select 1 from financeiro.lancamentos where id='e0046500-0000-4000-8000-00000000013a'$$), 0, 'lançamento sem Cliente ligado a OS do B: invisível para quem só tem o A (referência conferida na leitura)');
 select is(pg_temp.ve($$select 1 from financeiro.regras_classificacao where id='e0046500-0000-4000-8000-00000000012d'$$), 1, 'regra de classificação geral (sem Cliente): segue visível');
 select throws_ok($$insert into financeiro.lancamentos(cliente_id,tipo,valor_centavos,data_competencia,categoria_id,status,data_vencimento) values ('e0046500-0000-4000-8000-00000000000b','entrada',1,current_date,(select id from financeiro.categorias where tipo='entrada' limit 1),'previsto',current_date)$$, '42501', null, 'lancamentos negativo: não lança no B');
 select throws_ok($$insert into financeiro.lancamentos(cliente_id,tipo,valor_centavos,data_competencia,categoria_id,status,data_vencimento,os_id) values ('e0046500-0000-4000-8000-00000000000a','entrada',1,current_date,(select id from financeiro.categorias where tipo='entrada' limit 1),'previsto',current_date,'e0046500-0000-4000-8000-000000000117')$$, '42501', null, 'lancamentos negativo: cliente_id=A com OS do B');
@@ -140,6 +157,10 @@ select throws_ok($$insert into financeiro.cobrancas(lancamento_id,tipo,external_
 select throws_ok($$insert into financeiro.transferencias(lancamento_saida_id,lancamento_entrada_id,conta_origem_id,conta_destino_id,valor_centavos,data) values ('e0046500-0000-4000-8000-00000000010f','e0046500-0000-4000-8000-000000000122','e0046500-0000-4000-8000-000000000100','e0046500-0000-4000-8000-000000000101',1,current_date)$$, '42501', null, 'transferencias negativo: perna de entrada do B');
 select throws_ok($$select financeiro.fn_criar_plano_faturamento('e0046500-0000-4000-8000-00000000000b','[TESTE] plano B',100,10,current_date,null,null)$$, '42501', 'sem_acesso', 'fn_criar_plano_faturamento negativo: Cliente B');
 select lives_ok($$select financeiro.fn_criar_plano_faturamento('e0046500-0000-4000-8000-00000000000a','[TESTE] plano A',100,10,current_date,null,null)$$, 'fn_criar_plano_faturamento positivo: Cliente A');
+select throws_ok($$select financeiro.fn_encerrar_plano_faturamento('e0046500-0000-4000-8000-000000000121', current_date)$$, '42501', 'sem_acesso', 'MÉDIO-1 fn_encerrar_plano_faturamento negativo: plano do B');
+select lives_ok($$select financeiro.fn_encerrar_plano_faturamento('e0046500-0000-4000-8000-00000000010d', current_date)$$, 'fn_encerrar_plano_faturamento positivo: plano do A');
+select throws_ok($$select financeiro.sso_comprovante_autorizado('e0046500-0000-4000-8000-000000000122')$$, '42501', 'comprovante_nao_encontrado_ou_sem_acesso', 'MÉDIO-2 sso_comprovante_autorizado negativo: comprovante do B (mesma mensagem de não encontrado)');
+select is(financeiro.sso_comprovante_autorizado('e0046500-0000-4000-8000-00000000010e'), 's46f5/a.pdf', 'sso_comprovante_autorizado positivo: comprovante do A');
 select pg_temp.sair();
 
 -- Gate ligado: Comercial com escopo no A
@@ -159,6 +180,11 @@ select throws_ok($$select * from pcm.fn_listar_itens_assessment('e0046500-0000-4
 select throws_ok($$select pcm.fn_criar_assessment_pre_venda('e0046500-0000-4000-8000-00000000000b')$$, '42501', 'sem_acesso', 'fn_criar_assessment_pre_venda negativo: Cliente B');
 select lives_ok($$select pcm.fn_criar_assessment_pre_venda('e0046500-0000-4000-8000-00000000000a')$$, 'fn_criar_assessment_pre_venda positivo: Cliente A');
 select throws_ok($$select comercial.fn_ativar_contrato('e0046500-0000-4000-8000-000000000120')$$, '42501', 'sem_acesso', 'fn_ativar_contrato negativo: contrato do B (guarda pela linha travada)');
+select throws_ok($$select comercial.fn_encerrar_contrato('e0046500-0000-4000-8000-000000000137','[TESTE] motivo', current_date)$$, '42501', 'sem_acesso', 'MÉDIO-1 fn_encerrar_contrato negativo: contrato do B');
+select lives_ok($$select comercial.fn_encerrar_contrato('e0046500-0000-4000-8000-000000000132','[TESTE] motivo', current_date)$$, 'fn_encerrar_contrato positivo: contrato do A');
+select throws_ok($$select marketing.fn_vincular_oportunidade('e0046500-0000-4000-8000-0000000000ee','e0046500-0000-4000-8000-000000000119')$$, '42501', 'sem_acesso', 'fn_vincular_oportunidade negativo: oportunidade do B');
+select throws_ok($$select marketing.fn_vincular_oportunidade('e0046500-0000-4000-8000-0000000000ee','e0046500-0000-4000-8000-000000000105')$$, '22023', 'entrada_inexistente', 'fn_vincular_oportunidade positivo: oportunidade do A passa pela guarda (falha só por não haver entrada)');
+select throws_matching($$insert into comercial.contratos(proposta_id,cliente_id,tipo,vigencia_inicio,created_by) values ('e0046500-0000-4000-8000-000000000136','e0046500-0000-4000-8000-00000000000a','residente',current_date,'e0046500-0000-4000-8000-000000000003')$$, 'row-level security|contrato_indisponivel', 'baixo (c): contrato do A com proposta do B recusado (policy de mesmo Cliente ou guarda do contrato)');
 select pg_temp.sair();
 
 -- Propostas e custos (só superadmin hoje): prova com papeis_globais sem superadmin
@@ -173,6 +199,10 @@ select is(pg_temp.ve($$select 1 from comercial.proposta_versoes where id='e00465
 select is(pg_temp.ve($$select 1 from comercial.proposta_forcos_piso where id='e0046500-0000-4000-8000-00000000010a'$$), 1, 'comercial.proposta_forcos_piso positivo: A');
 select is(pg_temp.ve($$select 1 from comercial.proposta_forcos_piso where id='e0046500-0000-4000-8000-00000000011e'$$), 0, 'comercial.proposta_forcos_piso negativo: B');
 select is(pg_temp.ve($$select 1 from comercial.propostas where id='e0046500-0000-4000-8000-00000000012b'$$), 0, 'propostas negativo: legado com oportunidade do A e assessment do B fica invisível (helper confere os dois)');
+select throws_ok($$select pcm.materializar_ocorrencias_preventivas('e0046500-0000-4000-8000-000000000139', current_date)$$, '42501', 'sem_acesso', 'materializar_ocorrencias_preventivas negativo: plano do B');
+select lives_ok($$select pcm.materializar_ocorrencias_preventivas('e0046500-0000-4000-8000-000000000134', current_date)$$, 'materializar_ocorrencias_preventivas positivo: plano do A');
+select throws_ok($$select pcm.fn_recalcular_totais_inspecao('e0046500-0000-4000-8000-000000000118')$$, '42501', 'sem_acesso', 'fn_recalcular_totais_inspecao negativo: inspeção do B');
+select lives_ok($$select pcm.fn_recalcular_totais_inspecao('e0046500-0000-4000-8000-000000000104')$$, 'fn_recalcular_totais_inspecao positivo: inspeção do A');
 select throws_ok($$insert into comercial.propostas(tipo,oportunidade_id) values ('simples','e0046500-0000-4000-8000-000000000119')$$, '42501', null, 'propostas negativo: proposta na oportunidade do B');
 select throws_matching($$insert into comercial.propostas(tipo,oportunidade_id,assessment_id) values ('simples','e0046500-0000-4000-8000-000000000105','e0046500-0000-4000-8000-000000000118')$$, 'row-level security|vinculo_assessment|proposta_indisponivel', 'propostas negativo: oportunidade do A com assessment do B (RLS ou guarda de vínculo do assessment)');
 select pg_temp.sair();
