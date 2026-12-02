@@ -60,51 +60,81 @@ function EncerrarChamadoConferidoInterno({
       return "invalido";
     }
   });
+  async function limparTentativa(p: Pedido) {
+    await conferirSessao();
+    if (sessionStorage.getItem(storageKey) !== JSON.stringify(p)) return false;
+    sessionStorage.removeItem(storageKey);
+    setPendente(null);
+    setConfirmado(null);
+    return true;
+  }
+
+  async function atualizarConsultas() {
+    await Promise.all([
+      cache.invalidateQueries({ queryKey: ["gestao-escopo-chamado", usuario, cliente, chamado] }),
+      cache.invalidateQueries({
+        queryKey: ["chamado-escopo-avaliacao", usuario, cliente, chamado],
+      }),
+      cache.invalidateQueries({ queryKey: ["aptidao-chamado", usuario, cliente, chamado] }),
+      cache.invalidateQueries({ queryKey: ["aptidao-chamado-itens", usuario, cliente, chamado] }),
+      cache.invalidateQueries({ queryKey: ["reabrir-chamado", usuario, cliente, chamado] }),
+    ]);
+  }
   const envio = useMutation({
     mutationFn: async (p: Pedido) => {
       await conferirSessao();
       if (sessionStorage.getItem(storageKey) !== JSON.stringify(p))
         throw new Error("Tentativa alterada.");
-      const { data, error } = await supabase
-        .schema("pcm")
-        .rpc("sso_encerrar_chamado_conferido", {
-          p_request_id: p.requestId,
-          p_cliente_id: p.clienteId,
-          p_chamado_id: p.chamadoId,
-          p_expected_revision: p.revision,
-          p_motivo: p.motivo,
-        });
+      const { data, error } = await supabase.schema("pcm").rpc("sso_encerrar_chamado_conferido", {
+        p_request_id: p.requestId,
+        p_cliente_id: p.clienteId,
+        p_chamado_id: p.chamadoId,
+        p_expected_revision: p.revision,
+        p_motivo: p.motivo,
+      });
       if (error) throw error;
       await conferirSessao();
       if (!data || data.requestId !== p.requestId || data.osAlteradas !== false)
         throw new Error("Resposta inválida.");
     },
     onSuccess: async (_resultado, p) => {
-      await cache.invalidateQueries({
-        queryKey: ["gestao-escopo-chamado", usuario, cliente, chamado],
-      });
-      await cache.invalidateQueries({
-        queryKey: ["chamado-escopo-avaliacao", usuario, cliente, chamado],
-      });
+      await atualizarConsultas();
       try {
-        await conferirSessao();
-        if (sessionStorage.getItem(storageKey) !== JSON.stringify(p)) {
+        if (!(await limparTentativa(p))) {
           setAviso("Transição registrada, mas tentativa local alterada. Reabra para conferir.");
           return;
         }
-        sessionStorage.removeItem(storageKey);
       } catch {
         setAviso("Tentativa local não pôde ser removida; procure suporte.");
         return;
       }
-      setPendente(null);
-      setConfirmado(null);
       setAviso("Encerramento registrado; nenhuma OS foi alterada.");
     },
-    onError: () =>
+    onError: async (erro, p) => {
+      // Somente erros explícitos que abortaram a transação liberam um novo pedido.
+      const resposta = erro as { code?: string; message?: string } | null;
+      const escopoPendente =
+        resposta?.code === "23514" && resposta.message === "escopo_nao_atendido";
+      const revisaoObsoleta = resposta?.code === "40001" && resposta.message === "revisao_obsoleta";
+      if (escopoPendente || revisaoObsoleta) {
+        try {
+          if (await limparTentativa(p)) {
+            setAviso(
+              escopoPendente
+                ? "Finalize as OS e confira as parcelas, a composição do escopo e as continuidades antes de encerrar."
+                : "O Chamado mudou. Confira a revisão atual antes de encerrar.",
+            );
+            await atualizarConsultas();
+            return;
+          }
+        } catch {
+          // A sessão ou o armazenamento mudou. Preserva o pedido para reconciliação.
+        }
+      }
       setAviso(
         "Resultado não confirmado, gate ou escopo pode impedir. Repita a mesma tentativa; procure suporte em conflito.",
-      ),
+      );
+    },
     onSettled: () => {
       trava.current = false;
     },
@@ -130,8 +160,8 @@ function EncerrarChamadoConferidoInterno({
     <section aria-label="Encerramento conferido do Chamado">
       <h4>Encerrar Chamado</h4>
       <p>
-        Preparado sob gate fechado: não usar antes da homologação. O servidor exige escopo integral
-        atendido, continuidades decididas e OS finalizadas; nenhuma OS será alterada.
+        Para encerrar, confirme o escopo integral atendido, as continuidades decididas e todas as OS
+        finalizadas.
       </p>
       {flagLigada("VITE_SSO_DIAGNOSTICO_APTIDAO_CHAMADO_ENABLED") && (
         <AptidaoChamado usuario={usuario} cliente={cliente} chamado={chamado} />
@@ -178,7 +208,7 @@ function EncerrarChamadoConferidoInterno({
           Repetir tentativa pendente
         </button>
       )}
-      {aviso && <p role="status">{aviso}</p>}
+      {aviso && <output>{aviso}</output>}
     </section>
   );
 }
