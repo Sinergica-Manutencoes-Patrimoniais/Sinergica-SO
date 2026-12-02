@@ -20,9 +20,9 @@ const comandoSchema = z
       .array(
         z
           .object({
-            descricao: z.string().trim().min(1).max(1000),
-            quantidade: z.string().trim().min(1).max(100).nullable(),
-            unidade: z.string().trim().min(1).max(100).nullable(),
+            descricao: z.string().min(1).max(1000),
+            quantidade: z.string().min(1).max(100).nullable(),
+            unidade: z.string().min(1).max(100).nullable(),
           })
           .strict(),
       )
@@ -39,6 +39,11 @@ type Props = {
   revisao: number;
   itens?: Pick<ItemMaterial, "itemId" | "descricao" | "quantidade" | "unidade">[];
 };
+
+// O btrim(text) do PostgreSQL remove somente espaços U+0020.
+function apararEspacos(valor: string | null) {
+  return valor?.replace(/^ +| +$/g, "") ?? "";
+}
 
 export function PublicarPortal(props: Props) {
   if (
@@ -183,9 +188,9 @@ function Conteudo({ usuario, cliente, ordemServico, listaId, revisao, itens }: P
   });
   const linhasPublicas = itensPublicos
     ? itensPublicos.map(({ descricao, quantidade, unidade }) => ({
-        descricao: descricao.trim(),
-        quantidade: quantidade?.trim() || null,
-        unidade: unidade?.trim() || null,
+        descricao: apararEspacos(descricao),
+        quantidade: apararEspacos(quantidade) || null,
+        unidade: apararEspacos(unidade) || null,
       }))
     : descricoes.map((descricao, indice) => ({
         descricao,
