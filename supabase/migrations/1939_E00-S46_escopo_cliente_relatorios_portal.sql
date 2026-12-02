@@ -229,7 +229,10 @@ $function$;
 -- ---------------------------------------------------------------------------------------------
 -- 3. Referências da revisão da F3
 -- ---------------------------------------------------------------------------------------------
--- (d) helper: só responde sim/não para o par (local pai, área) informado. VOLATILE de propósito:
+-- (d) helper: só responde sim/não para o par (local pai, área) informado. Oráculo booleano aceito:
+--     precisa de EXECUTE para authenticated (a policy roda com o papel do usuário), e só confirma se
+--     um local cujo id a pessoa já tem pertence a uma área cujo id ela já tem — não devolve nome,
+--     Cliente nem linha. VOLATILE de propósito:
 --     num INSERT de várias linhas, o pai pode ser uma linha anterior do mesmo comando, que uma
 --     função STABLE (snapshot do comando) não enxerga.
 create or replace function config.sso_local_pai_mesma_area(p_parent uuid, p_area uuid)

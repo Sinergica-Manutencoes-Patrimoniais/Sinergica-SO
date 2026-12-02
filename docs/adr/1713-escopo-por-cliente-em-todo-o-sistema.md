@@ -287,6 +287,14 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
   de local do mesmo Cliente da área. (c) só do lado de `pmoc_records`, para não haver recursão com a agenda.
 - Consultas de consistência (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f4.sql` (0 no local).
 - Baseline depois da F4: 18 tabelas e 5 RPCs (F5: Comercial e Financeiro).
+- Revisão adversarial do #212 (PASS). Em produção (02/12/2026, só leitura), o `consistencia-f4.sql` e as 3
+  consultas sugeridas pelo revisor — agenda × registro do PMOC (contrato), orçamento × requisição × OS (Chamado)
+  e local × tipo apagado — deram 0 em todas.
+- `config.sso_local_pai_mesma_area` é um oráculo booleano aceito: precisa de EXECUTE para `authenticated`
+  (a policy roda com o papel do usuário) e só confirma se um local de id conhecido pertence a uma área de id
+  conhecido; não devolve nome, Cliente nem linha.
+- `pmoc_schedules.record_id` segue sem conferência na policy (a referência cruzada com `pmoc_records`
+  recursaria); a consulta de consistência cobre e deu 0 em produção.
 
 ## Decisões (01/12/2026)
 
