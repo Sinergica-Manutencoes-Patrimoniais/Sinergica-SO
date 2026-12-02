@@ -5,3 +5,8 @@ DSP-01 no Cliente A da pilha local sso-caderno. Entrada de 24,50, item confirmad
 - [Antes](despesa-antes.png)
 - [Entrada em reais](formulario-depois.png)
 - [Despesa registrada](despesa-confirmada.png)
+
+COM-01 na mesma pilha. As duas propostas disponíveis da OS têm referências compactas e distintas.
+
+- [Proposta antes](proposta-antes.png)
+- [Propostas depois](proposta-depois.png)
