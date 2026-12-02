@@ -244,6 +244,22 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
   1936_E01-S179), com a guarda de escopo antes da checagem de `material.gerir`. A ação já implicava
   o Cliente no escopo; a guarda explícita é defesa em profundidade.
 
+## F3 (02/12/2026, migration 1938) — Ativos e estrutura
+
+- Restritivas `escopo_cliente` nas 20 tabelas da baseline F3:
+  - coluna do Cliente: `areas`, `local_tipos`, `ferramenta_alocacoes_cliente`, `inspecoes`, `laudos_spda`, `pmoc_properties` (nulo = sem Cliente);
+  - `sistemas` e `equipamentos`: leitura pelo escopo; escrita também exige área e local do mesmo Cliente
+    (os triggers `sso_validar_posicao_fisica` e de integridade já recusavam; a policy fica como segunda barreira);
+  - Cliente próprio + pai: `inspecao_itens` (mesmo Cliente da inspeção);
+  - só pelo pai: `locais`, `laudo_spda_pontos`, `sistema_itens` (sistema e item), `pcm_equipment` e `pmoc_*`;
+  - `equipamentos_cache` pelo `clientes.auvo_id` (a chave do espelho do Auvo é bigint).
+- `pmoc_records` e `pmoc_schedules` se referenciam mutuamente; a FK cruzada não entra na policy, para não haver
+  recursão (contrato e imóvel já decidem o escopo).
+- As leituras de ativos já tinham a restritiva por capacidade de cadastro, com gate próprio; as duas somam. Com a
+  F3, o trigger de alvo da Preventiva também deixa de enxergar ativo de outro Cliente.
+- Consultas de consistência para a revisão (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f3.sql`.
+- Baseline depois da F3: 23 tabelas e 8 RPCs (F4 e F5).
+
 ## Decisões (01/12/2026)
 
 1. Escopo global por papel: **só `superadmin`**. Gestor/`supervisor` e demais sempre por concessão

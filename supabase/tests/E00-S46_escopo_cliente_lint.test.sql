@@ -71,31 +71,11 @@ insert into baseline_tabelas values
     ('financeiro.regras_classificacao', 'F5'),
     ('financeiro.regua_envios', 'F5'),
     ('financeiro.transferencias', 'F5'),
-    ('pcm.areas', 'F3'),
-    ('pcm.equipamentos', 'F3'),
-    ('pcm.equipamentos_cache', 'F3'),
-    ('pcm.ferramenta_alocacoes_cliente', 'F3'),
-    ('pcm.inspecao_itens', 'F3'),
-    ('pcm.inspecoes', 'F3'),
-    ('pcm.laudo_spda_pontos', 'F3'),
-    ('pcm.laudos_spda', 'F3'),
-    ('pcm.locais', 'F3'),
-    ('pcm.local_tipos', 'F3'),
     ('pcm.orcamento_decisoes', 'F4'),
     ('pcm.orcamentos_servico', 'F4'),
-    ('pcm.pcm_equipment', 'F3'),
-    ('pcm.pmoc_contracts', 'F3'),
-    ('pcm.pmoc_equipment', 'F3'),
-    ('pcm.pmoc_microbio_analysis', 'F3'),
-    ('pcm.pmoc_nonconformity_log', 'F3'),
-    ('pcm.pmoc_properties', 'F3'),
-    ('pcm.pmoc_records', 'F3'),
-    ('pcm.pmoc_schedules', 'F3'),
     ('pcm.portal_notificacoes', 'F4'),
     ('pcm.portal_satisfacao', 'F4'),
-    ('pcm.relatorios_cliente_publicados', 'F4'),
-    ('pcm.sistema_itens', 'F3'),
-    ('pcm.sistemas', 'F3');
+    ('pcm.relatorios_cliente_publicados', 'F4');
 
 create temp table rpcs_isentas(qn text primary key, motivo text not null);
 insert into rpcs_isentas values
@@ -127,10 +107,11 @@ select is_empty($$select qn from v_rpc where qn not in (select qn from baseline_
 select is_empty($$select t from unnest(array['pcm.clientes','pcm.chamados','pcm.ordens_servico','pcm.chamados_eventos',
   'pcm.chamados_anotacoes','pcm.chamados_interacoes','pcm.os_notas','pcm.os_status_eventos','pcm.os_equipamentos_auvo',
   'pcm.auvo_task_snapshots','pcm.requisicoes_servico','pcm.tickets','pcm.cliente_responsaveis','pcm.sso_devolucoes_os_demanda',
-  'pcm.agenda_tecnico','pcm.planos_preventivos','pcm.ocorrencias_preventivas','pcm.avaliacoes_preventivas','pcm.achados_preventivos']) t
-  where t in (select qn from v_tab)$$, 'F1 e F2: Cliente, Chamado, OS, Preventiva, Agenda e filhos estão escopados');
-select is_empty($$select qn from baseline_tabelas where fatia not in ('F3','F4','F5') union all
-  select qn from baseline_rpcs where fatia not in ('F3','F4','F5')$$, 'baseline só tem pendências das fatias F3–F5');
+  'pcm.agenda_tecnico','pcm.planos_preventivos','pcm.ocorrencias_preventivas','pcm.avaliacoes_preventivas','pcm.achados_preventivos',
+  'pcm.areas','pcm.equipamentos','pcm.equipamentos_cache','pcm.ferramenta_alocacoes_cliente','pcm.inspecao_itens','pcm.inspecoes','pcm.laudo_spda_pontos','pcm.laudos_spda','pcm.locais','pcm.local_tipos','pcm.pcm_equipment','pcm.pmoc_contracts','pcm.pmoc_equipment','pcm.pmoc_microbio_analysis','pcm.pmoc_nonconformity_log','pcm.pmoc_properties','pcm.pmoc_records','pcm.pmoc_schedules','pcm.sistema_itens','pcm.sistemas']) t
+  where t in (select qn from v_tab)$$, 'F1–F3: Cliente, Chamado, OS, Preventiva, Agenda, ativos, estrutura, inspeções, SPDA e PMOC estão escopados');
+select is_empty($$select qn from baseline_tabelas where fatia not in ('F4','F5') union all
+  select qn from baseline_rpcs where fatia not in ('F4','F5')$$, 'baseline só tem pendências das fatias F4–F5');
 -- Diagnóstico (não falha): pendência já resolvida por outra migration — retire da baseline.
 select ok(true, 'baseline sem itens obsoletos: ' || coalesce((select string_agg(qn, ', ') from (
   select qn from baseline_tabelas where qn not in (select qn from v_tab)
