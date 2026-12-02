@@ -5,8 +5,6 @@
     "financeiro.sso_consultar_lancamentos_faturavel(uuid,uuid,uuid)",
     "financeiro.sso_listar_reconciliacoes_mediado(uuid,uuid,uuid,integer,integer)",
     "financeiro.sso_listar_reconciliacoes_servico_material(uuid,uuid,uuid,integer,integer)",
-    "financeiro.sso_listar_servicos_extra(uuid,uuid,integer)",
-    "financeiro.sso_listar_servicos_extra_mediado(uuid,uuid,integer)",
     "financeiro.sso_materiais_os_reconciliacao_mediado(uuid,uuid,uuid)",
     "pcm.sso_buscar_ativos_resultados(uuid,uuid,text,text,uuid,integer)",
     "pcm.sso_consultar_composicao_backlog(uuid,uuid)",

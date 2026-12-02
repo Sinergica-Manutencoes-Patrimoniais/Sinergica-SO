@@ -13,9 +13,12 @@ export function CabecalhoCliente({ cliente }: { cliente: ClienteHeader }) {
   const situacao = rotuloSituacao(cliente);
 
   return (
+    // E01-S91 (marcação de volta): em linha única só a partir de 2xl. Entre xl e 2xl a faixa já
+    // transbordava (o identificador Auvo saía cortado), contra a AC-22 da E01-S163 ("sem perda de
+    // informação do cliente"); agora quebra em duas linhas em vez de cortar.
     <header
       aria-label="Contexto do cliente"
-      className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-line-soft bg-paper/35 px-4 py-3 xl:flex-nowrap"
+      className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-line-soft bg-paper/35 px-4 py-3 2xl:flex-nowrap"
     >
       <div className="flex min-w-0 items-center gap-2 xl:shrink-0">
         <h1 className="truncate text-heading font-semibold tracking-tight text-ink">
@@ -30,6 +33,24 @@ export function CabecalhoCliente({ cliente }: { cliente: ClienteHeader }) {
             {situacao}
           </span>
         </Tooltip>
+        {/* E01-S91: a marcação do cliente fica ao lado da situação, no mesmo peso visual (a faixa
+            compacta da E01-S163 a tinha deixado de fora). Ponto na cor da marcação, texto neutro:
+            a cor livre escolhida pela equipe não compromete o contraste. */}
+        {cliente.marcacao && (
+          <Tooltip content={TOOLTIP_CLIENTE.marcacao} className="inline-flex min-w-0 shrink">
+            <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line-soft bg-card px-2 py-0.5 text-micro font-medium text-ink-2">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: cliente.marcacao.cor }}
+                aria-hidden="true"
+              />
+              <span className="sr-only">Marcação</span>
+              <span className="max-w-40 truncate" title={cliente.marcacao.nome}>
+                {cliente.marcacao.nome}
+              </span>
+            </span>
+          </Tooltip>
+        )}
       </div>
 
       <ContextoItem
