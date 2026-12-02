@@ -68,6 +68,8 @@ interface OrdemRow {
 
 const COLUNAS_OS =
   "id,client_id,numero,titulo,descricao,categoria,status,prioridade,gravidade,urgencia,tendencia,dor_cliente,observacao,origem_inspecao_item_id,score_pcm,local_descricao,solicitante,origem,auvo_task_id,auvo_sync_status,auvo_sync_error,created_at,updated_at,tecnico_funcionario_id,data_agendada,check_in_at,check_out_at,auvo_detalhes,tipo_os,pmoc_schedule_id,ocorrencia_preventiva_id,chamado_id,foto_urls" as const;
+const COLUNAS_OS_RELATORIO =
+  `${COLUNAS_OS},finalizada_em,vinculo_visita:visita_ordens_servico(id)` as const;
 
 function mapearOrdem(
   row: OrdemRow,
@@ -137,10 +139,8 @@ async function buscarTodasOrdens(filtros?: FiltrosServidorOrdens): Promise<Ordem
     let query = supabase
       .schema("pcm")
       .from("ordens_servico")
-      .select(
-        filtros?.incluirVinculoVisita
-          ? `${COLUNAS_OS},finalizada_em,vinculo_visita:visita_ordens_servico(id)`
-          : COLUNAS_OS,
+      .select<typeof COLUNAS_OS | typeof COLUNAS_OS_RELATORIO, OrdemRow>(
+        filtros?.incluirVinculoVisita ? COLUNAS_OS_RELATORIO : COLUNAS_OS,
       )
       .is("deleted_at", null);
     if (filtros?.incluirVinculoVisita) query = query.is("vinculo_visita.encerrado_em", null);
@@ -162,7 +162,7 @@ async function buscarTodasOrdens(filtros?: FiltrosServidorOrdens): Promise<Ordem
       .order("id", { ascending: true })
       .range(inicio, inicio + TAMANHO_PAGINA - 1);
     if (error) throw error;
-    const lote = (data ?? []) as OrdemRow[];
+    const lote = data ?? [];
     todas.push(...lote);
     if (lote.length < TAMANHO_PAGINA) break;
   }
