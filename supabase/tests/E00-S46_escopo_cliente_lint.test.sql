@@ -42,7 +42,7 @@ with recursive f as (
   where n.nspname in ('pcm','comercial','financeiro','config','public','gestao') and p.prokind='f'),
 chama as (select distinct f.qn de, lower(m[1]) para from f, regexp_matches(f.src, '((?:pcm|config|comercial|financeiro|public|gestao)\.[a-z0-9_]+)\s*\(', 'gi') m),
 coberta(qn) as (
-  select qn from f where src ~ '(sso_autorizar_acao|sso_exigir_cliente_no_escopo|sso_clientes?_no_escopo|sso_escopo_cliente_global|usuario_cliente)'
+  select qn from f where src ~ '(sso_autorizar_acao|sso_exigir_cliente_no_escopo|sso_clientes_no_escopo|usuario_cliente)'
   union
   select c.de from chama c join coberta k on k.qn = c.para)
 select distinct f.qn from f
@@ -71,10 +71,7 @@ insert into baseline_tabelas values
     ('financeiro.regras_classificacao', 'F5'),
     ('financeiro.regua_envios', 'F5'),
     ('financeiro.transferencias', 'F5'),
-    ('pcm.achados_preventivos', 'F2'),
-    ('pcm.agenda_tecnico', 'F2'),
     ('pcm.areas', 'F3'),
-    ('pcm.avaliacoes_preventivas', 'F2'),
     ('pcm.equipamentos', 'F3'),
     ('pcm.equipamentos_cache', 'F3'),
     ('pcm.ferramenta_alocacoes_cliente', 'F3'),
@@ -84,11 +81,9 @@ insert into baseline_tabelas values
     ('pcm.laudos_spda', 'F3'),
     ('pcm.locais', 'F3'),
     ('pcm.local_tipos', 'F3'),
-    ('pcm.ocorrencias_preventivas', 'F2'),
     ('pcm.orcamento_decisoes', 'F4'),
     ('pcm.orcamentos_servico', 'F4'),
     ('pcm.pcm_equipment', 'F3'),
-    ('pcm.planos_preventivos', 'F2'),
     ('pcm.pmoc_contracts', 'F3'),
     ('pcm.pmoc_equipment', 'F3'),
     ('pcm.pmoc_microbio_analysis', 'F3'),
@@ -123,8 +118,7 @@ insert into baseline_rpcs values
     ('pcm.fn_criar_assessment_pre_venda', 'F5'),
     ('pcm.fn_listar_assessments_conta', 'F5'),
     ('pcm.fn_listar_itens_assessment', 'F5'),
-    ('pcm.sso_auditoria_anexos_publicados', 'F4'),
-    ('pcm.sso_estados_legadas_inertes', 'F2');
+    ('pcm.sso_auditoria_anexos_publicados', 'F4');
 
 select is_empty($$select qn from v_tab where qn not in (select qn from baseline_tabelas) order by 1$$,
   'toda tabela com dado de Cliente e policy para authenticated tem policy restritiva escopo_cliente (fora da baseline)');
@@ -132,10 +126,11 @@ select is_empty($$select qn from v_rpc where qn not in (select qn from baseline_
   'toda RPC SECURITY DEFINER que lê Cliente/Chamado/OS passa pela guarda de escopo (fora da baseline/isentas)');
 select is_empty($$select t from unnest(array['pcm.clientes','pcm.chamados','pcm.ordens_servico','pcm.chamados_eventos',
   'pcm.chamados_anotacoes','pcm.chamados_interacoes','pcm.os_notas','pcm.os_status_eventos','pcm.os_equipamentos_auvo',
-  'pcm.auvo_task_snapshots','pcm.requisicoes_servico','pcm.tickets','pcm.cliente_responsaveis','pcm.sso_devolucoes_os_demanda']) t
-  where t in (select qn from v_tab)$$, 'F1: Cliente, Chamado, OS e filhos estão escopados');
-select is_empty($$select qn from baseline_tabelas where fatia not in ('F2','F3','F4','F5') union all
-  select qn from baseline_rpcs where fatia not in ('F2','F3','F4','F5')$$, 'baseline só tem pendências das fatias F2–F5');
+  'pcm.auvo_task_snapshots','pcm.requisicoes_servico','pcm.tickets','pcm.cliente_responsaveis','pcm.sso_devolucoes_os_demanda',
+  'pcm.agenda_tecnico','pcm.planos_preventivos','pcm.ocorrencias_preventivas','pcm.avaliacoes_preventivas','pcm.achados_preventivos']) t
+  where t in (select qn from v_tab)$$, 'F1 e F2: Cliente, Chamado, OS, Preventiva, Agenda e filhos estão escopados');
+select is_empty($$select qn from baseline_tabelas where fatia not in ('F3','F4','F5') union all
+  select qn from baseline_rpcs where fatia not in ('F3','F4','F5')$$, 'baseline só tem pendências das fatias F3–F5');
 -- Diagnóstico (não falha): pendência já resolvida por outra migration — retire da baseline.
 select ok(true, 'baseline sem itens obsoletos: ' || coalesce((select string_agg(qn, ', ') from (
   select qn from baseline_tabelas where qn not in (select qn from v_tab)

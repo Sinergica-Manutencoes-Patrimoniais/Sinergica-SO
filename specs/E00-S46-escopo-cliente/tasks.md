@@ -14,3 +14,4 @@ alwaysApply: false
 | 4 | Lint de catálogo com baseline F2–F5 | AC-8 | pgTAP `E00-S46_escopo_cliente_lint` | done |
 | 5 | Jornada `escopo-cliente` na pilha do caderno + e2e | AC-9 | `node e2e/e00-s46-escopo-cliente/jornada.mjs` | done (02/12) — 15/15, evidências em `apps/web/e2e/e00-s46-escopo-cliente/evidencias/` |
 | 6 | Revisão adversarial independente antes do merge | — | pedida pelo coordenador | pendente |
+| 7 | F2 — migration 1937: restritivas de Preventiva/Agenda, guarda estrita, `sso_estados_legadas_inertes` e `sso_listar_excecoes_materiais_os` com guarda, lint de RPC sem `sso_escopo_cliente_global` sozinho | AC-4 (estendido), AC-8 | pgTAP `E00-S46_escopo_cliente_preventiva` (32) + lint | done |

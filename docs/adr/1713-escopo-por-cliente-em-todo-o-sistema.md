@@ -219,13 +219,30 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
   `cliente_id = A` e pai do B no insert e no update.
 - **Baixo 1 (corrigido no lint):** a restritiva só conta como escopo se a expressão tiver
   `sso_clientes_no_escopo` ou `exists` no pai; `sso_escopo_cliente_global` sozinho não basta.
-- **Baixo 2 (F2):** `sso_exigir_cliente_no_escopo(null)` passa, porque nulo é "linha sem Cliente".
+- **Baixo 2 (F2, feito):** `sso_exigir_cliente_no_escopo(null)` passa, porque nulo é "linha sem Cliente".
   Em RPC de comando, Cliente nulo tem de ser recusado antes (ou por uma variante estrita da guarda)
   para um id inexistente não virar "sem Cliente". Toda RPC que adotar a guarda a partir da F2
   segue essa regra.
 - **Baixo 3 (F8):** com o gate ligado, a equipe de Atendimento sem concessão perde a leitura de
   Cliente/Chamado/OS (as tabelas de `atendimento` ficam fora, as de `pcm` não). Decidir na F8, com o
   relatório de impacto: dar `cliente.acessar` global à equipe ou outro caminho.
+
+## F2 (02/12/2026, migration 1937) — Preventiva e Agenda
+
+- Restritivas em `agenda_tecnico` e `planos_preventivos` (coluna) e em `ocorrencias_preventivas` →
+  `avaliacoes_preventivas` → `achados_preventivos` (filhas, pelo pai; achado com `backlog_os_id` só
+  com a OS visível). Ativo de outro Cliente num plano já é recusado pelo trigger
+  `trg_plano_preventivo_validar_alvo`, então não precisou de conferência extra na policy.
+- **Guarda estrita** (baixo 2): `sso_exigir_cliente_no_escopo(null)` passa a recusar (42501
+  `sem_acesso`). `sso_cliente_no_escopo(null)` segue true: semântica de linha, usada só em policy.
+- `sso_estados_legadas_inertes` passa pela guarda (saiu da baseline).
+- Lint de RPC: `sso_escopo_cliente_global` sozinho não conta mais como guarda (nit da reverificação).
+- Visita, ciência, confirmação, equipe, Plano de Manutenção e calendário já tinham leitura só por
+  capacidade (`sso_autorizar_acao` por Cliente) e não entram na baseline.
+- Baseline depois da F2: 43 tabelas e 8 RPCs (F3–F5).
+- `pcm.sso_listar_excecoes_materiais_os`: recriada na própria F2 sobre o corpo do #207 (P-07,
+  1936_E01-S179), com a guarda de escopo antes da checagem de `material.gerir`. A ação já implicava
+  o Cliente no escopo; a guarda explícita é defesa em profundidade.
 
 ## Decisões (01/12/2026)
 
