@@ -676,7 +676,7 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
             (!!upload &&
               (upload === "invalido" || upload.modo !== "mediado" || !mediadoHabilitado)) ||
             !arquivo ||
-            (!upload && (!/^\d+$/.test(valor) || !confirmado)) ||
+            (!upload && (!valorValido || !confirmado)) ||
             enviar.isPending ||
             enviandoArquivo ||
             despesa.status !== "ativa" ||

@@ -72,10 +72,12 @@ export function DevolverDemandaBacklog({
   userId,
   clienteId,
   chamadoId,
+  onDevolvida,
 }: {
   userId: string;
   clienteId: string;
   chamadoId: string;
+  onDevolvida: (mensagem: string) => void;
 }) {
   const cache = useQueryClient();
   // Revisão do Chamado que o PCM está vendo: o servidor recusa (revisao_obsoleta) se mudou.
@@ -127,7 +129,8 @@ export function DevolverDemandaBacklog({
       });
       if (error) throw new Error(error.message);
       const r = respostaSchema.parse(data);
-      if (r.chamadoId !== p.chamadoId) throw new Error("Resposta divergente.");
+      if (r.chamadoId !== p.chamadoId || r.requestId !== p.requestId)
+        throw new Error("Resposta divergente.");
       return r;
     },
     onSuccess: async (r) => {
@@ -137,7 +140,8 @@ export function DevolverDemandaBacklog({
         // a tentativa local some na próxima sessão; o servidor já é idempotente
       }
       setPendente(null);
-      setAviso(mensagemDevolucaoBacklog(r));
+      setAviso("");
+      onDevolvida(mensagemDevolucaoBacklog(r));
       await cache.invalidateQueries({ queryKey: ["operacao"] });
       await cache.invalidateQueries({ queryKey: ["backlog-composicoes"] });
       await cache.invalidateQueries({ queryKey: ["backlog-item"] });

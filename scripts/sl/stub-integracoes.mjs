@@ -42,7 +42,7 @@ export function carregarFixtures(arquivos = FIXTURES) {
   const rotas = [];
   for (const [integracao, arquivo] of Object.entries(arquivos)) {
     for (const r of arquivo.rotas) {
-      rotas.push({ integracao, metodo: r.metodo, re: new RegExp(r.caminho), status: r.status ?? 200, corpo: r.corpo });
+      rotas.push({ integracao, metodo: r.metodo, re: new RegExp(r.caminho), status: r.status ?? 200, corpo: r.corpo, tarefas: r.tarefas });
     }
   }
   return rotas;
@@ -63,6 +63,59 @@ function lerCorpo(req) {
   });
 }
 
+// A coleção e o detalhe usam as tarefas gravadas pelo próprio stub durante esta execução.
+function criarSimuladorTarefas(fixtures) {
+  const tarefas = new Map();
+  const exemplo = fixtures.find((rota) => rota.tarefas === "detalhe")?.corpo?.result;
+  let proximoId = 900002;
+  return (rota, url, corpo, responder) => {
+    if (rota.tarefas === "criar") {
+      if (!corpo || typeof corpo !== "object" || Array.isArray(corpo))
+        return responder(400, { erro: "Tarefa inválida" });
+      const taskID = proximoId++;
+      tarefas.set(taskID, { taskStatus: 1, ...corpo, taskID });
+      return responder(rota.status, { result: { taskID, externalId: corpo.externalId } });
+    }
+    if (rota.tarefas === "lista") {
+      let filtro;
+      try {
+        filtro = JSON.parse(url.searchParams.get("paramFilter") ?? "{}");
+      } catch {
+        return responder(400, { erro: "paramFilter inválido" });
+      }
+      const page = Number(url.searchParams.get("page") ?? 1);
+      const pageSize = Number(url.searchParams.get("pageSize") ?? 10);
+      if (!filtro || typeof filtro !== "object" || Array.isArray(filtro) ||
+        !Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100)
+        return responder(400, { erro: "Filtro ou paginação inválidos" });
+      const filtradas = [...tarefas.values()].filter((tarefa) =>
+        filtro.externalId === undefined || tarefa.externalId === filtro.externalId
+      );
+      const order = ["desc", "1"].includes(url.searchParams.get("order") ?? "") ? 1 : 0;
+      if (order === 1) filtradas.reverse();
+      const inicio = (page - 1) * pageSize;
+      return responder(rota.status, {
+        result: {
+          entityList: filtradas.slice(inicio, inicio + pageSize),
+          pagedSearchReturnData: { order, pageSize, page, totalItems: filtradas.length },
+          links: [],
+        },
+      });
+    }
+    const taskID = Number(url.pathname.split("/").at(-1));
+    const tarefa = tarefas.get(taskID) ?? (taskID === exemplo?.taskID ? exemplo : undefined);
+    if (!tarefa) return responder(404, { erro: "Tarefa desconhecida" });
+    if (rota.tarefas === "detalhe") return responder(rota.status, { result: tarefa });
+
+    const campos = new Set(["idUserTo", "taskDate", "equipmentId", "equipmentsId", "questionnaireId", "orientation"]);
+    if (!Array.isArray(corpo) || corpo.some((op) => op?.op !== "replace" || !campos.has(op.path) || !("value" in op)))
+      return responder(400, { erro: "Patch de tarefa inválido" });
+    const alteracoes = Object.fromEntries(corpo.map(({ path, value }) => [path, value]));
+    tarefas.set(taskID, { ...tarefa, ...alteracoes });
+    return responder(rota.status, { result: { taskID } });
+  };
+}
+
 /**
  * Sobe o stub. Devolve { url, chamadas, fechar }.
  * @param {{ porta?: number, hosts?: string[], fixtures?: ReturnType<typeof carregarFixtures> }} opcoes
@@ -70,6 +123,7 @@ function lerCorpo(req) {
 export async function criarStub({ porta = 0, hosts = ["127.0.0.1"], fixtures = carregarFixtures() } = {}) {
   const chamadas = [];
   const programadas = [];
+  const simularTarefas = criarSimuladorTarefas(fixtures);
 
   const tratar = async (req, res) => {
     const responder = (status, corpo) => {
@@ -111,6 +165,7 @@ export async function criarStub({ porta = 0, hosts = ["127.0.0.1"], fixtures = c
     }
     const rota = fixtures.find((r) => r.integracao === integracao && r.metodo === req.method && r.re.test(caminho));
     if (!rota) return responder(501, { erro: `stub sem fixture para ${integracao} ${req.method} ${caminho}` });
+    if (rota.tarefas) return simularTarefas(rota, u, corpo, responder);
     return responder(rota.status, rota.corpo);
   };
 

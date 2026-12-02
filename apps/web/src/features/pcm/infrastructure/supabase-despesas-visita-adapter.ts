@@ -112,7 +112,9 @@ export async function ingerirComprovanteDespesa(
 }
 export async function baixarComprovanteDespesa(despesaId: string): Promise<Blob> {
   z.string().guid().parse(despesaId);
-  const unificada = flagLigada("VITE_SSO_LEITURA_COMPROVANTE_UNIFICADA_ENABLED");
+  const unificada =
+    flagLigada("VITE_SSO_LEITURA_COMPROVANTE_UNIFICADA_ENABLED") ||
+    flagLigada("VITE_SSO_INGESTAO_COMPROVANTE_ENABLED");
   const { data, error } = unificada
     ? await supabase.functions.invoke<Blob>("despesa-visita-comprovante-unificado", {
         body: {},
