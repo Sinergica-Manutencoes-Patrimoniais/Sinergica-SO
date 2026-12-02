@@ -1,4 +1,7 @@
--- ADR-1715. Fechar o gate congela comandos por item; listas adotadas e histórico permanecem.
+-- ADR-1716. Fechar o gate congela comandos por item; listas adotadas e histórico permanecem.
+-- A integração do Supabase executa statements separados sem uma transação comum.
+do $migration$
+begin
 create table pcm.sso_materiais_por_item_gate (
   id boolean primary key default true check (id),
   habilitado boolean not null default false
@@ -39,14 +42,10 @@ alter table pcm.sso_itens_materiais enable row level security;
 alter table pcm.sso_itens_materiais force row level security;
 revoke all on pcm.sso_itens_materiais from public, anon, authenticated, service_role;
 
-do $tipos$
-begin
   alter table pcm.sso_lista_materiais_eventos drop constraint sso_lista_materiais_eventos_tipo_check;
   -- squawk-ignore constraint-missing-not-valid
   alter table pcm.sso_lista_materiais_eventos add constraint sso_lista_materiais_eventos_tipo_check
     check (tipo in ('disponibilidade', 'excecao', 'aquisicao', 'dispensa', 'conclusao', 'conferencia'));
-end;
-$tipos$;
 
 -- A lista é travada pelos escritores antes de incrementar a revisão. Se o comando legado
 -- tentar criar uma versão/evento, a guarda aborta também o UPDATE anterior da lista.
@@ -471,3 +470,5 @@ begin
   return v_resultado;
 end;
 $$;
+end;
+$migration$;

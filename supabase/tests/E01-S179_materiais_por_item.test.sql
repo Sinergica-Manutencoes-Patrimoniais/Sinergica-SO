@@ -52,5 +52,72 @@ select throws_ok($$select pcm.sso_informar_material_mediado(gen_random_uuid(),'1
 reset role;
 select is((select dados from pcm.sso_lista_materiais_eventos where lista_id='17907000-0000-4000-8000-000000000021' and revisao=3),
   '{"situacao":"informada_disponivel"}'::jsonb,'evento anterior intacto');
+
+set local role authenticated;
+select is(
+  (select count(*)::integer from jsonb_array_elements(
+    pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000021')->'itens') e where e->>'informacao' is null),
+  3,'cada item novo permanece sem informação');
+select is(pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000021',4,'disponibilidade',
+  (select jsonb_build_object('situacao','informada_disponivel','itens',jsonb_agg(e->'itemId'))
+   from jsonb_array_elements(pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000021')->'itens') e)
+  )->>'state','informada_disponivel','disponibilidade informada para três itens');
+select is(pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000021',5,'excecao',
+  (select jsonb_build_object('motivo','faltante','descricao','Pincéis e lixas em falta','itens',jsonb_agg(e->'itemId'))
+   from jsonb_array_elements(pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000021')->'itens') e
+   where e->>'descricao' in ('pincéis','lixas'))
+  )->>'state','parcial','MAT-01: falta em dois itens deriva Parcial');
+select is((pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000021')->'itens'->2)->>'estado',
+  'informada_disponivel','MAT-01: rolo preservado');
+select is((pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000021')->'itens'->0)->>'informacao',
+  'informada_disponivel','falta mantém declaração anterior na mesma linha');
+select throws_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000021',5,'editar','{"linhas":[]}')$$,
+  '40001','revisao_obsoleta','edição concorrente é recusada');
+select throws_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000021',6,'aquisicao',
+  jsonb_build_object('itens',jsonb_build_array(pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000021')->'itens'->0->'itemId')))$$,
+  '23514','aquisicao_exige_responsavel_sinergica','lista do Cliente não aceita aquisição');
+select is(pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000021',6,'editar',
+  (select jsonb_build_object('linhas',jsonb_agg(
+    e.item - 'estado' - 'informacao' - 'campo' - 'aquisicao' - 'requerida' - 'adquirida' - 'saldo' order by e.posicao desc))
+   from jsonb_array_elements(pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000021')->'itens')
+    with ordinality e(item,posicao))
+  )->>'state','parcial','reordenar mantém os estados');
+select is((pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000021')->'itens'->0)->>'descricao',
+  'rolo','ordem nova é persistida');
+select is((pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000021')->'itens'->2)->>'campo',
+  'faltante','identidade e conferência acompanham a linha');
+
+select lives_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000022',2,'adotar','{}')$$,
+  'adota lista Sinérgica');
+select throws_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000022',3,'conferencia',
+  jsonb_build_object('itens',jsonb_build_array(pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000021')->'itens'->0->'itemId')))$$,
+  '22023','itens_invalidos','recusa item de outra lista');
+select is(pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000022',3,'aquisicao',
+  jsonb_build_object('adquirida','10','itens',jsonb_build_array(pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000022')->'itens'->0->'itemId'))
+  )->>'state','parcial','MAT-02: compra de 10/11 deixa item parcial');
+select is((pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000022')->'itens'->0)->>'saldo',
+  '1','MAT-02: saldo numérico de uma unidade');
+select throws_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000022',4,'aquisicao',
+  jsonb_build_object('adquirida','12','itens',jsonb_build_array(pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000022')->'itens'->0->'itemId')))$$,
+  '22023','quantidade_adquirida_invalida','quantidade maior que o pedido recusada');
+select throws_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000022',4,'aquisicao',
+  jsonb_build_object('adquirida','9','itens',jsonb_build_array(pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000022')->'itens'->0->'itemId')))$$,
+  '23514','correcao_aquisicao_exige_motivo','reduzir quantidade requer motivo');
+select lives_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),'17907000-0000-4000-8000-000000000022',4,'aquisicao',
+  jsonb_build_object('adquirida','9','observacao','Corrigido após contar','itens',
+    jsonb_build_array(pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000022')->'itens'->0->'itemId')))$$,
+  'correção com motivo aceita');
+reset role;
+select is((select status from pcm.ordens_servico where id='17907000-0000-4000-8000-000000000011'),
+  'solicitacao','exceção não altera status da OS');
+select is((select count(*)::integer from financeiro.sso_material_declaracoes where lista_id='17907000-0000-4000-8000-000000000022'),
+  0,'aquisição não cria declaração financeira');
+update pcm.sso_materiais_por_item_gate set habilitado=false;
+set local role authenticated;
+select is(pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000022')->>'adotada',
+  'true','fechar gate mantém leitura da lista adotada');
+select throws_ok($$select pcm.sso_salvar_linhas_materiais_mediada(gen_random_uuid(),'17907000-0000-4000-8000-000000000022',5,'[]')$$,
+  '55000','lista_exige_operacao_por_item','fechar gate não volta ao escritor legado');
+reset role;
 select * from finish();
 rollback;
