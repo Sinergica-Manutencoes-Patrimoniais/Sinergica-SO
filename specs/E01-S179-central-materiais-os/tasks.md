@@ -56,3 +56,10 @@ Testes de domínio e application/pgTAP em arquivos distintos podem ser preparado
 
 - [x] T020 [US3] Filtro dos sete estados e ativação de cinco gates em `1894_E01-S179_entrada_materiais_aquisicoes.sql` (AC-7, AC-8).
 - [x] T021 [US3] Testes pgTAP e regressão de gate fechado com estado transacional explícito (AC-7, AC-8).
+
+## Continuação P-07/P-08
+
+- [ ] T022 Fundação, adoção, autorização e proteção de escritores em migration aditiva e pgTAP (AC-9, AC-12).
+- [ ] T023 Editor, disponibilidade e conferência por item na Central/OS, pgTAP e e2e local MAT-01 (AC-10).
+- [ ] T024 Aquisição, saldo, correções e regressões, pgTAP e e2e local MAT-02 (AC-11, AC-12).
+- [ ] T025 Validar via runner local e solicitar revisão adversarial antes da entrega (AC-9, AC-10, AC-11, AC-12).

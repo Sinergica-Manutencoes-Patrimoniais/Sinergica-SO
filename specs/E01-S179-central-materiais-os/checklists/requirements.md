@@ -13,4 +13,4 @@
 - [x] Tasks incluem testes antes da regra e implementação de cada AC.
 - [x] Autorização, conflito, repetição e isolamento cobertos.
 - [x] Limites e compatibilidade/migração documentados.
-- [ ] Implementação, testes de código, integração real e homologação ainda não executados.
+- [x] Recorte P-07/P-08 com AC-9 a AC-12, limites de Portal, aprovação do ADR e validação local definidos.

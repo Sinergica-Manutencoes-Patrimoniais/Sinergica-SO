@@ -4,6 +4,7 @@ const rotulos = {
   aquisicao: "Aquisição",
   dispensa: "Dispensa",
   conclusao: "Conclusão",
+  conferencia: "Conferência em campo",
 } as const;
 
 const dataHoraLocal = new Intl.DateTimeFormat("pt-BR", {

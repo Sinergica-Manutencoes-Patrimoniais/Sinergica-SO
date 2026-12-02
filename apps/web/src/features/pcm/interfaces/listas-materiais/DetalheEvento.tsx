@@ -1,6 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
+import {
+  dadosEventoGeralPortal,
+  dadosEventoPorItem,
+  type tipoEventoMaterial,
+} from "../../infrastructure/supabase-itens-materiais-adapter";
 import { supabaseListasMateriaisAdapter } from "../../infrastructure/supabase-listas-materiais-adapter";
 
 const dadosSchema = z.discriminatedUnion("tipo", [
@@ -65,11 +70,13 @@ export function DetalheEvento({
   cliente: string;
   ordemServico: string;
   listaId: string;
-  tipo: "disponibilidade" | "excecao" | "aquisicao" | "dispensa" | "conclusao";
+  tipo: z.infer<typeof tipoEventoMaterial>;
   dados: unknown;
 }) {
   const [aberto, setAberto] = useState(false);
   const p = dadosSchema.safeParse({ tipo, dados });
+  const portal = dadosEventoGeralPortal.safeParse(dados);
+  const porItem = dadosEventoPorItem.safeParse(dados);
   const revisao = p.success && p.data.tipo === "excecao" ? p.data.dados.revisaoLinhas : undefined;
   const posicao = p.success && p.data.tipo === "excecao" ? p.data.dados.posicao : undefined;
   const linhas = useQuery({
@@ -87,6 +94,32 @@ export function DetalheEvento({
     queryFn: ({ signal }) =>
       supabaseListasMateriaisAdapter.obterLinhasExatas(listaId, revisao ?? 2, signal),
   });
+  if (portal.success)
+    return <p>Declaração geral do Cliente no Portal: {situacoes[portal.data.situacao]}.</p>;
+  if (porItem.success) {
+    const evento = porItem.data;
+    return (
+      <div>
+        <p>
+          Itens: {evento.itens.map((item) => item.descricao).join(", ")}.
+          {evento.situacao && <> {situacoes[evento.situacao]}.</>}
+          {evento.motivo && (
+            <>
+              {" "}
+              {motivosExcecaoMaterial[evento.motivo as keyof typeof motivosExcecaoMaterial] ??
+                evento.motivo}
+              .
+            </>
+          )}
+          {evento.adquirida !== undefined && (
+            <> Quantidade adquirida acumulada: {evento.adquirida}.</>
+          )}
+          {evento.descricao && <> {evento.descricao}</>}
+          {evento.observacao && <> {evento.observacao}</>}
+        </p>
+      </div>
+    );
+  }
   if (!p.success) return <p role="alert">Detalhe do evento inválido; consulte suporte.</p>;
   if (p.data.tipo === "disponibilidade")
     return <p>{situacoes[p.data.dados.situacao]} — informação não comprova conferência física.</p>;

@@ -79,15 +79,15 @@ revoke all on function pcm.sso_quantidade_item_material(text) from public, anon,
 create function pcm.sso_estado_item_material(p_item pcm.sso_itens_materiais)
 returns text language sql immutable set search_path = '' as $$
   select case
-    when p_item.encerramento is not null then p_item.encerramento
-    when p_item.campo = 'recebido' then 'informada_disponivel'
-    when p_item.campo = 'parcial' then 'parcial'
-    when p_item.campo in ('faltante', 'errado') then 'indisponivel'
-    when p_item.adquirida = p_item.requerida then 'informada_disponivel'
-    when p_item.adquirida > 0 then 'parcial'
-    when p_item.informacao in ('informada_disponivel', 'parcial') then p_item.informacao
-    when p_item.aquisicao then 'aguardando_aquisicao'
-    else coalesce(p_item.informacao, 'levantada')
+    when (p_item).encerramento is not null then (p_item).encerramento
+    when (p_item).campo = 'recebido' then 'informada_disponivel'
+    when (p_item).campo = 'parcial' then 'parcial'
+    when (p_item).campo in ('faltante', 'errado') then 'indisponivel'
+    when (p_item).adquirida = (p_item).requerida then 'informada_disponivel'
+    when (p_item).adquirida > 0 then 'parcial'
+    when (p_item).informacao in ('informada_disponivel', 'parcial') then (p_item).informacao
+    when (p_item).aquisicao then 'aguardando_aquisicao'
+    else coalesce((p_item).informacao, 'levantada')
   end;
 $$;
 revoke all on function pcm.sso_estado_item_material(pcm.sso_itens_materiais) from public, anon, authenticated, service_role;
@@ -248,7 +248,7 @@ declare
   v_adquirida numeric;
   v_situacao text := p_dados->>'situacao';
   v_motivo text := p_dados->>'motivo';
-  v_texto text := coalesce(p_dados->>'descricao', p_dados->>'motivo', p_dados->>'observacao');
+  v_chaves text[];
 begin
   if current_setting('transaction_isolation') <> 'read committed' then
     raise exception 'isolamento_nao_suportado' using errcode = '25001';
@@ -311,8 +311,15 @@ begin
       if p_dados - 'linhas' <> '{}'::jsonb then raise exception 'parametros_invalidos' using errcode = '22023'; end if;
       perform pcm.sso_editar_itens_materiais(v_lista, v_revisao, p_dados->'linhas', v_ator);
     else
-      if p_operacao not in ('disponibilidade', 'conferencia', 'excecao', 'aquisicao', 'dispensa', 'conclusao')
-        or p_dados - 'itens' - 'situacao' - 'motivo' - 'descricao' - 'adquirida' - 'observacao' <> '{}'::jsonb
+      v_chaves := case p_operacao
+        when 'disponibilidade' then array['itens', 'situacao']
+        when 'excecao' then array['itens', 'motivo', 'descricao']
+        when 'aquisicao' then array['itens', 'adquirida', 'observacao']
+        when 'dispensa' then array['itens', 'motivo']
+        when 'conferencia' then array['itens', 'observacao']
+        when 'conclusao' then array['itens', 'observacao']
+      end;
+      if v_chaves is null or p_dados - v_chaves <> '{}'::jsonb
         or jsonb_typeof(p_dados->'itens') is distinct from 'array' then
         raise exception 'parametros_invalidos' using errcode = '22023';
       end if;
@@ -321,14 +328,14 @@ begin
       end if;
       select array_agg(distinct e.id::uuid) into v_itens from jsonb_array_elements_text(p_dados->'itens') e(id);
       select jsonb_agg(jsonb_build_object('itemId', i.id, 'revisaoLinhas', i.revisao_linhas,
-        'posicao', i.posicao, 'descricao', i.linha->>'descricao') order by i.posicao) into v_alvos
+        'posicao', i.posicao, 'descricao', left(i.linha->>'descricao', 200)) order by i.posicao) into v_alvos
         from pcm.sso_itens_materiais i where i.lista_id = p_lista_id and i.vigente and i.id = any(v_itens);
       if coalesce(jsonb_array_length(v_alvos), 0) <> jsonb_array_length(p_dados->'itens') then
         raise exception 'itens_invalidos' using errcode = '22023';
       end if;
-      if (v_texto is not null and length(btrim(v_texto)) not between 1 and 4000)
-        or exists (select 1 from jsonb_each(p_dados - 'itens' - 'adquirida') e
-          where jsonb_typeof(e.value) <> 'string') then
+      if exists (select 1 from jsonb_each_text(p_dados - 'itens') e
+        where jsonb_typeof(p_dados->e.key) <> 'string'
+          or length(btrim(e.value)) not between 1 and 4000) then
         raise exception 'parametros_invalidos' using errcode = '22023';
       end if;
       if exists (select 1 from pcm.sso_itens_materiais i where i.lista_id = p_lista_id
@@ -464,7 +471,7 @@ begin
     values (auth.uid(), 'material.disponibilidade_portal', 'listas_materiais', p_lista_id,
       jsonb_build_object('requestId', p_request_id, 'clienteId', v_lista.cliente_id, 'revision', v_lista.revisao));
   v_resultado := jsonb_build_object('aggregateId', p_lista_id, 'revision', v_lista.revisao,
-    'state', v_lista.estado, 'requestId', p_request_id);
+    'state', p_situacao, 'requestId', p_request_id);
   insert into pcm.sso_portal_materiais_comandos(request_id, ator_id, payload, resultado)
     values (p_request_id, auth.uid(), v_payload, v_resultado);
   return v_resultado;

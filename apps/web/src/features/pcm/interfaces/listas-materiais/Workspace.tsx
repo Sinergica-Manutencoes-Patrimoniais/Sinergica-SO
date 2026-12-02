@@ -17,6 +17,7 @@ import type { RascunhoEditorMateriais } from "./EditorMateriais";
 import { EditorPersistido } from "./EditorPersistido";
 import { ExcecoesOs } from "./ExcecoesOs";
 import { HistoricoVersoes } from "./HistoricoVersoes";
+import { OperacaoItensMateriais } from "./OperacaoItensMateriais";
 import { PublicarPortal } from "./PublicarPortal";
 import { rotuloEstadoListaMaterial } from "./ResumoListaMaterial";
 import { VisibilidadePortal } from "./VisibilidadePortal";
@@ -393,56 +394,77 @@ function Conteudo({ usuario, cliente, ordemServico, rascunho, onAlterarRascunho 
                   : "Organizar linhas"}
             </button>
             {listaAberta === lista.id && (
-              <>
-                {lista.estado === "concluida" ? (
-                  <HistoricoVersoes
-                    usuario={usuario}
-                    cliente={cliente}
-                    ordemServico={ordemServico}
-                    listaId={lista.id}
-                    revisao={lista.revisao}
-                  />
-                ) : (
-                  <EditorPersistido
-                    usuario={usuario}
-                    cliente={cliente}
-                    ordemServico={ordemServico}
-                    listaId={lista.id}
-                    revisao={lista.revisao}
-                    textoOriginal={lista.texto_original}
-                    rascunho={rascunhos.current.get(`${lista.id}:${lista.revisao}`)}
-                    onRascunho={(edicao) =>
-                      rascunhos.current.set(`${lista.id}:${lista.revisao}`, edicao)
-                    }
-                    onSalvo={() => rascunhos.current.delete(`${lista.id}:${lista.revisao}`)}
-                  />
-                )}
-                <DisponibilidadeMateriais
-                  usuario={usuario}
-                  cliente={cliente}
-                  ordemServico={ordemServico}
-                  listaId={lista.id}
-                  revisao={lista.revisao}
-                  somenteLeitura={lista.estado === "concluida"}
-                  rascunho={rascunhosInformacao.current.get(`${lista.id}:${lista.revisao}`)}
-                  onRascunho={(rascunho) =>
-                    rascunhosInformacao.current.set(`${lista.id}:${lista.revisao}`, rascunho)
-                  }
-                  onSalvo={() => rascunhosInformacao.current.delete(`${lista.id}:${lista.revisao}`)}
-                />
-                {lista.estado !== "concluida" && (
+              <OperacaoItensMateriais
+                key={JSON.stringify([usuario, cliente, ordemServico, lista.id])}
+                usuario={usuario}
+                cliente={cliente}
+                ordemServico={ordemServico}
+                listaId={lista.id}
+                estado={lista.estado}
+                revisaoLista={lista.revisao}
+                responsavel={lista.responsavel}
+                textoOriginal={lista.texto_original}
+              >
+                {(adotada) => (
                   <>
-                    <PublicarPortal
+                    {lista.estado === "concluida" || adotada ? (
+                      <HistoricoVersoes
+                        usuario={usuario}
+                        cliente={cliente}
+                        ordemServico={ordemServico}
+                        listaId={lista.id}
+                        revisao={lista.revisao}
+                      />
+                    ) : (
+                      <EditorPersistido
+                        usuario={usuario}
+                        cliente={cliente}
+                        ordemServico={ordemServico}
+                        listaId={lista.id}
+                        revisao={lista.revisao}
+                        textoOriginal={lista.texto_original}
+                        rascunho={rascunhos.current.get(`${lista.id}:${lista.revisao}`)}
+                        onRascunho={(edicao) =>
+                          rascunhos.current.set(`${lista.id}:${lista.revisao}`, edicao)
+                        }
+                        onSalvo={() => rascunhos.current.delete(`${lista.id}:${lista.revisao}`)}
+                      />
+                    )}
+                    <DisponibilidadeMateriais
                       usuario={usuario}
                       cliente={cliente}
                       ordemServico={ordemServico}
                       listaId={lista.id}
                       revisao={lista.revisao}
+                      somenteLeitura={lista.estado === "concluida"}
+                      somenteHistorico={adotada}
+                      rascunho={rascunhosInformacao.current.get(`${lista.id}:${lista.revisao}`)}
+                      onRascunho={(rascunho) =>
+                        rascunhosInformacao.current.set(`${lista.id}:${lista.revisao}`, rascunho)
+                      }
+                      onSalvo={() =>
+                        rascunhosInformacao.current.delete(`${lista.id}:${lista.revisao}`)
+                      }
                     />
-                    <VisibilidadePortal usuario={usuario} cliente={cliente} listaId={lista.id} />
+                    {lista.estado !== "concluida" && (
+                      <>
+                        <PublicarPortal
+                          usuario={usuario}
+                          cliente={cliente}
+                          ordemServico={ordemServico}
+                          listaId={lista.id}
+                          revisao={lista.revisao}
+                        />
+                        <VisibilidadePortal
+                          usuario={usuario}
+                          cliente={cliente}
+                          listaId={lista.id}
+                        />
+                      </>
+                    )}
                   </>
                 )}
-              </>
+              </OperacaoItensMateriais>
             )}
           </li>
         ))}

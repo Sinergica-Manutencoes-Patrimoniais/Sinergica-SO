@@ -2755,6 +2755,13 @@
     "descricao": "Materiais atuais portal mediados"
   },
   {
+    "nome": "VITE_SSO_MATERIAIS_POR_ITEM_ENABLED",
+    "padrao": false,
+    "jornada": "materiais",
+    "gate": "pcm.sso_materiais_por_item_gate",
+    "descricao": "Adoção e registro de situação, conferência e aquisição por item no PCM."
+  },
+  {
     "nome": "VITE_SSO_MATERIALIZAR_CICLO_CANONICO_ENABLED",
     "padrao": false,
     "jornada": "outra",

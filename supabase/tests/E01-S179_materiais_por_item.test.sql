@@ -112,12 +112,40 @@ select is((select status from pcm.ordens_servico where id='17907000-0000-4000-80
   'solicitacao','exceção não altera status da OS');
 select is((select count(*)::integer from financeiro.sso_material_declaracoes where lista_id='17907000-0000-4000-8000-000000000022'),
   0,'aquisição não cria declaração financeira');
+
+insert into auth.users(id,aud,role,email,raw_app_meta_data,raw_user_meta_data)
+values ('17907000-0000-4000-8000-000000000004','authenticated','authenticated','p07-sindico@test.local','{}','{}');
+insert into config.usuarios(user_id,papel,nome,ativo)
+values ('17907000-0000-4000-8000-000000000004','cliente-sindico','Síndico P07',true);
+insert into config.usuario_cliente(user_id,cliente_id)
+values ('17907000-0000-4000-8000-000000000004','17907000-0000-4000-8000-000000000002');
+insert into pcm.sso_portal_materiais_publicacoes(lista_id,revisao_lista,linhas,publicado_por)
+values ('17907000-0000-4000-8000-000000000021',7,'[]','17907000-0000-4000-8000-000000000001');
+set local request.jwt.claims='{"sub":"17907000-0000-4000-8000-000000000004","role":"authenticated","user_role":"cliente-sindico"}';
+set local role authenticated;
+select is(pcm.sso_portal_informar_material('17907000-0000-4000-8000-000000000041',
+  '17907000-0000-4000-8000-000000000021',7,'informada_disponivel')->>'state',
+  'informada_disponivel','recibo legado devolve situação declarada no Portal');
+select throws_ok($$select pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000021')$$,
+  '42501','lista_nao_encontrada_ou_sem_acesso','síndico não recebe projeção interna dos itens');
+reset role;
+select is((select estado from pcm.listas_materiais where id='17907000-0000-4000-8000-000000000021'),
+  'parcial','declaração geral não substitui a projeção');
+select is((select dados->>'fonte' from pcm.sso_lista_materiais_eventos where
+  lista_id='17907000-0000-4000-8000-000000000021' and revisao=8),'portal','declaração geral identificada na trilha');
+
 update pcm.sso_materiais_por_item_gate set habilitado=false;
+set local request.jwt.claims='{"sub":"17907000-0000-4000-8000-000000000001","role":"authenticated","user_role":"supervisor"}';
 set local role authenticated;
 select is(pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000022')->>'adotada',
   'true','fechar gate mantém leitura da lista adotada');
 select throws_ok($$select pcm.sso_salvar_linhas_materiais_mediada(gen_random_uuid(),'17907000-0000-4000-8000-000000000022',5,'[]')$$,
   '55000','lista_exige_operacao_por_item','fechar gate não volta ao escritor legado');
+reset role;
+update config.sso_concessoes set ativa=false where usuario_id='17907000-0000-4000-8000-000000000001' and acao='material.gerir';
+set local role authenticated;
+select throws_ok($$select pcm.sso_consultar_itens_materiais('17907000-0000-4000-8000-000000000022')$$,
+  '42501','lista_nao_encontrada_ou_sem_acesso','revogação remove acesso à situação por item');
 reset role;
 select * from finish();
 rollback;
