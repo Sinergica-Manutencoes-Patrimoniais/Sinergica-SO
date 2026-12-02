@@ -119,7 +119,9 @@ test("INS-01: GUT 4/4/3 sem IA e inconformidade no Backlog de escopo", async ({
 
     // A decisão e o diagnóstico operam sobre a Pendência real criada pela UI. As rotas
     // de evidência vindas de retorno precisam responder sem simular uma origem preventiva.
-    const ficha = pendencias.getByRole("article").filter({ hasText: achado });
+    const ficha = pendencias
+      .locator(":scope > div")
+      .filter({ has: pcm.getByText(achado, { exact: false }) });
     await expect(ficha.getByText(/Parcela não vinculada; OS não atribuída/)).toBeVisible();
     await ficha.getByRole("button", { name: "Ver evidências de origem" }).click();
     await expect(ficha.getByText("Nenhuma foto privada registrada nesta fonte.")).toBeVisible();
