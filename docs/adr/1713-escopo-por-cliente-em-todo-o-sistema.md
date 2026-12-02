@@ -240,6 +240,10 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
 - Visita, ciência, confirmação, equipe, Plano de Manutenção e calendário já tinham leitura só por
   capacidade (`sso_autorizar_acao` por Cliente) e não entram na baseline.
 - Baseline depois da F2: 43 tabelas e 8 RPCs (F3–F5).
+- `pcm.sso_listar_excecoes_materiais_os` (0431, reescrita pelo #207 do P-07) fica para um PR pequeno
+  depois que o #207 entrar, recriada sobre o corpo dele com `sso_exigir_cliente_no_escopo`. Hoje
+  ela já exige `sso_autorizar_acao('material.gerir', cliente)`, que implica o Cliente no escopo:
+  a guarda explícita é defesa em profundidade.
 
 ## Decisões (01/12/2026)
 
