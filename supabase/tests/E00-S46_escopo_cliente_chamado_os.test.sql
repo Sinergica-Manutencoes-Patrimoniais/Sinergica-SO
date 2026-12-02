@@ -3,7 +3,7 @@
 -- não vê o Cliente B nem nada dele, não cria Chamado/OS no B e não move linha do A para o B.
 -- Positivo e negativo por tabela; gate desligado = comportamento antigo; revogação imediata.
 begin;
-select plan(55);
+select plan(61);
 
 -- ---------------------------------------------------------------------------------------------
 -- Massa (como postgres: sem RLS)
@@ -127,6 +127,14 @@ select throws_ok($$insert into pcm.tickets(cliente_id,titulo) values ('e0046100-
 select is(pg_temp.ve($$select 1 from pcm.cliente_responsaveis where nome='[TESTE] S46 resp A'$$), 1, 'cliente_responsaveis positivo: A visível');
 select is(pg_temp.ve($$select 1 from pcm.cliente_responsaveis where nome='[TESTE] S46 resp B'$$), 0, 'cliente_responsaveis negativo: B invisível');
 select throws_ok($$insert into pcm.cliente_responsaveis(cliente_id,nome) values ('e0046100-0000-4000-8000-00000000000b','[TESTE] S46 resp novo B')$$, '42501', null, 'cliente_responsaveis negativo: não cria no B');
+
+-- MÉDIO-1 da revisão adversarial: cliente_id da própria linha = A, mas pai (OS/Chamado) do B
+select throws_ok($$insert into pcm.os_notas(ordem_servico_id,cliente_id,autor_tipo,mensagem,created_by) values ('e0046100-0000-4000-8000-0000000002b0','e0046100-0000-4000-8000-00000000000a','interno','forjada','e0046100-0000-4000-8000-000000000002')$$, '42501', null, 'os_notas negativo: cliente_id=A não grava nota na OS do B');
+select lives_ok($$insert into pcm.os_notas(ordem_servico_id,cliente_id,autor_tipo,mensagem,created_by) values ('e0046100-0000-4000-8000-0000000002a0','e0046100-0000-4000-8000-00000000000a','interno','ok','e0046100-0000-4000-8000-000000000002')$$, 'os_notas positivo: grava nota na OS do A');
+select throws_ok($$insert into pcm.chamados_interacoes(chamado_id,cliente_id,autor_tipo,mensagem,created_by) values ('e0046100-0000-4000-8000-0000000001b0','e0046100-0000-4000-8000-00000000000a','interno','forjada','e0046100-0000-4000-8000-000000000002')$$, '42501', null, 'chamados_interacoes negativo: cliente_id=A não grava no Chamado do B');
+select throws_ok($$insert into pcm.requisicoes_servico(cliente_id,titulo,chamado_id) values ('e0046100-0000-4000-8000-00000000000a','[TESTE] S46 req forjada','e0046100-0000-4000-8000-0000000001b0')$$, '42501', null, 'requisicoes_servico negativo: cliente_id=A não aponta para o Chamado do B (insert)');
+select throws_ok($$update pcm.requisicoes_servico set chamado_id='e0046100-0000-4000-8000-0000000001b0' where titulo='[TESTE] S46 req A'$$, '42501', null, 'requisicoes_servico negativo: não reaponta requisição do A para o Chamado do B (update)');
+select lives_ok($$insert into pcm.requisicoes_servico(cliente_id,titulo,chamado_id) values ('e0046100-0000-4000-8000-00000000000a','[TESTE] S46 req com chamado A','e0046100-0000-4000-8000-0000000001a0')$$, 'requisicoes_servico positivo: aponta para o Chamado do A');
 
 -- Filhos (herdam do pai)
 select is(pg_temp.ve($$select 1 from pcm.chamados_eventos where chamado_id='e0046100-0000-4000-8000-0000000001a0' and tipo='criado'$$), 1, 'chamados_eventos positivo: evento do Chamado A visível');

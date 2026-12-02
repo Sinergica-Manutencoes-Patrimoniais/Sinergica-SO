@@ -209,6 +209,24 @@ Zé, entrevista) **não** entra no escopo por Cliente. O Zé fala com todos os C
 sem Cliente identificado e a caixa é compartilhada pela equipe; escopar por concessão cortaria o
 atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
 
+## Revisão adversarial do #192 (02/12/2026)
+
+- **MÉDIO-1 (corrigido na 1930):** filhas com `cliente_id` próprio e pai Chamado/OS (`os_notas`,
+  `chamados_interacoes`, `requisicoes_servico`, `sso_devolucoes_os_demanda`) conferiam só o
+  `cliente_id` da linha. Um Gestor com escopo no A gravava nota na OS do B declarando
+  `cliente_id = A`. A restritiva passou a exigir também `exists` no pai **com o mesmo Cliente**
+  (pai visível pelo RLS dele); `requisicoes_servico.chamado_id` nulo continua aceito. pgTAP com
+  `cliente_id = A` e pai do B no insert e no update.
+- **Baixo 1 (corrigido no lint):** a restritiva só conta como escopo se a expressão tiver
+  `sso_clientes_no_escopo` ou `exists` no pai; `sso_escopo_cliente_global` sozinho não basta.
+- **Baixo 2 (F2):** `sso_exigir_cliente_no_escopo(null)` passa, porque nulo é "linha sem Cliente".
+  Em RPC de comando, Cliente nulo tem de ser recusado antes (ou por uma variante estrita da guarda)
+  para um id inexistente não virar "sem Cliente". Toda RPC que adotar a guarda a partir da F2
+  segue essa regra.
+- **Baixo 3 (F8):** com o gate ligado, a equipe de Atendimento sem concessão perde a leitura de
+  Cliente/Chamado/OS (as tabelas de `atendimento` ficam fora, as de `pcm` não). Decidir na F8, com o
+  relatório de impacto: dar `cliente.acessar` global à equipe ou outro caminho.
+
 ## Decisões (01/12/2026)
 
 1. Escopo global por papel: **só `superadmin`**. Gestor/`supervisor` e demais sempre por concessão

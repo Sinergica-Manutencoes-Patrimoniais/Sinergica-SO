@@ -44,17 +44,51 @@ begin
   for r in select * from (values
       ('chamados', 'cliente_id'),
       ('ordens_servico', 'client_id'),
-      ('chamados_interacoes', 'cliente_id'),
-      ('os_notas', 'cliente_id'),
-      ('requisicoes_servico', 'cliente_id'),
       ('tickets', 'cliente_id'),
-      ('cliente_responsaveis', 'cliente_id'),
-      ('sso_devolucoes_os_demanda', 'cliente_id')
+      ('cliente_responsaveis', 'cliente_id')
     ) t(tabela, coluna)
   loop
     v_expr := format(
       '(%1$I is null or (select config.sso_escopo_cliente_global()) or %1$I = any ((select config.sso_clientes_no_escopo())::uuid[]))',
       r.coluna);
+    execute format('drop policy if exists escopo_cliente on pcm.%I', r.tabela);
+    execute format('create policy escopo_cliente on pcm.%I as restrictive for all to authenticated using %s with check %s',
+      r.tabela, v_expr, v_expr);
+  end loop;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------------------------
+-- Filhas com cliente_id PRÓPRIO e pai (Chamado/OS): o cliente_id da linha tem de estar no escopo
+-- E ser o mesmo Cliente do pai, e o pai tem de ser visível (RLS do pai, já restrito). Sem isso, um
+-- Gestor com escopo só no A gravaria nota/interação/requisição na OS ou no Chamado do B declarando
+-- cliente_id = A (achado MÉDIO-1 da revisão adversarial do #192).
+-- ---------------------------------------------------------------------------------------------
+do $$
+declare
+  r record;
+  v_escopo text;
+  v_pais text;
+  v_expr text;
+begin
+  for r in select * from (values
+      ('os_notas', 'cliente_id', array['ordens_servico|ordem_servico_id|client_id|n']),
+      ('chamados_interacoes', 'cliente_id', array['chamados|chamado_id|cliente_id|n']),
+      ('requisicoes_servico', 'cliente_id', array['chamados|chamado_id|cliente_id|s']),
+      ('sso_devolucoes_os_demanda', 'cliente_id',
+        array['ordens_servico|os_id|client_id|n', 'chamados|chamado_id|cliente_id|n'])
+    ) t(tabela, coluna, pais)
+  loop
+    v_escopo := format(
+      '(%1$I is null or (select config.sso_escopo_cliente_global()) or %1$I = any ((select config.sso_clientes_no_escopo())::uuid[]))',
+      r.coluna);
+    select string_agg(format(
+        case when split_part(x, '|', 4) = 's'
+          then '(%3$I.%2$I is null or exists (select 1 from pcm.%1$I p where p.id = %3$I.%2$I and p.%4$I = %3$I.%5$I))'
+          else '(exists (select 1 from pcm.%1$I p where p.id = %3$I.%2$I and p.%4$I = %3$I.%5$I))' end,
+        split_part(x, '|', 1), split_part(x, '|', 2), r.tabela, split_part(x, '|', 3), r.coluna), ' and ')
+      into v_pais from unnest(r.pais) x;
+    v_expr := '(' || v_escopo || ' and ' || v_pais || ')';
     execute format('drop policy if exists escopo_cliente on pcm.%I', r.tabela);
     execute format('create policy escopo_cliente on pcm.%I as restrictive for all to authenticated using %s with check %s',
       r.tabela, v_expr, v_expr);

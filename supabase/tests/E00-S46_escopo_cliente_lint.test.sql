@@ -30,6 +30,7 @@ filho(oid, qn) as (
   join filho f on f.oid=k.confrelid where t.oid <> f.oid),
 escopada as (
   select qn from pol where permissive='RESTRICTIVE' and policyname like 'escopo_cliente%'
+    and expr ~ '(sso_clientes_no_escopo|EXISTS)'  -- só o global não basta (baixo 1 da revisão do #192)
   union
   select qn from com_policy c where not exists (select 1 from pol p where p.qn=c.qn and p.permissive='PERMISSIVE' and p.expr !~ 'sso_autorizar_acao'))
 select distinct qn from filho where qn not in (select qn from escopada);
