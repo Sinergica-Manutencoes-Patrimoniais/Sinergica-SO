@@ -33,3 +33,24 @@ Esperado: AC-4, AC-5, AC-6 atendidos; demonstrar casos negados, concorrência e 
 ## Evidence
 
 Registrar em PR/artefato do piloto versão, ambiente, executor, data, comando, resultado, IDs e ressalvas para AC-1, AC-2, AC-3, AC-4, AC-5, AC-6. CT: CT-022, CT-023. CI e db-tests não pulados e revisão adversarial antecedem PASS. Nenhuma evidência é marcada aprovada antecipadamente.
+
+## Reteste local P-07/P-08
+
+O pgTAP cobre adoção, escopo com P-12 ligado, escritores legados, revisão, reordenação, aquisição parcial, correção, Portal e efeitos sobre OS e faturamento.
+
+```sh
+scripts/sl/run --nivel b -- node scripts/sl/db.mjs
+```
+
+Na massa local do caderno, MAT-01 usa o CH-0003 e MAT-02 usa o CH-0009. O perfil Gestor PCM registra os dois casos com a flag ligada somente para a execução do navegador.
+
+```sh
+scripts/sl/run --nivel c -- node scripts/sl/e2e.mjs subir --massa caderno \
+  --jornadas materiais-por-item,escopo-cliente --edge --recriar
+VITE_SSO_MATERIAIS_POR_ITEM_ENABLED=true \
+  SUPABASE_TEST_EMAIL=caderno-gestor-pcm@sinergica.invalid \
+  SUPABASE_TEST_PASSWORD=caderno-local-somente \
+  scripts/sl/run --nivel c -- node scripts/sl/e2e.mjs rodar -- materiais-por-item.spec.ts
+```
+
+Em 02/12/2026, na base `bdc11cc5` com a migration de materiais (originalmente 1935, renumerada para 1936 após o PR #206), o pgTAP seletivo passou em três arquivos. O caderno passou em MAT-01 e MAT-02 com P-12 ativo e Gestor PCM. O rolo preservou a disponibilidade informada, a lista ficou Parcial e a aquisição de 10 de 11 deixou saldo 1. O stub de integrações registrou zero chamadas nessa rodada.

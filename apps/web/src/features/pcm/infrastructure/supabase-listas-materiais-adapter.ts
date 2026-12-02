@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { supabase } from "../../../lib/supabase-client";
+import {
+  dadosEventoGeralPortal,
+  dadosEventoPorItem,
+  tipoEventoMaterial,
+} from "./supabase-itens-materiais-adapter";
 
 // Os 7 estados do §8.2 do Caderno. `aguardando_aquisicao`, `dispensada` e `concluida` entraram
 // com a migration 1843 — até ela o banco só aceitava os 4 primeiros.
@@ -349,7 +354,7 @@ export const supabaseListasMateriaisAdapter = {
         z
           .object({
             revisao: z.number().int().positive(),
-            tipo: z.enum(["disponibilidade", "excecao", "aquisicao", "dispensa", "conclusao"]),
+            tipo: tipoEventoMaterial,
             dados: z.unknown(),
             ator_id: z.string().guid(),
             criado_em: z.string().datetime({ offset: true }),
@@ -362,7 +367,15 @@ export const supabaseListasMateriaisAdapter = {
     for (const evento of eventos) {
       if (evento.revisao <= anterior) throw new Error("Página inválida.");
       anterior = evento.revisao;
-      eventoDados.parse({ tipo: evento.tipo, dados: evento.dados });
+      if (
+        !(
+          evento.tipo === "disponibilidade" &&
+          dadosEventoGeralPortal.safeParse(evento.dados).success
+        ) &&
+        !dadosEventoPorItem.safeParse(evento.dados).success
+      ) {
+        eventoDados.parse({ tipo: evento.tipo, dados: evento.dados });
+      }
     }
     return eventos;
   },
