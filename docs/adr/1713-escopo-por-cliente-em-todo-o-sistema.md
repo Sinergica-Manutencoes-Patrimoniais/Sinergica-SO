@@ -344,7 +344,39 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
   Clientes por campanha. O Marketing fica fora do escopo por Cliente, como o Atendimento (a campanha é da
   empresa), ou entra (cada usuário só vê receita dos Clientes do seu escopo)? Até a decisão, a função está isenta
   no lint com esse motivo. `fn_vincular_oportunidade` já respeita o escopo, porque grava em dado do Comercial.
-- Próximo: F6 (Edge Functions com `service_role`) e F8 (ligar o gate em produção).
+- Próximo: F6 (Edge Functions com `service_role`, feita — ver abaixo) e F8 (ligar o gate em produção).
+
+## F6 (02/12/2026, migration 1942) — Edge Functions com service_role
+
+- **Inventário** (`scripts/check-escopo-edge.mjs`, na CI e no gate estático): toda Edge Function que autentica um
+  usuário **e** usa a chave de serviço precisa chamar `exigirEscopoCliente` (`_shared/escopo-cliente.ts`) antes do
+  primeiro acesso a dado, com o `userId` do `requireAuth`, ou estar classificada com motivo. Função nova sem uma das
+  duas quebra a CI. Hoje são 44: 8 com guarda e 36 classificadas.
+  - **Com guarda:** `pmoc-generate-pdf` (registro PMOC), `pcm-preventivas-confirmar` (ocorrência),
+    `pcm-preventivas-enviar-backlog` (avaliação), `pcm-preventivas-validar-auvo` (Cliente), `financeiro-cobranca-emitir`
+    (lançamento), `pcm-auvo-open-task` (OS), `config-gerenciar-usuario` (Cliente do síndico criado) e `pcm-auvo-sync-all`
+    (exige escopo global: a sincronização toca todos os Clientes).
+  - **Classificadas:** autorizam por RPC chamada com o JWT do usuário (já escopada no banco); personificam o usuário numa
+    RPC `*_servico` que autoriza por capacidade no Cliente; Portal do síndico (preso a `usuario_cliente`); não tocam dado
+    de Cliente (ferramentas, funcionários, título de OS); fora por decisão do dono (Atendimento, Zé); Marketing (pergunta
+    para a F8).
+- **O Cliente nunca vem do corpo.** `config.sso_registro_no_escopo_do_usuario(usuario, tipo, id)` (só `service_role`)
+  resolve o Cliente a partir do registro. Gate desligado → true; registro inexistente → true (a Edge segue e responde o
+  404 de sempre, sem oráculo); registro sem Cliente → true; usuário inativo ou síndico → false.
+- **Personificação deixa de ser "sistema".** As RPCs `*_servico` gravam `request.jwt.claims` com `sub` e `user_role`
+  do usuário e chamam a função interna. O papel da conexão continua `service_role`, e a F0 tratava isso como sessão de
+  sistema (escopo global), o que anularia qualquer guarda de escopo alcançada por esse caminho. Agora só é sistema
+  quem não tem `sub` nas claims (migration, cron, trigger como dono, `service_role` sem personificação).
+- **Com o gate desligado nada muda, e isso está provado:**
+  - a função do banco devolve true para todos os tipos (pgTAP, contraprova por tipo e para síndico/inativo);
+  - `sso_escopo_cliente_global()` continua true na personificação;
+  - o helper Deno só lança quando o banco responde `false` (teste com o banco falso respondendo true: nenhuma
+    mudança, mesma chamada);
+  - se a migration 1942 ainda não estiver aplicada quando as funções subirem (`PGRST202`/`42883`), o helper segue
+    como antes (o gate não existe ligado sem ela); qualquer outro erro do banco vira 503, em vez de seguir sem
+    verificar.
+- Os testes de todas as RPCs `*_servico` e de personificação (193 arquivos pgTAP) seguem verdes com a nova regra de
+  sistema.
 
 ## Decisões (01/12/2026)
 
