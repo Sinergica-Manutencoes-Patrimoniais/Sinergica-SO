@@ -202,12 +202,13 @@ select throws_ok($$ select * from pcm.sso_consultar_rateio_despesa('45000000-000
 select throws_ok($$ select * from financeiro.sso_estornos_para_conferencia('45000000-0000-0000-0000-00000000000a',null) $$,'42501','cliente_nao_encontrado_ou_sem_acesso','B: sso_estornos_para_conferencia recusa sem concessão');
 select throws_ok($$ select * from financeiro.sso_saidas_para_conferencia('45000000-0000-0000-0000-000000000822',null) $$,'42501','estorno_nao_encontrado_ou_sem_acesso','B: sso_saidas_para_conferencia recusa sem concessão');
 
--- anon não chega nem à função: falta de GRANT ("permission denied for function"), não a recusa interna
+-- anon não chega nem à função: o Postgres recusa no schema (anon não tem usage em pcm/financeiro) ou
+-- na função (sem execute) — nunca a recusa interna `sem_acesso`, que provaria acesso concedido
 reset role;
 set local role anon;
-select throws_like($$ select pcm.sso_contexto_vinculo_backlog('45000000-0000-0000-0000-000000000201') $$,'%permission denied for function%','B: anon não executa sso_contexto_vinculo_backlog');
-select throws_like($$ select * from financeiro.sso_estornos_para_conferencia('45000000-0000-0000-0000-00000000000a',null) $$,'%permission denied for function%','B: anon não executa sso_estornos_para_conferencia');
-select throws_like($$ select * from pcm.sso_historico_codigo_grupo('45000000-0000-0000-0000-00000000000a','45000000-0000-0000-0000-000000000701',null,null,10) $$,'%permission denied for function%','A: anon não executa sso_historico_codigo_grupo');
+select throws_matching($$ select pcm.sso_contexto_vinculo_backlog('45000000-0000-0000-0000-000000000201') $$,'^permission denied for (schema|function) ','B: anon não executa sso_contexto_vinculo_backlog');
+select throws_matching($$ select * from financeiro.sso_estornos_para_conferencia('45000000-0000-0000-0000-00000000000a',null) $$,'^permission denied for (schema|function) ','B: anon não executa sso_estornos_para_conferencia');
+select throws_matching($$ select * from pcm.sso_historico_codigo_grupo('45000000-0000-0000-0000-00000000000a','45000000-0000-0000-0000-000000000701',null,null,10) $$,'^permission denied for (schema|function) ','A: anon não executa sso_historico_codigo_grupo');
 reset role;
 
 -- nenhuma referência ambígua nas 15 funções plpgsql envolvidas: as 14 redefinidas pela 1928 + o wrapper
