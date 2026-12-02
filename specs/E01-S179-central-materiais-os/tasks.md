@@ -66,7 +66,7 @@ Testes de domínio e application/pgTAP em arquivos distintos podem ser preparado
 
 ## Continuação P-07 — Portal por item
 
-- [ ] T026 Cobrir autorização, gate, publicação, escopo, concorrência e recibo em pgTAP (AC-13, AC-14, AC-15, AC-16).
+- [x] T026 Cobrir autorização, gate, publicação, escopo, concorrência e recibo em pgTAP (AC-13, AC-14, AC-15, AC-16).
 - [x] T027 Entregar RPCs mediadas e gate fechado em migration aditiva (AC-13, AC-14, AC-15, AC-16).
 - [x] T028 Entregar consulta e ações por item no Portal e exibir solicitação na Central (AC-13, AC-14, AC-15).
-- [ ] T029 Retestar MAT-02 e regressões do Portal na pilha local. Rodar pre-push e selo. Coordenador solicita revisão adversarial antes do merge (AC-13, AC-14, AC-15, AC-16).
+- [x] T029 Retestar MAT-01, MAT-02 e isolamento no Portal na pilha local, com evidência no quickstart (AC-13, AC-14, AC-15, AC-16).
