@@ -1,7 +1,11 @@
 import { organizarTextoMateriais } from "./listas-materiais";
 
 type Campos = { descricao: string; quantidade: string | null; unidade: string | null };
-type Linha = Campos & { trechosOriginais: readonly string[] };
+type Linha = Campos & {
+  trechosOriginais: readonly string[];
+  itemId?: string;
+  origens?: readonly string[];
+};
 export type EdicaoMateriais = { textoOriginal: string; linhas: readonly Linha[] };
 
 export function criarEdicaoMateriais(texto: string): EdicaoMateriais {
@@ -19,8 +23,13 @@ export function criarEdicaoMateriais(texto: string): EdicaoMateriais {
  * Trechos idênticos podem ocorrer mais de uma vez; divisão pode repetir uma referência.
  * Por isso o resultado é informativo, não prova cobertura de cada ocorrência física.
  */
-export function conferirTrechosMateriais(edicao: EdicaoMateriais): { ausentes: string[]; naoReconhecidos: string[] } {
-  const originais = new Set(organizarTextoMateriais(edicao.textoOriginal).linhas.map((linha) => linha.trechoOriginal));
+export function conferirTrechosMateriais(edicao: EdicaoMateriais): {
+  ausentes: string[];
+  naoReconhecidos: string[];
+} {
+  const originais = new Set(
+    organizarTextoMateriais(edicao.textoOriginal).linhas.map((linha) => linha.trechoOriginal),
+  );
   const referenciados = new Set(edicao.linhas.flatMap((linha) => [...linha.trechosOriginais]));
   return {
     ausentes: [...originais].filter((trecho) => !referenciados.has(trecho)),
@@ -34,6 +43,13 @@ function validarCampos(campos: Campos): void {
     (campos.unidade !== null && !campos.unidade.trim())
   )
     throw new Error("Linha inválida.");
+}
+
+function origensDe(linhas: readonly Linha[]): Pick<Linha, "origens"> {
+  const origens = [
+    ...new Set(linhas.flatMap((linha) => (linha.itemId ? [linha.itemId] : (linha.origens ?? [])))),
+  ];
+  return origens.length ? { origens } : {};
 }
 
 /** Reordena a edição sem modificar o texto ou os trechos de origem. */
@@ -71,7 +87,11 @@ export function dividirLinhaMaterial(
     textoOriginal: edicao.textoOriginal,
     linhas: [
       ...edicao.linhas.slice(0, indice),
-      ...partes.map((p) => ({ ...p, trechosOriginais: [...original.trechosOriginais] })),
+      ...partes.map((p) => ({
+        ...p,
+        trechosOriginais: [...original.trechosOriginais],
+        ...origensDe([original]),
+      })),
       ...edicao.linhas.slice(indice + 1),
     ],
   };
@@ -92,6 +112,7 @@ export function juntarLinhasMateriais(
   const selecionados = new Set(ordenados);
   const novo: Linha = {
     ...campos,
+    ...origensDe(edicao.linhas.filter((_, indice) => selecionados.has(indice))),
     trechosOriginais: ordenados.flatMap((i) => edicao.linhas[i]?.trechosOriginais ?? []),
   };
   const linhas = edicao.linhas.flatMap((linha, i) =>

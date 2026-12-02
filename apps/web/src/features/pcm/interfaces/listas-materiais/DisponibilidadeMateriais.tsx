@@ -31,6 +31,7 @@ type Props = {
   listaId: string;
   revisao: number;
   somenteLeitura?: boolean;
+  somenteHistorico?: boolean;
   rascunho?: RascunhoInformacaoMaterial;
   onRascunho?: (rascunho: RascunhoInformacaoMaterial) => void;
   onSalvo?: () => void;
@@ -50,6 +51,7 @@ function Conteudo({
   listaId,
   revisao,
   somenteLeitura: leituraSolicitada = false,
+  somenteHistorico = false,
   rascunho,
   onRascunho,
   onSalvo,
@@ -90,6 +92,7 @@ function Conteudo({
   const [erro, setErro] = useState("");
   const [concluidaNoServidor, setConcluidaNoServidor] = useState(false);
   const somenteLeitura = leituraSolicitada || concluidaNoServidor;
+  const ocultarFormulario = somenteLeitura || somenteHistorico;
   const [confirmacao, setConfirmacao] = useState<string | null>(null);
   const fotografia = JSON.stringify({
     usuario,
@@ -120,7 +123,7 @@ function Conteudo({
         throw new Error("Sessão alterada.");
       return dados;
     },
-    enabled: !somenteLeitura && tipo === "excecao" && !pendente,
+    enabled: !ocultarFormulario && tipo === "excecao" && !pendente,
     gcTime: 0,
   });
   const eventos = useInfiniteQuery({
@@ -145,7 +148,7 @@ function Conteudo({
     gcTime: 0,
   });
   async function enviar(comando: InformarMaterial) {
-    if (somenteLeitura || emEnvio.current) return;
+    if (ocultarFormulario || emEnvio.current) return;
     emEnvio.current = true;
     setOcupado(true);
     setErro("");
@@ -257,11 +260,11 @@ function Conteudo({
         Disponibilidade é informativa e não comprova conferência física. Registrar exceção não
         altera a OS.
       </p>
-      {!somenteLeitura && recuperacao.falhou && (
+      {!ocultarFormulario && recuperacao.falhou && (
         <p role="alert">Operação guardada inválida. Consulte o suporte.</p>
       )}
-      {!somenteLeitura && erro && <p role="alert">{erro}</p>}
-      {!somenteLeitura && revisaoAlterada && !pendente && (
+      {!ocultarFormulario && erro && <p role="alert">{erro}</p>}
+      {!ocultarFormulario && revisaoAlterada && !pendente && (
         <p role="alert">
           A lista mudou desde o início da informação. Confira a revisão atual; a linha de exceção
           precisará ser escolhida novamente.{" "}
@@ -277,12 +280,12 @@ function Conteudo({
           </button>
         </p>
       )}
-      {!somenteLeitura && pendente && (
+      {!ocultarFormulario && pendente && (
         <button type="button" disabled={ocupado} onClick={() => void enviar(pendente)}>
           Tentar informar novamente
         </button>
       )}
-      {!somenteLeitura && !pendente && !recuperacao.falhou && (
+      {!ocultarFormulario && !pendente && !recuperacao.falhou && (
         <form
           onSubmit={(e) => {
             e.preventDefault();

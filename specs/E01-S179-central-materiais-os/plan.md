@@ -77,3 +77,7 @@ materiais. Cinco flags já registradas são declaradas true no Netlify e false n
 A consulta por situação passa a aceitar os sete estados da 1843. Nenhuma concessão é alterada;
 material.gerir continua obrigatório por Cliente. Não publica no Portal nem altera integração Auvo.
 Retorno: fechar os cinco gates da migration e republicar com as cinco flags false.
+
+## Continuação P-07/P-08
+
+[ADR-1716](../../docs/adr/1716-situacao-materiais-por-item.md). Projeção por item em PCM com mapa de IDs para o snapshot vigente, marcador durável de adoção e gate separado. RPCs de leitura e comando por item reutilizam a revisão do agregado e recibos existentes. Guardas cobrem escritores legados, com declaração Portal geral explicitamente identificada. A interface usa TanStack Query e o editor existente, com seleção de itens e fluxo de aquisição de quantidade acumulada. As listas sem adoção seguem no fluxo legado. Validar com pgTAP e caderno local MAT-01/MAT-02.

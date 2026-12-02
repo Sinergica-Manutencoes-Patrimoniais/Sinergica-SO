@@ -79,3 +79,12 @@ seleciona Cliente e usa as consultas, disponibilidade, exceções e orçamentos 
   mostra recusa ou requisito de ativação e não consulta dados protegidos.
 Não introduz estoque, compra automática, nova regra financeira ou abertura de gate. Este recorte
 atualiza a restrição histórica de sessão “somente especificação” para implementação autorizada.
+
+## Continuação P-07/P-08 — situação por item
+
+- **AC-9:** O PCM adota explicitamente uma lista com linhas confirmadas. Texto, versões e eventos anteriores continuam consultáveis em seu escopo original. Acesso exige capacidade de materiais no Cliente da OS.
+- **AC-10:** Ao informar disponibilidade dos três itens e conferir falta em dois, o terceiro conserva a disponibilidade informada, a conferência fica separada da declaração e a lista fica Parcial. Reordenar preserva situação e identidade. Edição estrutural conserva a origem.
+- **AC-11:** Adquirir 10 de 11 unidades em lista Sinérgica deixa saldo 1. O PCM pode corrigir o total com motivo. Quantidade fora dos limites e aquisição em lista do Cliente são recusadas.
+- **AC-12:** Gate fechado preserva jornadas legadas. Em listas adotadas, caminhos antigos preservam o resumo derivado. Portal mantém declaração geral. A exceção continua rastreável por revisão e o registro de material não dispara Auvo nem faturamento.
+
+Portal por item e solicitação direta pelo síndico ficam em entrega própria. A validação deste recorte é local.
