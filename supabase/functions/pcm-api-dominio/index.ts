@@ -94,10 +94,10 @@ serve(async (req) => {
       // Camada 4 — idempotência obrigatória em ação de escrita.
       if (!envelope.requestId) throw new HttpError(422, "requestId é obrigatório para criar lote.");
       const corpo = CriarLotePayloadSchema.parse(envelope.payload);
-      const { data, error } = await db.schema("pcm").rpc("sso_receber_levantamento", {
+      const { data, error } = await db.schema("pcm").rpc("sso_receber_levantamento_manual", {
         p_request_id: envelope.requestId,
         p_cliente_id: envelope.clienteId,
-        p_origem: corpo.origem,
+        p_origem_declarada: corpo.origem,
         p_chave_origem: corpo.chaveOrigem,
         p_linhas: corpo.linhas,
       });
@@ -138,15 +138,15 @@ serve(async (req) => {
 
 /** Traduz os erros nomeados da RPC (camada 2/3 já aplicadas lá dentro) pro HTTP status certo —
  * sem isso, qualquer recusa de domínio viraria 500 genérico pro consumidor externo. */
-function mapErroDominio(error: { message?: string }): HttpError {
+function mapErroDominio(error: { code?: string; message?: string }): HttpError {
   const msg = error.message ?? "";
-  if (msg.includes("sem_acesso") || msg.includes("nao_encontrado_ou_sem_acesso")) {
+  if (error.code === "42501" || msg.includes("sem_acesso")) {
     return new HttpError(403, "Sem acesso a este Cliente ou recurso.");
   }
   if (msg.includes("request_id_conflitante")) {
     return new HttpError(409, "Mesmo requestId com dados diferentes — recarregue e repita.");
   }
-  if (msg.includes("invalida") || msg.includes("invalido")) {
+  if (error.code === "22023" || msg.includes("invalida") || msg.includes("invalido")) {
     return new HttpError(422, "Dados inválidos para esta ação.");
   }
   return new HttpError(500, "Erro interno");

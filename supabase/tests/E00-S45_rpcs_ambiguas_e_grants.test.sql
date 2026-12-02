@@ -12,15 +12,19 @@
 -- nem FKs) — o alvo é a leitura, não as invariantes de escrita, que têm testes próprios. As
 -- chamadas rodam como `authenticated`, com triggers e RLS normais. Fixtures sintéticas; rollback.
 begin;
-select plan(48);
+select plan(68);
 
 -- ───────────────────────────── atores, Cliente e concessões ─────────────────────────────
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values
  ('45000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','s45-u@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now()),
- ('45000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000000','authenticated','authenticated','s45-v@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now());
+ ('45000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000000','authenticated','authenticated','s45-v@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now()),
+ ('45000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000000','authenticated','authenticated','s45-gestor@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now());
 insert into config.usuarios(user_id,papel,nome,ativo) values
  ('45000000-0000-0000-0000-000000000001','superadmin','S45 com concessão',true),
- ('45000000-0000-0000-0000-000000000002','superadmin','S45 sem concessão',true);
+ ('45000000-0000-0000-0000-000000000002','superadmin','S45 sem concessão',true),
+ ('45000000-0000-0000-0000-000000000003','supervisor','S45 Gestor',true);
+insert into config.usuario_modulos(user_id,modulo,nivel)
+values ('45000000-0000-0000-0000-000000000003','pcm','escrita');
 insert into pcm.clientes(id,nome,ativo,created_by) values ('45000000-0000-0000-0000-00000000000a','Cliente S45',true,'45000000-0000-0000-0000-000000000001');
 insert into config.sso_concessoes(usuario_id,acao,cliente_id)
 select '45000000-0000-0000-0000-000000000001', a, '45000000-0000-0000-0000-00000000000a'
@@ -224,6 +228,75 @@ select is((select count(*)::int from pg_proc p cross join lateral plpgsql_check_
     'pcm.sso_listar_fotos_staging_grupo(uuid,uuid,integer)'::regprocedure,'pcm.sso_listar_fotos_verificadas_grupo(uuid,uuid,uuid,uuid,integer)'::regprocedure,
     'pcm.sso_historico_codigo_grupo(uuid,uuid,timestamptz,uuid,integer)'::regprocedure)
   and c.sqlstate='42702'),0,'A: plpgsql_check sem 42702 nas funções corrigidas');
+
+-- Reteste do caderno. O Gestor tem as ações no Cliente A. O Cliente B existe e está
+-- fora do escopo. O papel nunca suprime a checagem de capacidade dentro da RPC.
+insert into pcm.clientes(id,nome,ativo,created_by)
+values ('45000000-0000-0000-0000-00000000000b','Cliente B S45',true,'45000000-0000-0000-0000-000000000001');
+insert into config.sso_concessoes(usuario_id,acao,cliente_id)
+select '45000000-0000-0000-0000-000000000003', acao, '45000000-0000-0000-0000-00000000000a'
+from unnest(array['chamado.escopo.gerir','execucao.validar','cadastro.gerir','cadastro.ler','cadastro.aprovar','custo.ler']) acao;
+update config.sso_escopo_cliente_config set habilitado=true where id;
+update pcm.sso_retirar_pendencia_composicao_gate set habilitado=true where id;
+set local session_replication_role = replica;
+insert into pcm.chamados(id,numero,cliente_id,titulo,status)
+values ('45000000-0000-0000-0000-0000000000c3','CH-S45-B','45000000-0000-0000-0000-00000000000b','Chamado fora de escopo','aberto');
+insert into pcm.sso_backlog_composicoes(id,cliente_id,alvo_tipo,alvo_id,criado_por)
+values ('45000000-0000-0000-0000-000000000231','45000000-0000-0000-0000-00000000000b','sistema','45000000-0000-0000-0000-000000000903','45000000-0000-0000-0000-000000000001');
+insert into pcm.sso_backlog_chamado_vinculos(composicao_id,chamado_id,cliente_id,revisao_composicao,revisao_chamado,ator_id,request_id) values
+ ('45000000-0000-0000-0000-000000000201','45000000-0000-0000-0000-0000000000c1','45000000-0000-0000-0000-00000000000a',1,1,'45000000-0000-0000-0000-000000000001','45000000-0000-0000-0000-000000000211'),
+ ('45000000-0000-0000-0000-000000000231','45000000-0000-0000-0000-0000000000c3','45000000-0000-0000-0000-00000000000b',1,1,'45000000-0000-0000-0000-000000000001','45000000-0000-0000-0000-000000000232');
+insert into pcm.chamado_escopo_parcelas(id,chamado_id,descricao,created_by,situacao)
+values ('45000000-0000-0000-0000-000000000212','45000000-0000-0000-0000-0000000000c1','Parcela ainda sem vínculo','45000000-0000-0000-0000-000000000001','pendente');
+insert into pcm.sso_retiradas_pendencia_composicao(composicao_id,pendencia_id,cliente_id,revisao_origem,revisao_composicao,motivo,ator_id,request_id,payload,resultado)
+values ('45000000-0000-0000-0000-000000000201','45000000-0000-0000-0000-000000000103','45000000-0000-0000-0000-00000000000a',1,1,'Retirada de teste','45000000-0000-0000-0000-000000000001','45000000-0000-0000-0000-000000000213','{}','{}');
+set local session_replication_role = origin;
+
+select ok(has_function_privilege('authenticated',f,'execute') and not has_function_privilege('anon',f,'execute')
+          and not has_function_privilege('public',f,'execute') and not has_function_privilege('service_role',f,'execute'),
+          'Reteste: '||f||' executável somente por authenticated entre os papéis da API')
+  from unnest(array['pcm.sso_historico_retirada_composicao(uuid,uuid,integer)','pcm.sso_chamados_para_backlog(uuid,uuid,integer)',
+    'pcm.sso_consultar_suspensao_chamado(uuid)','pcm.sso_prever_devolucao_backlog(uuid,uuid,integer)',
+    'pcm.sso_itens_para_vinculo_backlog(uuid,text,uuid,integer)']::regprocedure[]) f;
+select ok(not has_function_privilege('authenticated','pcm.sso_receber_levantamento(uuid,uuid,text,text,jsonb)','execute'),
+  'INT-01: entrada legada de staging continua privada');
+
+set local request.jwt.claims = '{"sub":"45000000-0000-0000-0000-000000000003","role":"authenticated","user_role":"supervisor"}';
+set local role authenticated;
+select is((select array_agg(motivo) from pcm.sso_historico_retirada_composicao('45000000-0000-0000-0000-000000000201',null,10)),
+  array['Retirada de teste'],'Gestor lê o histórico da composição no Cliente A');
+select is((select array_agg(numero order by numero) from pcm.sso_chamados_para_backlog('45000000-0000-0000-0000-00000000000a',null,10)),
+  array['CH-S45-1','CH-S45-2'],'Gestor lista os Chamados do Cliente A');
+select is(pcm.sso_consultar_suspensao_chamado('45000000-0000-0000-0000-0000000000c1')->>'revision',
+  '0','Gestor lê a situação de suspensão do Chamado do Cliente A');
+select is((select count(*) from pcm.sso_prever_devolucao_backlog('45000000-0000-0000-0000-000000000201',null,10)),
+  2::bigint,'Gestor consegue visualizar a prévia de devolução do Cliente A');
+select is((select array_agg(descricao) from pcm.sso_itens_para_vinculo_backlog('45000000-0000-0000-0000-000000000201','parcela',null,10)),
+  array['Parcela ainda sem vínculo'],'Gestor lista apenas a parcela disponível no Cliente A');
+select throws_ok($$ select * from pcm.sso_historico_retirada_composicao('45000000-0000-0000-0000-000000000231',null,10) $$,
+  '42501','sem_acesso','Gestor não lê histórico do Cliente B');
+select throws_ok($$ select * from pcm.sso_chamados_para_backlog('45000000-0000-0000-0000-00000000000b',null,10) $$,
+  '42501','sem_acesso','Gestor não lista Chamados do Cliente B');
+select throws_ok($$ select pcm.sso_consultar_suspensao_chamado('45000000-0000-0000-0000-0000000000c3') $$,
+  '42501','sem_acesso','Gestor não lê suspensão do Cliente B');
+select throws_ok($$ select * from pcm.sso_prever_devolucao_backlog('45000000-0000-0000-0000-000000000231',null,10) $$,
+  '42501','sem_acesso','Gestor não vê prévia do Cliente B');
+select throws_ok($$ select * from pcm.sso_itens_para_vinculo_backlog('45000000-0000-0000-0000-000000000231','parcela',null,10) $$,
+  '42501','sem_acesso','Gestor não lista parcelas do Cliente B');
+select is((select count(*) from pcm.sso_fotos_levantamento_autorizadas('45000000-0000-0000-0000-000000000601','L1',null,10)),
+  2::bigint,'EST-03: consulta mediada chega às fotos sem ambiguidade no núcleo');
+select pcm.sso_receber_levantamento_manual('45000000-0000-0000-0000-000000000241','45000000-0000-0000-0000-00000000000a',
+  'auvo','int-01-reteste','[{"chave":"INT-01-A","tipo":"area","atributos":{"nome":"Área sintética"}}]') as recibo \gset
+select is(pcm.sso_receber_levantamento_manual('45000000-0000-0000-0000-000000000241','45000000-0000-0000-0000-00000000000a',
+  'auvo','int-01-reteste','[{"chave":"INT-01-A","tipo":"area","atributos":{"nome":"Área sintética"}}]'),
+  :'recibo'::jsonb,'INT-01: entrada ativa é idempotente no Cliente A');
+select throws_ok($$ select pcm.sso_receber_levantamento_manual('45000000-0000-0000-0000-000000000242','45000000-0000-0000-0000-00000000000b',
+  'auvo','int-01-reteste','[{"chave":"INT-01-A","tipo":"area","atributos":{"nome":"Área sintética"}}]') $$,
+  '42501','levantamento_nao_encontrado_ou_sem_acesso','INT-01: entrada ativa recusa o Cliente B');
+reset role;
+select results_eq($$ select origem, origem_declarada from pcm.sso_levantamentos where id = (select (resultado->>'aggregateId')::uuid
+                    from pcm.sso_levantamento_comandos where request_id='45000000-0000-0000-0000-000000000241') $$,
+  $$ values ('manual'::text,'auvo'::text) $$,'INT-01: origem declarada não se torna procedência verificada');
 
 select * from finish();
 rollback;
