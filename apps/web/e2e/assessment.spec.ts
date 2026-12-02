@@ -45,14 +45,17 @@ test("cria assessment, importa questionário inexistente sem quebrar, aparece na
   await page.getByRole("button", { name: "Importar questionário Auvo" }).click();
   await page.getByLabel("ID da tarefa Auvo (questionário concluído) *").fill("999999999");
   await page.getByRole("button", { name: "Importar", exact: true }).click();
-  // E00-S32: no banco local a Edge Function `pcm-auvo-task-checklist` não tem as credenciais do
-  // Auvo no Vault e recusa (nada sai do ambiente local). O caminho coberto é o erro tratado: o
-  // erro aparece na tela, o diálogo fica aberto (nada importado), nenhum item entra e a tela não
-  // quebra. A mensagem hoje é a genérica do SDK (o adapter não usa `erroDetalhado`).
+  // E00-S32: no ambiente local a Edge Function `pcm-auvo-task-checklist` não alcança o Auvo real
+  // (nada sai do ambiente local) e responde com problem+json. O caminho coberto é o erro tratado:
+  // o motivo da função (não a mensagem genérica do SDK) aparece DENTRO do diálogo, que fica aberto
+  // (nada importado), nenhum item entra e a tela não quebra.
   const dialogoImportar = page.getByRole("dialog", { name: "Importar questionário Auvo" });
-  await expect(page.getByText(/Edge Function returned a non-2xx status code/)).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(
+    dialogoImportar.getByText(
+      /Tarefa não encontrada no Auvo|Auvo indisponível ao consultar a tarefa|Não foi possível consultar a tarefa 999999999 no Auvo/,
+    ),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(dialogoImportar.getByText(/Edge Function returned/)).toHaveCount(0);
   await dialogoImportar.getByRole("button", { name: "Cancelar" }).click();
   await expect(dialogoImportar).toBeHidden();
   await expect(

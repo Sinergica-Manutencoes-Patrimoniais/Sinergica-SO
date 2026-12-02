@@ -108,22 +108,18 @@ export function AssessmentPage() {
   async function confirmarImportar(auvoTaskId: number) {
     if (!user || !selecionado) return;
     setErroAcao(null);
-    try {
-      setItens(
-        await importarQuestionario(
-          supabaseQualidadeAdapter,
-          selecionado.id,
-          selecionado.clientId,
-          auvoTaskId,
-          user.id,
-        ),
-      );
-      setModalImportar(false);
-    } catch (error) {
-      setErroAcao(
-        error instanceof Error ? error.message : "Não foi possível importar o questionário Auvo.",
-      );
-    }
+    // E00-S32: o erro sobe para o diálogo, que o mostra junto do ID digitado; na página ele ficava
+    // atrás do overlay do diálogo ainda aberto.
+    setItens(
+      await importarQuestionario(
+        supabaseQualidadeAdapter,
+        selecionado.id,
+        selecionado.clientId,
+        auvoTaskId,
+        user.id,
+      ),
+    );
+    setModalImportar(false);
   }
 
   async function abrirModalDerivar(item: InspecaoItem, destino: DestinoItemAssessment) {
@@ -511,7 +507,7 @@ function ImportarQuestionarioModal({
     try {
       await onConfirmar(Number(auvoTaskId));
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível importar o questionário.");
+      setErro(e instanceof Error ? e.message : "Não foi possível importar o questionário Auvo.");
     } finally {
       setSalvando(false);
     }
