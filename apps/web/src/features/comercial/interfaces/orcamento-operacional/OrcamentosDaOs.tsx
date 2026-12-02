@@ -14,6 +14,16 @@ import { HistoricoLegadoPreOs } from "./HistoricoLegadoPreOs";
 import { PrepararOrcamentoOperacional } from "./PrepararOrcamento";
 import { TransicionarOperacional } from "./TransicionarOperacional";
 
+const estadosProposta = {
+  rascunho: "Rascunho",
+  em_revisao: "Em revisão",
+  aprovada: "Aprovada",
+  enviada: "Enviada",
+  aceita: "Aceita",
+  recusada: "Recusada",
+  cancelada: "Cancelada",
+};
+
 type Props = { usuario: string; cliente: string; ordemServico: string; listaInicialId?: string };
 export function OrcamentosDaOs({ usuario, cliente, ordemServico, listaInicialId }: Props) {
   const [editando, setEditando] = useState<string | null>(null);
@@ -64,7 +74,7 @@ export function OrcamentosDaOs({ usuario, cliente, ordemServico, listaInicialId 
         <ul>
           {itens.map((item) => (
             <li key={item.id}>
-              Proposta {item.id} · {item.status === "aceita" ? "aprovada" : item.status} · versão{" "}
+              Proposta {item.id.slice(-8).toUpperCase()} · {estadosProposta[item.status]} · versão{" "}
               {item.versao}
               {item.status === "rascunho" && (
                 <ExcecaoPreco

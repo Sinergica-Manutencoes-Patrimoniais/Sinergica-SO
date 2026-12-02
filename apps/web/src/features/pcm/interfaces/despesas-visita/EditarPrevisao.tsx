@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { flagLigada } from "../../../../config/flags-sso";
 import { TEXTO_FALHA_ATIVACAO, mensagemFalhaAtivacao } from "../../../../lib/mensagem-ativacao";
 import { supabase } from "../../../../lib/supabase-client";
+import { centavosParaEntradaReais, valorReaisParaCentavos } from "../../../../lib/valor-em-reais";
 import {
   type AlterarPrevisao,
   type DespesaVisitaListada,
@@ -46,7 +47,7 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
   const [aberto, setAberto] = useState(false);
   const [data, setData] = useState(despesa.data);
   const [descricao, setDescricao] = useState(despesa.descricao);
-  const [valor, setValor] = useState(String(despesa.previstoCentavos));
+  const [valor, setValor] = useState(centavosParaEntradaReais(String(despesa.previstoCentavos)));
   const [motivo, setMotivo] = useState("");
   const fotografiaAtual = JSON.stringify([
     despesa.revisao,
@@ -147,7 +148,8 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
         acao,
         data: acao === "alterar" ? data : null,
         descricao: acao === "alterar" ? descricao : null,
-        previstoCentavos: acao === "alterar" && /^\d+$/.test(valor) ? Number(valor) : null,
+        previstoCentavos:
+          acao === "alterar" ? valorReaisParaCentavos(valor, Number.MAX_SAFE_INTEGER) : null,
         motivo,
       });
       if (sessionStorage.getItem(chave) !== null) throw new Error("Operação pendente.");
@@ -155,7 +157,7 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
       setPendente(pedido);
       void enviar(pedido);
     } catch {
-      setErro("Confira data, descrição, valor em centavos e motivo.");
+      setErro("Confira data, descrição, valor em reais e motivo.");
     }
   }
   if (
@@ -190,7 +192,7 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
                   onClick={() => {
                     setData(despesa.data);
                     setDescricao(despesa.descricao);
-                    setValor(String(despesa.previstoCentavos));
+                    setValor(centavosParaEntradaReais(String(despesa.previstoCentavos)));
                     setFotografiaEditada(fotografiaAtual);
                   }}
                 >
@@ -210,8 +212,8 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
               />
             </label>
             <label>
-              Valor previsto em centavos{" "}
-              <input inputMode="numeric" value={valor} onChange={(e) => setValor(e.target.value)} />
+              Valor previsto (R$){" "}
+              <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />
             </label>
             <label>
               Motivo{" "}

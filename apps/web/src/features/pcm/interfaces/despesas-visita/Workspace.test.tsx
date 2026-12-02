@@ -119,9 +119,11 @@ it("exibe despesa confirmada quando a limpeza da tentativa local falha", async (
   });
   fireEvent.change(screen.getByLabelText(/^Data/), { target: { value: "2026-10-30" } });
   fireEvent.change(screen.getByLabelText(/Descrição/), { target: { value: "Táxi sintético" } });
-  fireEvent.change(screen.getByLabelText(/Valor previsto/), { target: { value: "100" } });
+  fireEvent.change(screen.getByLabelText(/Valor previsto/), { target: { value: "24,50" } });
   fireEvent.click(screen.getByRole("button", { name: "Registrar previsão" }));
   expect(await esperarElemento(() => screen.queryByText(/Táxi sintético — previsto/))).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Repetir tentativa" })).toBeTruthy();
+  expect(await screen.findByText(/Registro confirmado. A tentativa ainda está salva/)).toBeTruthy();
+  expect(servidor.despesas[0]).toMatchObject({ previstoCentavos: 2450 });
+  expect(screen.queryByRole("button", { name: "Repetir tentativa" })).toBeNull();
   expect(client.getQueryState(relatorio)?.isInvalidated).toBe(true);
 });
