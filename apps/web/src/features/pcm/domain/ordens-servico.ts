@@ -1,3 +1,4 @@
+import { numeroOsParaExibicao } from "../../../lib/referencias";
 import type { Chamado } from "./chamados";
 import { STATUS_HISTORICO } from "./cliente-360";
 import type { TipoOsHub } from "./hub-os";
@@ -164,7 +165,7 @@ export function rotuloOrigemOs(origem: string): string {
 export function rotuloNumeroOrdem(
   ordem: Pick<OrdemServicoOperacional, "numero" | "auvoTaskId">,
 ): string {
-  if (ordem.numero.startsWith("CH-")) return ordem.numero;
+  if (ordem.numero.startsWith("CH-")) return numeroOsParaExibicao(ordem.numero);
   if (ordem.auvoTaskId !== null) return `Auvo #${ordem.auvoTaskId}`;
   return ordem.numero;
 }
