@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { supabase } from "../../../lib/supabase-client";
+import type {
+  ComandoItemPortal,
+  ContextoMateriaisPortal,
+} from "../domain/comando-item-material-portal";
 
 const id = z.string().guid();
 const revisao = z.number().int().positive();
@@ -30,18 +34,6 @@ export const itemMaterialPortalSchema = z
   .strict();
 
 export type ItemMaterialPortal = z.infer<typeof itemMaterialPortalSchema>;
-export type ContextoMateriaisPortal = { userId: string; clienteId: string; osId: string };
-export const comandoItemPortalSchema = z
-  .object({
-    requestId: id,
-    listaId: id,
-    itemId: id,
-    expectedRevision: revisao,
-    situacao: situacao.nullable(),
-  })
-  .strict();
-
-export type ComandoItemPortal = z.infer<typeof comandoItemPortalSchema>;
 const recibo = z
   .object({
     requestId: id,
@@ -59,9 +51,8 @@ async function conferirUsuario(userId: string) {
 
 export async function operarItemMaterialPortal(
   { userId, clienteId, osId }: ContextoMateriaisPortal,
-  entrada: ComandoItemPortal,
+  c: ComandoItemPortal,
 ) {
-  const c = comandoItemPortalSchema.parse(entrada);
   await conferirUsuario(userId);
   const { data, error } = await supabase.schema("pcm").rpc("sso_portal_operar_item_material", {
     p_ator_id: userId,

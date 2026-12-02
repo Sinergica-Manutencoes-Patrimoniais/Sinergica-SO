@@ -1,18 +1,31 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import {
-  type ComandoItemPortal,
-  type ContextoMateriaisPortal,
-  comandoItemPortalSchema,
-  operarItemMaterialPortal,
-} from "../infrastructure/supabase-portal-itens-materiais-adapter";
+import { z } from "zod";
+import type {
+  ComandoItemPortal,
+  ContextoMateriaisPortal,
+} from "../domain/comando-item-material-portal";
+
+const comandoItemPortalSchema: z.ZodType<ComandoItemPortal> = z
+  .object({
+    requestId: z.string().guid(),
+    listaId: z.string().guid(),
+    itemId: z.string().guid(),
+    expectedRevision: z.number().int().positive(),
+    situacao: z.enum(["informada_disponivel", "parcial", "indisponivel"]).nullable(),
+  })
+  .strict();
 
 export const portalMateriaisQueryKeys = {
   listas: ({ userId, clienteId, osId }: ContextoMateriaisPortal) =>
     ["portal-materiais", userId, clienteId, osId] as const,
 };
 
-export function useOperarItemMaterialPortal(contexto: ContextoMateriaisPortal, listaId: string) {
+export function useOperarItemMaterialPortal(
+  contexto: ContextoMateriaisPortal,
+  listaId: string,
+  operar: (contexto: ContextoMateriaisPortal, comando: ComandoItemPortal) => Promise<void>,
+) {
   const cache = useQueryClient();
   const queryKey = portalMateriaisQueryKeys.listas(contexto);
   const chave = JSON.stringify(["sso-portal-material-item", ...queryKey.slice(1), listaId]);
@@ -38,7 +51,8 @@ export function useOperarItemMaterialPortal(contexto: ContextoMateriaisPortal, l
   }
 
   const operacao = useMutation({
-    mutationFn: (comando: ComandoItemPortal) => operarItemMaterialPortal(contexto, comando),
+    mutationFn: (comando: ComandoItemPortal) =>
+      operar(contexto, comandoItemPortalSchema.parse(comando)),
     onSuccess: async (_, comando) => {
       try {
         limparTentativa(comando);

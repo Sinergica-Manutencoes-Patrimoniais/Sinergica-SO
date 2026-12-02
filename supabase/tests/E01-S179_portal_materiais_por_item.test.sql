@@ -116,8 +116,8 @@ reset role;
 set local request.jwt.claims='{"sub":"17908000-0000-4000-8000-000000000002","role":"authenticated","user_role":"cliente-sindico"}';
 set local role authenticated;
 select is(pg_temp.lista(32)->'itens'->0->>'saldo','1','Portal vê saldo após aquisição');
-select unlike(pg_temp.lista(32)::text,'nota interna','nota de compra permanece interna');
-select unlike(pg_temp.lista(31)::text,'trechosOriginais','trilha interna permanece interna');
+select ok(pg_temp.lista(32)::text not like '%nota interna%','nota de compra permanece interna');
+select ok(pg_temp.lista(31)::text not like '%trechosOriginais%','trilha interna permanece interna');
 select is(pg_temp.operar(31,7,current_setting('test.p07_item_cliente')::uuid,'informada_disponivel')->>'revision','8');
 select is(pg_temp.lista(31)->'itens'->0->>'estado','indisponivel','campo mantém precedência');
 select throws_ok($$select * from pcm.sso_portal_listar_materiais_por_item(auth.uid(),pg_temp.id(12),pg_temp.id(22),null)$$,

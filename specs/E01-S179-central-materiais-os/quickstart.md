@@ -54,3 +54,24 @@ VITE_SSO_MATERIAIS_POR_ITEM_ENABLED=true \
 ```
 
 Em 02/12/2026, na base `bdc11cc5` com a migration de materiais (originalmente 1935, renumerada para 1936 após o PR #206), o pgTAP seletivo passou em três arquivos. O caderno passou em MAT-01 e MAT-02 com P-12 ativo e Gestor PCM. O rolo preservou a disponibilidade informada, a lista ficou Parcial e a aquisição de 10 de 11 deixou saldo 1. O stub de integrações registrou zero chamadas nessa rodada.
+
+## Reteste local do Portal por item
+
+Suba a pilha local do Caderno com as jornadas de escopo, PCM e Portal. Use o Gestor PCM e os dois Síndicos fictícios do Caderno.
+
+```sh
+scripts/sl/run --nivel c -- apps/web/e2e-infra/caderno/subir-caderno-local.sh \
+  --jornadas escopo-cliente,materiais-por-item,portal-materiais-por-item
+scripts/sl/run --nivel c -- bash -c '
+  set -a
+  . .caderno-local/app.env
+  set +a
+  export SUPABASE_TEST_EMAIL=caderno-gestor-pcm@sinergica.invalid
+  export SUPABASE_TEST_PASSWORD=caderno-local-somente
+  pnpm --filter @sinergica/web exec playwright test e2e/materiais-por-item.spec.ts
+'
+```
+
+No MAT-01, o Síndico declara um item que já tem conferência em campo. O Portal mostra as duas informações e conserva a situação dos demais itens. No MAT-02, o Síndico solicita 11 anéis. O Gestor vê a solicitação na Central e registra 10 adquiridos. O Síndico vê saldo de 1. A nota de compra fica no PCM e o Síndico de outro Cliente consulta apenas a própria OS.
+
+O pgTAP `E01-S179_portal_materiais_por_item.test.sql` cobre as mesmas transições no banco, incluindo retirada da publicação, item aposentado, replay, lista geral, vínculo revogado e gate fechado. Execute na pilha de teste com os gates novos em seus valores iniciais.

@@ -3,7 +3,10 @@ import { useOperarItemMaterialPortal } from "../application/portal-materiais-que
 import type {
   ComandoItemPortal,
   ContextoMateriaisPortal,
-  ItemMaterialPortal,
+} from "../domain/comando-item-material-portal";
+import {
+  type ItemMaterialPortal,
+  operarItemMaterialPortal,
 } from "../infrastructure/supabase-portal-itens-materiais-adapter";
 import type { ListaPortal } from "../infrastructure/supabase-portal-materiais-adapter";
 
@@ -34,6 +37,7 @@ export function ItensMateriaisPortal({
   const { enviar, pendente, mensagem, aguardando } = useOperarItemMaterialPortal(
     contexto,
     lista.id,
+    operarItemMaterialPortal,
   );
   function registrar(itemId: string, situacao: ComandoItemPortal["situacao"]) {
     if (pendente || aguardando) return;
