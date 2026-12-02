@@ -1,8 +1,10 @@
+import { Button } from "@sinergica/ui";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { flagLigada } from "../../../../config/flags-sso";
 import { supabase } from "../../../../lib/supabase-client";
+import { lerNomesAlvosBacklog } from "../../infrastructure/supabase-backlog-nomes-adapter";
 import { DiagnosticoComposicoesVazias } from "./DiagnosticoComposicoesVazias";
 import { DividirComposicao } from "./DividirComposicao";
 import { EscopoEvidencias } from "./EscopoEvidencias";
@@ -188,9 +190,22 @@ export function Composicoes({ userId, clienteId }: { userId: string; clienteId: 
         : undefined;
     },
   });
+  const alvos = [
+    ...(!lista.isError ? (lista.data?.pages.flat() ?? []) : []),
+    ...(!dividida.isError && dividida.data ? [dividida.data] : []),
+  ].map(({ alvo_tipo: tipo, alvo_id: id }) => ({ tipo, id }));
+  const nomesAlvos = useQuery({
+    queryKey: ["backlog-nomes-alvos", userId, clienteId, alvos],
+    enabled: alvos.length > 0,
+    retry: false,
+    queryFn: ({ signal }) => lerNomesAlvosBacklog(clienteId, alvos, signal),
+  });
+  const rotuloAlvo = (item: Item) =>
+    nomesAlvos.data?.get(item.alvo_id) ??
+    (nomesAlvos.isPending ? "Consultando alvo…" : "Nome do alvo indisponível");
   return (
-    <section>
-      <h3>Composições de Backlog</h3>
+    <section className="space-y-3 text-body text-ink-2">
+      <h3 className="font-semibold text-ink">Composições de Backlog</h3>
       <p>
         Ordenadas por GUTD quando os fatores estão informados. O ranking legado não está integrado.
       </p>
@@ -222,6 +237,7 @@ export function Composicoes({ userId, clienteId }: { userId: string; clienteId: 
           {dividida.data && (
             <Prioridade
               item={dividida.data}
+              nomeAlvo={rotuloAlvo(dividida.data)}
               userId={userId}
               clienteId={clienteId}
               onDividida={setDivididaId}
@@ -231,6 +247,7 @@ export function Composicoes({ userId, clienteId }: { userId: string; clienteId: 
       )}
       {filtroHabilitado && (
         <form
+          className="grid items-end gap-3 rounded-lg border border-line bg-card p-3 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             const id = alvoId.trim();
@@ -244,16 +261,23 @@ export function Composicoes({ userId, clienteId }: { userId: string; clienteId: 
         >
           <label>
             Tipo de alvo{" "}
-            <select value={alvoTipo} onChange={(e) => setAlvoTipo(e.target.value)}>
+            <select
+              className="input"
+              value={alvoTipo}
+              onChange={(e) => setAlvoTipo(e.target.value)}
+            >
               <option value="sistema">Sistema</option>
               <option value="componente">Componente</option>
               <option value="grupo">Grupo Quantitativo</option>
             </select>
           </label>
           <label>
-            ID do alvo <input value={alvoId} onChange={(e) => setAlvoId(e.target.value)} />
+            ID do alvo{" "}
+            <input className="input" value={alvoId} onChange={(e) => setAlvoId(e.target.value)} />
           </label>
-          <button type="submit">Filtrar no servidor</button>
+          <Button type="submit" variant="secondary">
+            Filtrar no servidor
+          </Button>
           {filtro && (
             <button
               type="button"
@@ -296,7 +320,7 @@ export function Composicoes({ userId, clienteId }: { userId: string; clienteId: 
         <p>Nenhuma composição nesta fonte.</p>
       )}
       {lista.data && (
-        <div hidden={lista.isFetching || lista.isError}>
+        <div hidden={lista.isFetching || lista.isError} className="space-y-3">
           {lista.data.pages
             .flat()
             .filter((item) => item.id !== divididaId)
@@ -304,6 +328,7 @@ export function Composicoes({ userId, clienteId }: { userId: string; clienteId: 
               <Prioridade
                 key={item.id}
                 item={item}
+                nomeAlvo={rotuloAlvo(item)}
                 userId={userId}
                 clienteId={clienteId}
                 onDividida={setDivididaId}
@@ -326,10 +351,17 @@ export function Composicoes({ userId, clienteId }: { userId: string; clienteId: 
 
 function Prioridade({
   item,
+  nomeAlvo,
   userId,
   clienteId,
   onDividida,
-}: { item: Item; userId: string; clienteId: string; onDividida: (id: string) => void }) {
+}: {
+  item: Item;
+  nomeAlvo: string;
+  userId: string;
+  clienteId: string;
+  onDividida: (id: string) => void;
+}) {
   const chave = `sso-backlog-prioridade:${JSON.stringify([userId, clienteId, item.id])}`;
   const [pendente, setPendente] = useState<Pedido | "invalido" | null>(() => {
     try {
@@ -432,9 +464,9 @@ function Prioridade({
     }
   }
   return (
-    <article>
-      <p>
-        {item.alvo_tipo} · {item.alvo_id} · {item.total} pendência(s) ·{" "}
+    <article className="space-y-3 rounded-lg border border-line bg-card p-4 text-body">
+      <p className="font-semibold text-ink">
+        {nomeAlvo} · {item.total} pendência(s) ·{" "}
         {item.score === null ? "Prioridade não calculada" : `GUTD ${item.score.toFixed(2)}`}
       </p>
       {/* E01-S193 S4b: mesmo Item de Backlog depois de uma devolução (sucessora agrupada pela raiz). */}
