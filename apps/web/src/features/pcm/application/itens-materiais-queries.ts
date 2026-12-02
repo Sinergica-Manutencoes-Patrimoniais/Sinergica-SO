@@ -44,8 +44,14 @@ export function useOperarItensMateriais(contexto: ContextoItensMateriais) {
   const client = useQueryClient();
   async function atualizar() {
     await Promise.all([
-      client.invalidateQueries({ queryKey: itensMateriaisQueryKeys.raiz(contexto) }),
-      client.invalidateQueries({ queryKey: itensMateriaisQueryKeys.central(contexto) }),
+      client.invalidateQueries({
+        queryKey: itensMateriaisQueryKeys.raiz(contexto),
+        predicate: ({ queryKey }) => queryKey[4] !== "permissao",
+      }),
+      client.invalidateQueries({
+        queryKey: itensMateriaisQueryKeys.central(contexto),
+        predicate: ({ queryKey }) => queryKey[3] !== "permissao",
+      }),
     ]);
   }
   const operacao = useMutation({

@@ -363,7 +363,6 @@ function Conteudo({
         </p>
       )}
       {listas.data &&
-        !listas.isFetching &&
         (!listas.isError || (listas.isFetchNextPageError && erroTemporario(listas.error))) && (
           <>
             <p className="text-caption text-ink-3">
