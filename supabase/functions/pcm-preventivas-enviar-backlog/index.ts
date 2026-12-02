@@ -6,6 +6,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.ts";
 import { origemPreventivaLegada } from "../_shared/preventivas/confirmacao.ts";
 import { identidadeOsProvisoria } from "../_shared/numero-os.ts";
+import { exigirEscopoCliente } from "../_shared/escopo-cliente.ts";
 
 const Input = z.object({ avaliacaoId: z.string().uuid(), descricao: z.string().trim().min(3).max(2000) });
 function escrita(req: Request): boolean { try { const p = (req.headers.get("Authorization")?.replace("Bearer ", "") ?? "").split(".")[1]; const c = JSON.parse(atob((p ?? "").replace(/-/g, "+").replace(/_/g, "/"))); return c.user_role === "superadmin" || c.user_modulos?.pcm === "escrita"; } catch { return false; } }
@@ -19,6 +20,8 @@ serve(async (req) => {
     if (!escrita(req)) throw new HttpError(403, "Sem permissão de escrita no PCM");
     const input = Input.parse(await req.json());
     const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", getSupabaseServiceKey(), { auth: { persistSession: false, autoRefreshToken: false } });
+    // E00-S46 F6: escopo por Cliente do usuário real, com o Cliente resolvido no banco a partir do registro.
+    await exigirEscopoCliente(db, userId, "avaliacao_preventiva", input.avaliacaoId);
     const { data: existente, error: existenteErro } = await db.schema("pcm").from("achados_preventivos").select("backlog_os_id").eq("avaliacao_id", input.avaliacaoId).eq("chave_origem", "decisao-manual").maybeSingle();
     if (existenteErro) throw existenteErro;
     const { data: avaliacao, error: avaliacaoErro } = await db.schema("pcm").from("avaliacoes_preventivas").select("id,ocorrencia_id,item_referencia,local_informado,resposta").eq("id", input.avaliacaoId).single();

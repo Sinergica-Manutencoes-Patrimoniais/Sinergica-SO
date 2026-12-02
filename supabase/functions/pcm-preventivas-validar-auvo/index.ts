@@ -18,6 +18,7 @@ import {
 import { toAuvoJsonPatch } from "../_shared/auvo/json-patch.ts";
 import { taskTemQuestionario } from "../_shared/auvo/task.ts";
 import { envioLegadoBloqueado } from "../_shared/auvo/trava-envio-legado.ts";
+import { exigirEscopoCliente } from "../_shared/escopo-cliente.ts";
 
 const Input = z.object({
   clienteId: z.string().uuid(),
@@ -238,7 +239,7 @@ if (import.meta.main) {
       if (req.method !== "POST") {
         throw new HttpError(405, "Método não permitido");
       }
-      await requireAuth(req);
+      const { userId } = await requireAuth(req);
       const c = claims(req);
       if (c.user_role !== "superadmin") {
         throw new HttpError(
@@ -260,6 +261,8 @@ if (import.meta.main) {
         getSupabaseServiceKey(),
         { auth: { persistSession: false, autoRefreshToken: false } },
       );
+      // E00-S46 F6: escopo por Cliente do usuário real, com o Cliente resolvido no banco a partir do registro.
+      await exigirEscopoCliente(db, userId, "cliente", input.clienteId);
       const { data: contratoAnterior, error: contratoAnteriorErro } = await db
         .schema("pcm").from("preventiva_auvo_contrato").select(
           "evidencia,estado",

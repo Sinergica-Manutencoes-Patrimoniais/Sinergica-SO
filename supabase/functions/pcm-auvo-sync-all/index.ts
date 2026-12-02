@@ -22,6 +22,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.ts";
 import { listEntities } from "../_shared/auvo/registry/index.ts";
 import type { UntypedSupabaseClient } from "../_shared/supabase.ts";
+import { exigirEscopoCliente } from "../_shared/escopo-cliente.ts";
 
 const FN = "pcm-auvo-sync-all";
 
@@ -245,6 +246,8 @@ if (import.meta.main) serve(async (req) => {
     // aba do browser (antes, o fetch síncrono do browser era o próprio lifecycle da requisição —
     // sair da página matava o sync no meio). UI faz polling em `pcm.auvo_sync_runs`.
     const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }) as UntypedSupabaseClient;
+    // E00-S46 F6: a sincronização toca todos os Clientes; com o gate ligado exige escopo global.
+    await exigirEscopoCliente(db, userId, "global", null);
     const runId = await criarRun(db, userId);
 
     const run = () =>
