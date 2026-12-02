@@ -8,6 +8,8 @@ insert into auth.users(id,aud,role,email,raw_app_meta_data,raw_user_meta_data)
 values ('17907000-0000-4000-8000-000000000001','authenticated','authenticated','p07@test.local','{}','{}');
 insert into config.usuarios(user_id,papel,nome,ativo)
 values ('17907000-0000-4000-8000-000000000001','supervisor','PCM P07',true);
+insert into config.usuario_modulos(user_id,modulo,nivel)
+values ('17907000-0000-4000-8000-000000000001','pcm','escrita');
 insert into pcm.clientes(id,nome,created_by) values
   ('17907000-0000-4000-8000-000000000002','P07 Cliente A','17907000-0000-4000-8000-000000000001'),
   ('17907000-0000-4000-8000-000000000003','P07 Cliente B','17907000-0000-4000-8000-000000000001');
