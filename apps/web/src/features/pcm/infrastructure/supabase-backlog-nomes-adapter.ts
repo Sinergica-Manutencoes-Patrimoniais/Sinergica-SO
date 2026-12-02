@@ -25,7 +25,7 @@ export async function lerNomesAlvosBacklog(
         if (error) break;
         for (const linha of data ?? []) {
           if (typeof linha.id === "string" && typeof linha.nome === "string")
-            nomes.set(linha.id, linha.nome);
+            nomes.set(`${tipo}:${linha.id}`, linha.nome);
         }
       }
     }),

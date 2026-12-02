@@ -201,7 +201,7 @@ export function Composicoes({ userId, clienteId }: { userId: string; clienteId: 
     queryFn: ({ signal }) => lerNomesAlvosBacklog(clienteId, alvos, signal),
   });
   const rotuloAlvo = (item: Item) =>
-    nomesAlvos.data?.get(item.alvo_id) ??
+    nomesAlvos.data?.get(`${item.alvo_tipo}:${item.alvo_id}`) ??
     (nomesAlvos.isPending ? "Consultando alvo…" : "Nome do alvo indisponível");
   return (
     <section className="space-y-3 text-body text-ink-2">
