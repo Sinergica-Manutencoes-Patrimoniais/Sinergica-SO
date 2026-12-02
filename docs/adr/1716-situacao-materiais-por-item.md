@@ -1,3 +1,9 @@
+---
+name: adr-1716-situacao-materiais-por-item
+description: Situação da lista de materiais derivada dos itens no PCM, com adoção explícita.
+alwaysApply: false
+---
+
 # ADR-1716 — Situação de materiais por item
 
 **Aprovado pelo coordenador** · E01-S179 · P-07 (decisão de 01/12/2026), P-08 · Base `24126d18`
