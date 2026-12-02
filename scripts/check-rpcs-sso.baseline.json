@@ -18,7 +18,6 @@
     "pcm.sso_historico_contrato_pergunta(uuid,uuid,uuid,uuid,text,integer,integer)",
     "pcm.sso_historico_pesos_gutd(uuid,integer)",
     "pcm.sso_historico_transicoes_plano(uuid,uuid,integer,integer)",
-    "pcm.sso_itens_para_vinculo_backlog(uuid,text,uuid,integer)",
     "pcm.sso_listar_agendamentos_pmoc_candidatos(uuid,date,uuid,integer)",
     "pcm.sso_listar_anexos_localizacao_atualizada(uuid,text,uuid,uuid,integer)",
     "pcm.sso_listar_classificacoes_cronograma(uuid,uuid,text,integer,integer)",

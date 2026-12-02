@@ -31,7 +31,7 @@ alwaysApply: false
 ### E00 — Shell & Infra
 _15 concluídas no histórico · maior ID usado: E00-S45_| ID | Título | Owner | Status | Spec |
 |----|--------|-------|--------|------|
-| E00-S45 | Caderno do Fabrício, defeitos A e B: 14 RPCs com 42702 em execução e 6 RPCs da UI sem GRANT (migration 1928, ADR-1712) + gate `check-rpcs-sso` (plpgsql_check e `.rpc()` × privilégio, baseline 54 + 75 que só encolhe) | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (fix, sem spec) |
+| E00-S45 | Caderno do Fabrício, defeitos A e B: 14 RPCs com 42702 em execução e 6 RPCs da UI sem GRANT (migration 1928, ADR-1712) + gate `check-rpcs-sso` (plpgsql_check e `.rpc()` × privilégio, baseline 53 + 75 que só encolhe) | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (fix, sem spec) |
 | E00-S39 | Testes do `apps/web` que falham só sob carga: converter os ~20 restantes (lista no PR da E00-S38) de `findBy*`/`waitFor` para `esperarElemento`/`esperarAte`; reproduzir com `taskset -c 0 vitest run <arquivos> --maxWorkers=5` (nunca com carga na VM inteira) | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec) |
 | E00-S34 | Massa fictícia e pilha Supabase local do caderno de teste de negócio do Fabrício (01/12): seed por perfil, jornadas condicionais, simulador de retorno Auvo e mapa caso → dados → perfil | Claude (worker Orca, Devinho) | Em PR draft (2026-12-01) | — (chore, sem spec; `apps/web/e2e-infra/caderno/`) |
 | E00-S33 | react-router 8.3.0 → 8.5.1: fecha GHSA-2rq8-3rm6-2w8f e GHSA-qhgm-jj2j-75wj (high) e GHSA-mjj8-rxh9-q8f5 (moderate) do `pnpm audit --prod` | Claude (Devinho) | Em PR draft (2026-12-01) | — (chore, sem spec) |

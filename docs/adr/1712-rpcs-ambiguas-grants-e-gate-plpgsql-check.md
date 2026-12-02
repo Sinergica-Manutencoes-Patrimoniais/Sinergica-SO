@@ -22,7 +22,7 @@ A execução local do caderno de teste do Fabrício (01/12) achou, só pela tela
   function"), mais `sso_saidas_para_conferencia`, segundo passo da mesma tela.
 
 Medição no banco da main: `plpgsql_check` acusa a classe A em **68** funções (as 14 corrigidas aqui
-+ 54); a classe B, em **81** nomes chamados por `.rpc()` (os 6 daqui + 75).
++ 54, das quais o #169 corrigiu 1 antes deste merge); a classe B, em **81** nomes chamados por `.rpc()` (os 6 daqui + 75).
 
 ## Decisão
 
@@ -39,12 +39,12 @@ Medição no banco da main: `plpgsql_check` acusa a classe A em **68** funções
    `parametros_invalidos` ou no gate fechado antes do comando ambíguo, e não vê os ramos de
    `if`. O `plpgsql_check` compila tudo sem executar. Roda em transação desfeita (a extensão não
    fica instalada).
-4. **Baseline que só encolhe** (`scripts/check-rpcs-sso.baseline.json`): as 54 + 75 conhecidas.
+4. **Baseline que só encolhe** (`scripts/check-rpcs-sso.baseline.json`): as 53 + 75 conhecidas.
    Entrada nova reprova; entrada que deixou de falhar também (sai da lista no PR que corrige).
 
 ## Consequências
 
-- As 54 ambíguas restantes e as 75 sem GRANT ficam visíveis e travadas; cada uma pede correção
+- As 53 ambíguas restantes e as 75 sem GRANT ficam visíveis e travadas; cada uma pede correção
   caso a caso (a de destinos mostrou que a correção mecânica pode inverter a semântica).
 - O gate não vê `.rpc(variavel)`; só literais (inclusive os dois lados de ternário).
 - pgTAP das 19 RPCs com massa (positivo, contraprova sem concessão e anon):
