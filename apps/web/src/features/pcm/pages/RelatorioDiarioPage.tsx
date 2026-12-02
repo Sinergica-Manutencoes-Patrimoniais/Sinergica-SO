@@ -1,16 +1,17 @@
+import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CalendarDays, Download, RefreshCw, Users } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "../../../app/auth-context";
 import { criarRelatorioPdf } from "../../../lib/pdf/relatorio-pdf";
 import { obterResumoRelatorioDiario } from "../application/relatorio-diario";
 import { formatarHorasMinutos } from "../domain/apontamento-horas";
-import {
-  type ResumoRelatorioDiario,
-  formatarTextoRelatorioDiario,
-} from "../domain/relatorio-diario";
+import { formatarTextoRelatorioDiario } from "../domain/relatorio-diario";
 import { supabaseApontamentoHorasAdapter } from "../infrastructure/supabase-apontamento-horas-adapter";
 import { supabaseChamadosAdapter } from "../infrastructure/supabase-chamados-adapter";
 import { supabaseDashboardPcmAdapter } from "../infrastructure/supabase-dashboard-pcm-adapter";
 import { supabaseHubOsAdapter } from "../infrastructure/supabase-hub-os-adapter";
+
+import { supabaseRelatorioVisitasAdapter } from "../infrastructure/supabase-relatorio-visitas-adapter";
 
 function hoje(): string {
   const data = new Date();
@@ -32,9 +33,8 @@ function CardResumo({
 }
 
 export function RelatorioDiarioPage({ dataInicial }: { dataInicial?: string }) {
+  const { user } = useAuth();
   const [data, setData] = useState(dataInicial ?? hoje);
-  const [resumo, setResumo] = useState<ResumoRelatorioDiario | null>(null);
-  const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [baixandoPdf, setBaixandoPdf] = useState(false);
 
@@ -42,28 +42,25 @@ export function RelatorioDiarioPage({ dataInicial }: { dataInicial?: string }) {
     if (dataInicial) setData(dataInicial);
   }, [dataInicial]);
 
-  const carregar = useCallback(async () => {
-    setCarregando(true);
-    setErro(null);
-    try {
-      setResumo(
-        await obterResumoRelatorioDiario(data, {
+  const consulta = useQuery({
+    queryKey: ["pcm", "relatorio-diario", user?.id, data],
+    queryFn: ({ signal }) =>
+      obterResumoRelatorioDiario(
+        data,
+        {
           ordens: supabaseHubOsAdapter,
           chamados: supabaseChamadosAdapter,
           apontamentos: supabaseApontamentoHorasAdapter,
           saude: supabaseDashboardPcmAdapter,
-        }),
-      );
-    } catch (causa) {
-      setErro(causa instanceof Error ? causa.message : "Não foi possível gerar o relatório.");
-    } finally {
-      setCarregando(false);
-    }
-  }, [data]);
-
-  useEffect(() => {
-    void carregar();
-  }, [carregar]);
+          visitas: supabaseRelatorioVisitasAdapter,
+        },
+        signal,
+      ),
+    enabled: !!user && !!data,
+  });
+  const resumo = consulta.data;
+  const carregando = consulta.isFetching;
+  const erroConsulta = consulta.isError ? "Não foi possível gerar o relatório." : null;
 
   async function baixarPdf() {
     if (!resumo) return;
@@ -108,9 +105,12 @@ export function RelatorioDiarioPage({ dataInicial }: { dataInicial?: string }) {
           />
           <button
             type="button"
-            onClick={() => void carregar()}
+            onClick={() => {
+              setErro(null);
+              void consulta.refetch();
+            }}
             className="btn-secondary"
-            disabled={carregando}
+            disabled={carregando || !data}
           >
             <RefreshCw className="h-4 w-4" /> Atualizar
           </button>
@@ -118,16 +118,16 @@ export function RelatorioDiarioPage({ dataInicial }: { dataInicial?: string }) {
             type="button"
             onClick={() => void baixarPdf()}
             className="btn-secondary"
-            disabled={!resumo || baixandoPdf}
+            disabled={!resumo || carregando || baixandoPdf}
           >
             <Download className="h-4 w-4" /> {baixandoPdf ? "Gerando PDF…" : "Exportar PDF"}
           </button>
         </div>
       </header>
 
-      {erro ? (
+      {erro || erroConsulta ? (
         <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-body text-danger">
-          {erro}
+          {erro ?? erroConsulta}
         </p>
       ) : null}
       {carregando ? <p className="text-body text-ink-3">Gerando relatório…</p> : null}

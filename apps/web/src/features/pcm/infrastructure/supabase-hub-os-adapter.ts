@@ -56,6 +56,8 @@ interface OrdemRow {
   data_agendada: string | null;
   check_in_at: string | null;
   check_out_at: string | null;
+  finalizada_em?: string | null;
+  vinculo_visita?: { id: string }[];
   auvo_detalhes: Record<string, unknown> | null;
   tipo_os: TipoOsHub | null;
   pmoc_schedule_id: string | null;
@@ -100,6 +102,8 @@ function mapearOrdem(
     dataAgendada: row.data_agendada,
     checkInAt: row.check_in_at,
     checkOutAt: row.check_out_at,
+    finalizadaEm: row.finalizada_em,
+    temVisita: row.vinculo_visita?.length ? true : undefined,
     detalhes: row.auvo_detalhes,
     tipoOs: row.tipo_os,
     pmocScheduleId: row.pmoc_schedule_id,
@@ -133,8 +137,13 @@ async function buscarTodasOrdens(filtros?: FiltrosServidorOrdens): Promise<Ordem
     let query = supabase
       .schema("pcm")
       .from("ordens_servico")
-      .select(COLUNAS_OS)
+      .select(
+        filtros?.incluirVinculoVisita
+          ? `${COLUNAS_OS},finalizada_em,vinculo_visita:visita_ordens_servico(id)`
+          : COLUNAS_OS,
+      )
       .is("deleted_at", null);
+    if (filtros?.incluirVinculoVisita) query = query.is("vinculo_visita.encerrado_em", null);
     if (filtros?.status) query = query.eq("status", filtros.status);
     if (filtros?.tecnicoFuncionarioId) {
       query = query.eq("tecnico_funcionario_id", filtros.tecnicoFuncionarioId);

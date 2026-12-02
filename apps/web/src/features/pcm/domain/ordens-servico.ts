@@ -47,6 +47,8 @@ export interface OrdemServicoOperacional {
   dataAgendada: string | null;
   checkInAt: string | null;
   checkOutAt: string | null;
+  finalizadaEm?: string | null;
+  temVisita?: boolean;
   detalhes: Record<string, unknown> | null;
   /** E01-S07: tipo do Hub (C1/C2/P1/P2/IN), gravado — `null` = fora do Hub (melhoria/outro). */
   tipoOs: TipoOsHub | null;
