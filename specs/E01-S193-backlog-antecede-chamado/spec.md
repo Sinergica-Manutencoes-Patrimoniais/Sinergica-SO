@@ -61,6 +61,12 @@ padrão e corte reproduzível em migration.
 - **AC-7:** Dadas as OS hoje em `status='backlog'`, quando a transição for aplicada, então cada uma é **classificada por decisão explícita** — vira item de Backlog ou permanece OS com estado próprio —, **nunca apagada** e sempre auditada.
 - **AC-8:** Dado o gate da transição fechado, quando qualquer escritor tentar criar OS em `status='backlog'`, então é recusado com erro nomeado — e com o gate aberto o caminho antigo deixa de existir.
 
+### US4 — Inconformidade da inspeção entra no Backlog (INS-01, P-03)
+
+- **AC-9:** Ao confirmar a revisão de inconformidades selecionadas com seus ativos do Cliente, o Inspetor cria uma Pendência e um Item de Backlog por achado, com o GUTD confirmado e o vínculo à inspeção. A confirmação inteira grava de uma vez, com zero Chamados e zero OS.
+- **AC-10:** Se a IA falhar ou omitir um achado, a revisão mantém os valores registrados pelo Inspetor e propõe valores padrão só para os campos faltantes. O Inspetor pode editar antes da confirmação.
+- **AC-11:** Com a jornada ativada, o escritor legado de pré-chamado de inspeção recusa novas derivações para Backlog. A liberação do novo Item pelo PCM segue o fluxo existente para Demanda.
+
 ### Edge Cases
 
 - Item de Backlog cuja pendência de origem é reaberta em campo.

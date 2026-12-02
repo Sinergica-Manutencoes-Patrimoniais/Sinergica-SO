@@ -1294,6 +1294,13 @@
     "descricao": "Detalhe retorno parcial"
   },
   {
+    "nome": "VITE_SSO_INSPECAO_BACKLOG_ESCOPO_ENABLED",
+    "padrao": false,
+    "jornada": "backlog",
+    "gate": "pcm.sso_inspecao_backlog_escopo_gate",
+    "descricao": "Encaminhar inconformidade de inspeção ao Backlog de escopo"
+  },
+  {
     "nome": "VITE_SSO_DEVOLVER_DEMANDA_BACKLOG_ENABLED",
     "padrao": false,
     "jornada": "backlog",

@@ -40,6 +40,8 @@ Detalhe técnico em `plan.md`. **Tier arquitetural**: ADR antes de implementar, 
 | 26 | **Texto da pergunta nas Pendências** (caderno, BKL-01): `pcm.sso_textos_perguntas_pendencias` devolve em lote o texto inequívoco do questionário congelado (regra de `sso_descricao_historica_pendencia`); a lista de Pendências e o "Liberar escopo" mostram o texto, com a chave como fallback | AC-1 | 22 | `supabase test db supabase/tests/E01-S193_texto_pergunta_pendencias.test.sql` (9) + `backlog-escopo-compor.spec.ts` (seleciona pelo texto; contraprova sem a RPC mostra "Pergunta p1") | **done, 01/12/2026** |
 | 27 | **S4b — Devolver ao Backlog o Chamado em Demanda (T6, Caminho A)**: `pcm.sso_devolver_demanda_backlog` marca as parcelas devolvidas (colunas aditivas em `sso_backlog_parcelas`, índice único parcial), devolve as Pendências ao Item original (origem da divisão) ou a uma sucessora dele (`composicao_original_id` = raiz, GUTD copiado) e cancela o Chamado com motivo `devolvido_backlog`; recusa com OS não cancelada (regra da S4a). Checagens de exclusividade reescritas (0444/0583/0643/0646/0653/0895/0898/1106/0656). Gate `sso_devolucao_demanda_backlog_gate` (fechado). Front: "Devolver ao Backlog" no card do Chamado em Demanda + rótulo do Item nas composições (`VITE_SSO_DEVOLVER_DEMANDA_BACKLOG_ENABLED`, `false`). ADR-1710 | AC-6 | 23, 25 | `supabase test db supabase/tests/E01-S193_devolver_demanda_backlog.test.sql` + `backlog-devolver-demanda-backlog.spec.ts` | **em revisão, 01/12/2026** |
 
+| 28 | S5 — Origem Inspeção, confirmação atômica, revisão com GUT preservado e provas pgTAP/e2e no caderno | AC-9, AC-10, AC-11 | 22, 26 | pgTAP INS-01 + Playwright no caderno local | implementada, PR #199 |
+
 ## Definition of Done
 
 - pgTAP com permitido **e** negado em cada transição, RLS FORCE (SC-001).
@@ -52,4 +54,4 @@ Detalhe técnico em `plan.md`. **Tier arquitetural**: ADR antes de implementar, 
 
 ## Rastreabilidade AC→task (completa)
 
-Todas as ACs desta story estão cobertas pelas tasks acima; lista literal pra ferramenta de auditoria (`eval:spec`), que não expande faixa ("AC-1 a AC-4"): AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8.
+Todas as ACs desta story estão cobertas pelas tasks acima; lista literal pra ferramenta de auditoria (`eval:spec`), que não expande faixa ("AC-1 a AC-4"): AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-9, AC-10, AC-11.

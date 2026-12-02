@@ -73,3 +73,13 @@ processador real do webhook com envelope fictício.
 - `abrir-gates.sql` + `jornadas/*.gates|*.flags`: jornadas condicionais (ver `jornadas/LEIAME.md`).
 - `simular-retorno-auvo.sh|.sql`: simulador de retorno de campo.
 - `MAPA.md`: caso do caderno → dados → perfil → situação local (coberto, parcial, bloqueado e por quê).
+
+## Reteste INS-01
+
+Suba massa limpa com `--jornadas estrutura,backlog --app`. Rode:
+
+```sh
+scripts/sl/run --nivel c -- pnpm -C apps/web exec playwright test --config=e2e-infra/caderno/playwright.config.ts
+```
+
+O teste consome o achado QD-01 do Diagnóstico Inicial. Use `--reset` na pilha descartável para repetir. A falha do classificador é simulada com HTTP 503. As capturas ficam em `apps/web/test-results/caderno`.

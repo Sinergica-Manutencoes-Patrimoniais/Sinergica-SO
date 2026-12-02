@@ -8,6 +8,13 @@ export interface ItemParaClassificar {
   id: string;
   localizacao: string | null;
   descricao: string;
+  gravidade?: number | null;
+  urgencia?: number | null;
+  tendencia?: number | null;
+  dorCliente?: number | null;
+  esforcoHoras?: number | null;
+  justificativaEsforco?: string | null;
+  citacaoNormativa?: string | null;
 }
 
 export interface ClassificacaoGutEsforco {
@@ -36,16 +43,6 @@ export function montarTextoParaClassificacao(itens: readonly ItemParaClassificar
     .map((item, i) => `${i + 1}. Local: ${item.localizacao ?? ""}\nRelato: ${item.descricao}`)
     .join("\n\n---\n\n");
 }
-
-const FALLBACK_GUT_ESFORCO: ClassificacaoGutEsforco = {
-  gravidade: 3,
-  urgencia: 3,
-  tendencia: 3,
-  dorCliente: 3,
-  esforcoHoras: 0,
-  justificativaEsforco: null,
-  citacaoNormativa: null,
-};
 
 /** Classificação vinda da IA já com o índice (1-based) do item ao qual pertence. */
 export interface ClassificacaoIndexada extends ClassificacaoGutEsforco {
@@ -76,7 +73,15 @@ export function parearClassificacaoComItens(
   const resultado = itens.map((item, index) => {
     const fonte = porIndice.get(index + 1);
     if (!fonte) faltou = true;
-    const gut = fonte ?? FALLBACK_GUT_ESFORCO;
+    const gut = fonte ?? {
+      gravidade: item.gravidade ?? 3,
+      urgencia: item.urgencia ?? 3,
+      tendencia: item.tendencia ?? 3,
+      dorCliente: item.dorCliente === undefined ? 3 : item.dorCliente,
+      esforcoHoras: item.esforcoHoras ?? 0,
+      justificativaEsforco: item.justificativaEsforco ?? null,
+      citacaoNormativa: item.citacaoNormativa ?? null,
+    };
     return {
       itemId: item.id,
       gravidade: gut.gravidade,

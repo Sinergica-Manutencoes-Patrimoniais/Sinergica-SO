@@ -61,3 +61,4 @@ pcm.sso_upload_evidencia_resposta_gate
 pcm.sso_validacao_resposta_gate
 pcm.sso_visao_escopo_evidencias_gate
 pcm.validacao_os_gate
+pcm.sso_inspecao_backlog_escopo_gate
