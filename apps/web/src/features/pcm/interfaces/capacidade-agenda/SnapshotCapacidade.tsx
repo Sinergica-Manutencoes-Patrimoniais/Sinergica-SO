@@ -3,13 +3,19 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
 import { flagLigada } from "../../../../config/flags-sso";
+import { numeroOsParaExibicao } from "../../../../lib/referencias";
 import { supabase } from "../../../../lib/supabase-client";
+import { useNomesTecnicos, useNumerosOs } from "../../application/apresentacao-queries";
 import { chaveIdentidade } from "../../domain/capacidade-por-tecnico";
 import {
   type EsforcoVisita,
   consolidarEsforcoVisitas,
   identificarConflitosEsforco,
 } from "../../domain/consolidar-esforco-visitas";
+import {
+  lerNomesTecnicos,
+  lerReferenciasOs,
+} from "../../infrastructure/supabase-apresentacao-adapter";
 
 const minutos = z.number().int().nonnegative().nullable();
 function dataCivil(valor: string): number {
@@ -257,6 +263,21 @@ export function SnapshotCapacidade({
       return r;
     },
   });
+  const numerosOs = useNumerosOs(
+    userId,
+    clienteId,
+    q.data ? [...q.data.fontesVisita, ...q.data.osSemVisita].map((fonte) => fonte.os_id) : [],
+    lerReferenciasOs,
+  );
+  const nomesTecnicos = useNomesTecnicos(
+    userId,
+    clienteId,
+    q.data?.disponibilidades.map((d) => d.funcionario_id) ?? [],
+    lerNomesTecnicos,
+  );
+  const numeroOs = (id: string) =>
+    numeroOsParaExibicao(numerosOs.data?.get(id) ?? "Número da OS indisponível");
+  const nomeTecnico = (id: string) => nomesTecnicos.data?.get(id) ?? "Nome do técnico indisponível";
   if (q.isPending || q.isFetching) return <AvisoCarregando>Carregando snapshot…</AvisoCarregando>;
   if (q.isError)
     return (
@@ -415,7 +436,7 @@ export function SnapshotCapacidade({
                     )}
                   {q.data.disponibilidades.map((d) => (
                     <option key={d.id} value={d.funcionario_id}>
-                      {d.funcionario_id}
+                      {nomeTecnico(d.funcionario_id)}
                     </option>
                   ))}
                 </select>
@@ -430,10 +451,11 @@ export function SnapshotCapacidade({
               <ul>
                 {disponibilidadesExibidas.map((d) => (
                   <li key={d.id}>
-                    Técnico {d.funcionario_id} · destinados {d.destinados_minutos} min · reservas{" "}
-                    {d.reservas_minutos} min · ausências {d.ausencias_minutos} min · diferença
-                    declarada {d.destinados_minutos - d.reservas_minutos - d.ausencias_minutos} min
-                    · revisão {d.revisao}.
+                    Técnico {nomeTecnico(d.funcionario_id)} · destinados {d.destinados_minutos} min
+                    · reservas {d.reservas_minutos} min · ausências {d.ausencias_minutos} min ·
+                    diferença declarada{" "}
+                    {d.destinados_minutos - d.reservas_minutos - d.ausencias_minutos} min · revisão{" "}
+                    {d.revisao}.
                   </li>
                 ))}
               </ul>
@@ -499,7 +521,7 @@ export function SnapshotCapacidade({
             <ul>
               {q.data.fontesVisita.map((fonte, indice) => (
                 <li key={`${fonte.os_id}:${indice}`}>
-                  OS {fonte.os_id} · situação {fonte.os_status} · internos{" "}
+                  {numeroOs(fonte.os_id)} · situação {fonte.os_status} · internos{" "}
                   {fonte.internos_minutos === null
                     ? "não informado"
                     : `${fonte.internos_minutos} min`}{" "}
@@ -556,7 +578,7 @@ export function SnapshotCapacidade({
             <ul>
               {q.data.osSemVisita.map((fonte) => (
                 <li key={fonte.os_id}>
-                  OS {fonte.os_id} · situação {fonte.os_status} · data de referência{" "}
+                  {numeroOs(fonte.os_id)} · situação {fonte.os_status} · data de referência{" "}
                   {fonte.data_referencia} · internos{" "}
                   {fonte.internos_minutos === null
                     ? "não informado"

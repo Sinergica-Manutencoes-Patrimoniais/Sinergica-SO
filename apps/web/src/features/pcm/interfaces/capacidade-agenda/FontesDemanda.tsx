@@ -1,9 +1,12 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { flagLigada } from "../../../../config/flags-sso";
+import { numeroOsParaExibicao } from "../../../../lib/referencias";
 import { supabase } from "../../../../lib/supabase-client";
+import { useNumerosOs } from "../../application/apresentacao-queries";
 import { consolidarEsforcoContinuacoes } from "../../domain/consolidar-esforco-continuacoes";
 import { consolidarEsforcoVisitas } from "../../domain/consolidar-esforco-visitas";
+import { lerReferenciasOs } from "../../infrastructure/supabase-apresentacao-adapter";
 import { ConfirmarEsforcoRestante } from "./ConfirmarEsforcoRestante";
 import { DeslocamentoDeclarado } from "./DeslocamentoDeclarado";
 import { DeslocamentosSemana } from "./DeslocamentosSemana";
@@ -147,6 +150,12 @@ export function FontesDemanda({
   const grupos = new Map<string, Fonte[]>();
   const linhasConsultadas =
     !fontes.isFetching && !fontes.isError ? (fontes.data?.pages.flat() ?? []) : [];
+  const numerosOs = useNumerosOs(
+    userId,
+    clienteId,
+    linhasConsultadas.map((fonte) => fonte.os_id),
+    lerReferenciasOs,
+  );
   const paginasDivergentes = linhasConsultadas.some((f, i) => {
     const anterior = i > 0 ? linhasConsultadas[i - 1] : undefined;
     return anterior != null && f.vinculo_id.toLowerCase() <= anterior.vinculo_id.toLowerCase();
@@ -420,7 +429,10 @@ export function FontesDemanda({
               <ul>
                 {linhas.map((f) => (
                   <li key={f.vinculo_id}>
-                    OS {f.os_id} · {f.os_status} · estimativa{" "}
+                    {numeroOsParaExibicao(
+                      numerosOs.data?.get(f.os_id) ?? "Número da OS indisponível",
+                    )}{" "}
+                    · {f.os_status} · estimativa{" "}
                     {f.estimativa_os_minutos === null
                       ? "pendente"
                       : f.estimativa_os_minutos === 0
