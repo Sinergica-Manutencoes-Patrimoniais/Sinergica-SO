@@ -88,3 +88,10 @@ atualiza a restrição histórica de sessão “somente especificação” para 
 - **AC-12:** Gate fechado preserva jornadas legadas. Em listas adotadas, caminhos antigos preservam o resumo derivado. Portal mantém declaração geral. A exceção continua rastreável por revisão e o registro de material não dispara Auvo nem faturamento.
 
 Portal por item e solicitação direta pelo síndico ficam em entrega própria. A validação deste recorte é local.
+
+## Continuação P-07 — Portal do Síndico e solicitação direta (owner Codex)
+
+- **AC-13:** Síndico ativo vê os itens vigentes de uma lista adotada e publicada na OS do próprio Cliente, com situação por item, origem e quantidades operacionais. Lista sem adoção segue a jornada geral e declarações históricas mantêm seu escopo.
+- **AC-14:** Síndico declara a disponibilidade de um item sob responsabilidade do Cliente. Só o item escolhido muda e a conferência de campo mantém precedência. Repetição do comando devolve o mesmo recibo.
+- **AC-15:** Síndico solicita fornecimento de um item da Sinérgica. PCM consulta a solicitação pela lista na Central e registra aquisição de 10 de 11. O saldo de 1 aparece para os perfis autorizados, com custos e notas internas reservados ao PCM.
+- **AC-16:** Gate fechado preserva a jornada geral. Cliente alheio, vínculo revogado, publicação retirada, item aposentado e revisão obsoleta impedem o acesso ou a escrita, conforme o caso. Validar com P-12 ativo e na pilha local do caderno.

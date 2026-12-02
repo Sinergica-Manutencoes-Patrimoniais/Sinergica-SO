@@ -72,6 +72,7 @@ const consulta = z.object({
       requerida: decimal.nullable(),
       adquirida: decimal.nullable(),
       saldo: decimal.nullable(),
+      solicitada: decimal.nullable().optional(),
     }),
   ),
 });
@@ -93,6 +94,7 @@ export const tipoEventoMaterial = z.enum([
 export const dadosEventoPorItem = z
   .object({
     fonte: z.enum(["cliente", "sinergica", "campo", "pcm"]),
+    origem: z.literal("portal").optional(),
     itens: z
       .array(
         z.object({
@@ -120,6 +122,43 @@ export const dadosEventoGeralPortal = z
 export type ComandoItensMateriais = z.infer<typeof comando>;
 export type ItemMaterial = z.infer<typeof consulta>["itens"][number];
 export const validarComandoItens = (entrada: unknown) => comando.parse(entrada);
+
+export async function publicarMateriaisNoPortal(
+  contexto: { usuario: string; cliente: string; ordemServico: string },
+  pedido: {
+    requestId: string;
+    listaId: string;
+    expectedRevision: number;
+    porItem?: boolean;
+    linhas: { descricao: string; quantidade: string | null; unidade: string | null }[];
+  },
+) {
+  const { data, error } = await supabase
+    .schema("pcm")
+    .rpc(
+      pedido.porItem
+        ? "sso_portal_publicar_itens_materiais"
+        : "sso_portal_publicar_materiais_mediada",
+      {
+        p_ator_id: contexto.usuario,
+        p_cliente_id: contexto.cliente,
+        p_os_id: contexto.ordemServico,
+        p_request_id: pedido.requestId,
+        p_lista_id: pedido.listaId,
+        p_expected_revision: pedido.expectedRevision,
+        p_linhas: pedido.linhas,
+      },
+    );
+  if (error) throw error;
+  const revisaoPublicada = pedido.expectedRevision + (pedido.porItem ? 1 : 0);
+  if (
+    !data ||
+    data.aggregateId !== pedido.listaId ||
+    data.requestId !== pedido.requestId ||
+    data.revision !== revisaoPublicada
+  )
+    throw new Error("Resposta inválida.");
+}
 
 async function confirmarSessao(usuario: string, signal?: AbortSignal) {
   const { data, error } = await supabase.auth.getUser();

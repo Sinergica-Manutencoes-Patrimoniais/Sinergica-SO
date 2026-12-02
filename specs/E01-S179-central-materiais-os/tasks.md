@@ -63,3 +63,10 @@ Testes de domínio e application/pgTAP em arquivos distintos podem ser preparado
 - [x] T023 Editor, disponibilidade e conferência por item na Central/OS, pgTAP e e2e local MAT-01 (AC-10).
 - [x] T024 Aquisição, saldo, correções e regressões, pgTAP e e2e local MAT-02 (AC-11, AC-12).
 - [x] T025 Validar as três fatias via runner local e registrar resultados no quickstart (AC-9, AC-10, AC-11, AC-12). Revisão adversarial fica com o coordenador antes do merge.
+
+## Continuação P-07 — Portal por item
+
+- [x] T026 Cobrir autorização, gate, publicação, escopo, concorrência e recibo em pgTAP (AC-13, AC-14, AC-15, AC-16).
+- [x] T027 Entregar RPCs mediadas e gate fechado em migration aditiva (AC-13, AC-14, AC-15, AC-16).
+- [x] T028 Entregar consulta e ações por item no Portal e exibir solicitação na Central (AC-13, AC-14, AC-15).
+- [x] T029 Retestar MAT-01, MAT-02 e isolamento no Portal na pilha local, com evidência no quickstart (AC-13, AC-14, AC-15, AC-16).

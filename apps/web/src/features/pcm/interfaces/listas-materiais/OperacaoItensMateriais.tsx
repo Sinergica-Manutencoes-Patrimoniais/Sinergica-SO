@@ -30,7 +30,7 @@ type Props = ContextoItensMateriais & {
   revisaoLista: number;
   responsavel: "cliente" | "sinergica";
   textoOriginal: string;
-  children: (adotada: boolean) => ReactNode;
+  children: (adotada: boolean, itens?: ItemMaterial[], revisao?: number) => ReactNode;
 };
 
 const rotulosCampo = {
@@ -184,6 +184,13 @@ function Conteudo({
                   </>
                 )}
                 {item.campo && <> · Conferência em campo: {rotulosCampo[item.campo]}</>}
+                {item.solicitada !== undefined && (
+                  <>
+                    {" "}
+                    · Fornecimento solicitado pelo Cliente
+                    {item.solicitada ? `: ${item.solicitada}` : ""}
+                  </>
+                )}
                 {item.adquirida !== null && (
                   <>
                     {" "}
@@ -269,7 +276,11 @@ function Conteudo({
           </button>
         </section>
       )}
-      {children(dados.adotada)}
+      {children(
+        dados.adotada,
+        dados.adotada && dados.habilitada ? dados.itens : undefined,
+        dados.revisao,
+      )}
     </>
   );
 }

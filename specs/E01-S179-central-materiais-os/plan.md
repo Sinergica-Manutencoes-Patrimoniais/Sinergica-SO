@@ -81,3 +81,7 @@ Retorno: fechar os cinco gates da migration e republicar com as cinco flags fals
 ## Continuação P-07/P-08
 
 [ADR-1716](../../docs/adr/1716-situacao-materiais-por-item.md). Projeção por item em PCM com mapa de IDs para o snapshot vigente, marcador durável de adoção e gate separado. RPCs de leitura e comando por item reutilizam a revisão do agregado e recibos existentes. Guardas cobrem escritores legados, com declaração Portal geral explicitamente identificada. A interface usa TanStack Query e o editor existente, com seleção de itens e fluxo de aquisição de quantidade acumulada. As listas sem adoção seguem no fluxo legado. Validar com pgTAP e caderno local MAT-01/MAT-02.
+
+## Portal do Síndico e solicitação direta
+
+[ADR-1719](../../docs/adr/1719-portal-materiais-por-item.md). Lista adotada usa projeção pública de itens em RPC própria. O modelo conserva a versão de linhas já publicada e ganha registro de solicitação ligado ao item e ao snapshot. A declaração reutiliza a projeção e o histórico existentes. A solicitação acumula trilha própria e mantém o total comprado no contrato da migration 1936. Portal e PCM usam TanStack Query para consultar o recorte de cada papel.
