@@ -121,17 +121,25 @@ export type ComandoItensMateriais = z.infer<typeof comando>;
 export type ItemMaterial = z.infer<typeof consulta>["itens"][number];
 export const validarComandoItens = (entrada: unknown) => comando.parse(entrada);
 
+async function confirmarSessao(usuario: string, signal?: AbortSignal) {
+  const { data, error } = await supabase.auth.getUser();
+  if (error || data.user?.id !== usuario || signal?.aborted) throw new Error("Sessão alterada.");
+}
+
 export const supabaseItensMateriaisAdapter = {
-  async consultar(listaId: string, signal: AbortSignal) {
+  async consultar(usuario: string, listaId: string, signal: AbortSignal) {
+    await confirmarSessao(usuario, signal);
     const { data, error } = await supabase
       .schema("pcm")
       .rpc("sso_consultar_itens_materiais", { p_lista_id: id.parse(listaId) })
       .abortSignal(signal);
     if (error) throw error;
+    await confirmarSessao(usuario, signal);
     return consulta.parse(data);
   },
 
-  async operar(entrada: ComandoItensMateriais) {
+  async operar(usuario: string, entrada: ComandoItensMateriais) {
+    await confirmarSessao(usuario);
     const c = validarComandoItens(entrada);
     const { data, error } = await supabase.schema("pcm").rpc("sso_operar_itens_materiais", {
       p_request_id: c.requestId,
@@ -141,6 +149,7 @@ export const supabaseItensMateriaisAdapter = {
       p_dados: c.dados,
     });
     if (error) throw error;
+    await confirmarSessao(usuario);
     const resultado = recibo.parse(data);
     if (
       resultado.aggregateId !== c.listaId ||

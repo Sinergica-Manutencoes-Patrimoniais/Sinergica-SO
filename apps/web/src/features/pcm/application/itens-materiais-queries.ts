@@ -1,9 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "../../../lib/supabase-client";
-import {
-  type ComandoItensMateriais,
-  supabaseItensMateriaisAdapter,
-} from "../infrastructure/supabase-itens-materiais-adapter";
 
 export type ContextoItensMateriais = {
   usuario: string;
@@ -21,26 +16,23 @@ export const itensMateriaisQueryKeys = {
     ["listas-materiais-central", usuario, cliente] as const,
 };
 
-async function confirmarSessao(usuario: string, signal?: AbortSignal) {
-  const { data, error } = await supabase.auth.getUser();
-  if (error || data.user?.id !== usuario || signal?.aborted) throw new Error("Sessão alterada.");
-}
-
-export function useItensMateriais(contexto: ContextoItensMateriais, revisaoLista: number) {
+export function useItensMateriais<Consulta>(
+  contexto: ContextoItensMateriais,
+  revisaoLista: number,
+  gateway: { consultar(usuario: string, listaId: string, signal: AbortSignal): Promise<Consulta> },
+) {
   return useQuery({
     queryKey: [...itensMateriaisQueryKeys.itens(contexto), revisaoLista],
-    queryFn: async ({ signal }) => {
-      await confirmarSessao(contexto.usuario, signal);
-      const dados = await supabaseItensMateriaisAdapter.consultar(contexto.listaId, signal);
-      await confirmarSessao(contexto.usuario, signal);
-      return dados;
-    },
+    queryFn: ({ signal }) => gateway.consultar(contexto.usuario, contexto.listaId, signal),
     gcTime: 0,
     staleTime: 0,
   });
 }
 
-export function useOperarItensMateriais(contexto: ContextoItensMateriais) {
+export function useOperarItensMateriais<Comando extends { listaId: string }>(
+  contexto: ContextoItensMateriais,
+  gateway: { operar(usuario: string, comando: Comando): Promise<unknown> },
+) {
   const client = useQueryClient();
   async function atualizar() {
     await Promise.all([
@@ -55,12 +47,9 @@ export function useOperarItensMateriais(contexto: ContextoItensMateriais) {
     ]);
   }
   const operacao = useMutation({
-    mutationFn: async (comando: ComandoItensMateriais) => {
+    mutationFn: async (comando: Comando) => {
       if (comando.listaId !== contexto.listaId) throw new Error("Lista alterada.");
-      await confirmarSessao(contexto.usuario);
-      const recibo = await supabaseItensMateriaisAdapter.operar(comando);
-      await confirmarSessao(contexto.usuario);
-      return recibo;
+      return gateway.operar(contexto.usuario, comando);
     },
     onSuccess: atualizar,
   });

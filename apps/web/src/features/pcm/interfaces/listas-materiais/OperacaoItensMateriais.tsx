@@ -11,6 +11,7 @@ import {
   type ItemMaterial,
   motivoExcecao,
   situacaoInformada,
+  supabaseItensMateriaisAdapter,
   validarComandoItens,
 } from "../../infrastructure/supabase-itens-materiais-adapter";
 import { EditorMateriais } from "./EditorMateriais";
@@ -87,8 +88,8 @@ function Conteudo({
   textoOriginal,
   ...contexto
 }: Props) {
-  const consulta = useItensMateriais(contexto, revisaoLista);
-  const { operacao, atualizar } = useOperarItensMateriais(contexto);
+  const consulta = useItensMateriais(contexto, revisaoLista, supabaseItensMateriaisAdapter);
+  const { operacao, atualizar } = useOperarItensMateriais(contexto, supabaseItensMateriaisAdapter);
   const [erro, setErro] = useState("");
   const [pendente, setPendente] = useState<ComandoItensMateriais | null>(null);
   const [editando, setEditando] = useState(false);
