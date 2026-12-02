@@ -227,7 +227,7 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
   Cliente/Chamado/OS (as tabelas de `atendimento` ficam fora, as de `pcm` não). Decidir na F8, com o
   relatório de impacto: dar `cliente.acessar` global à equipe ou outro caminho.
 
-## F2 (02/12/2026) — Preventiva e Agenda
+## F2 (02/12/2026, migration 1936) — Preventiva e Agenda
 
 - Restritivas em `agenda_tecnico` e `planos_preventivos` (coluna) e em `ocorrencias_preventivas` →
   `avaliacoes_preventivas` → `achados_preventivos` (filhas, pelo pai; achado com `backlog_os_id` só

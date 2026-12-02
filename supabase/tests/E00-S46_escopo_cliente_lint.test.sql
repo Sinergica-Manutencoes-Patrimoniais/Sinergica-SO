@@ -42,7 +42,7 @@ with recursive f as (
   where n.nspname in ('pcm','comercial','financeiro','config','public','gestao') and p.prokind='f'),
 chama as (select distinct f.qn de, lower(m[1]) para from f, regexp_matches(f.src, '((?:pcm|config|comercial|financeiro|public|gestao)\.[a-z0-9_]+)\s*\(', 'gi') m),
 coberta(qn) as (
-  select qn from f where src ~ '(sso_autorizar_acao|sso_exigir_cliente_no_escopo|sso_clientes?_no_escopo|usuario_cliente)'
+  select qn from f where src ~ '(sso_autorizar_acao|sso_exigir_cliente_no_escopo|sso_clientes_no_escopo|usuario_cliente)'
   union
   select c.de from chama c join coberta k on k.qn = c.para)
 select distinct f.qn from f

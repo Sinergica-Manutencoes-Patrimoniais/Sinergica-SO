@@ -1,9 +1,9 @@
--- E00-S46_escopo_cliente_preventiva.test.sql — pgTAP da F2 (ADR-1713, migration 1935).
+-- E00-S46_escopo_cliente_preventiva.test.sql — pgTAP da F2 (ADR-1713, migration 1936).
 -- Preventiva legada (plano → ocorrência → avaliação → achado), Agenda do Técnico e a RPC
 -- sso_estados_legadas_inertes: positivo no Cliente A, negativo no B, contraprova com o gate
 -- desligado e guarda estrita contra Cliente nulo.
 begin;
-select plan(27);
+select plan(29);
 
 -- ---------------------------------------------------------------------------------------------
 -- Massa (como postgres)
@@ -39,6 +39,11 @@ insert into pcm.avaliacoes_preventivas(id,ocorrencia_id,chave_origem) values
 insert into pcm.achados_preventivos(id,avaliacao_id,chave_origem,descricao) values
  ('e0046200-0000-4000-8000-0000000009a0','e0046200-0000-4000-8000-0000000008a0','s46f2-a','[TESTE] achado A'),
  ('e0046200-0000-4000-8000-0000000009b0','e0046200-0000-4000-8000-0000000008b0','s46f2-b','[TESTE] achado B');
+-- Achado do A que aponta para OS do B (backlog_os_id): só aparece se a OS for visível.
+insert into pcm.ordens_servico(id,numero,client_id,titulo,categoria,status,prioridade,origem,created_by) values
+ ('e0046200-0000-4000-8000-000000000ab0','S46F2-OB','e0046200-0000-4000-8000-00000000000b','[TESTE] OS B','corretiva','solicitacao','media','manual','e0046200-0000-4000-8000-000000000001');
+insert into pcm.achados_preventivos(id,avaliacao_id,chave_origem,descricao,decisao,backlog_os_id) values
+ ('e0046200-0000-4000-8000-0000000009a1','e0046200-0000-4000-8000-0000000008a0','s46f2-a-osb','[TESTE] achado A com OS do B','backlog','e0046200-0000-4000-8000-000000000ab0');
 -- Agenda manual está aposentada (trigger sso_agenda_tecnico_obsoleta): linhas antigas, só leitura.
 alter table pcm.agenda_tecnico disable trigger sso_agenda_tecnico_obsoleta;
 insert into pcm.agenda_tecnico(funcionario_id,cliente_id,data) values
@@ -64,7 +69,7 @@ declare n integer; begin execute p_sql; get diagnostics n = row_count; return n;
 -- ---------------------------------------------------------------------------------------------
 select pg_temp.como('e0046200-0000-4000-8000-000000000002','supervisor');
 select is(pg_temp.ve($$select 1 from pcm.planos_preventivos where nome like '[TESTE] Plano %'$$), 2, 'gate desligado: Gestor vê os planos do A e do B (nada muda)');
-select is(pg_temp.ve($$select 1 from pcm.achados_preventivos where chave_origem like 's46f2-%'$$), 2, 'gate desligado: Gestor vê os achados do A e do B');
+select is(pg_temp.ve($$select 1 from pcm.achados_preventivos where chave_origem in ('s46f2-a','s46f2-b')$$), 2, 'gate desligado: Gestor vê os achados do A e do B');
 select is(pg_temp.ve($$select 1 from pcm.agenda_tecnico where funcionario_id='e0046200-0000-4000-8000-0000000000f3'$$), 2, 'gate desligado: Gestor vê a agenda do A e do B');
 select lives_ok($$select * from pcm.sso_estados_legadas_inertes('e0046200-0000-4000-8000-00000000000b', array['e0046200-0000-4000-8000-0000000007b0']::uuid[])$$, 'gate desligado: RPC consulta o B como antes');
 select pg_temp.sair();
@@ -89,6 +94,7 @@ select is(pg_temp.ve($$select 1 from pcm.avaliacoes_preventivas where id='e00462
 select is(pg_temp.ve($$select 1 from pcm.avaliacoes_preventivas where id='e0046200-0000-4000-8000-0000000008b0'$$), 0, 'avaliacoes_preventivas negativo: avaliação do B invisível');
 select is(pg_temp.ve($$select 1 from pcm.achados_preventivos where id='e0046200-0000-4000-8000-0000000009a0'$$), 1, 'achados_preventivos positivo: achado do A visível');
 select is(pg_temp.ve($$select 1 from pcm.achados_preventivos where id='e0046200-0000-4000-8000-0000000009b0'$$), 0, 'achados_preventivos negativo: achado do B invisível');
+select is(pg_temp.ve($$select 1 from pcm.achados_preventivos where id='e0046200-0000-4000-8000-0000000009a1'$$), 0, 'achados_preventivos negativo: achado do A com backlog_os_id do B fica invisível (OS fora do escopo)');
 select is(pg_temp.ve($$select 1 from pcm.agenda_tecnico where funcionario_id='e0046200-0000-4000-8000-0000000000f3' and cliente_id='e0046200-0000-4000-8000-00000000000a'$$), 1, 'agenda_tecnico positivo: agenda do A visível');
 select is(pg_temp.ve($$select 1 from pcm.agenda_tecnico where funcionario_id='e0046200-0000-4000-8000-0000000000f3' and cliente_id='e0046200-0000-4000-8000-00000000000b'$$), 0, 'agenda_tecnico negativo: agenda do B invisível');
 
@@ -101,8 +107,9 @@ select pg_temp.sair();
 
 -- Superadmin (escopo global) vê o B
 select pg_temp.como('e0046200-0000-4000-8000-000000000001','superadmin');
-select is(pg_temp.ve($$select 1 from pcm.achados_preventivos where chave_origem like 's46f2-%'$$), 2, 'superadmin: vê os achados do A e do B');
+select is(pg_temp.ve($$select 1 from pcm.achados_preventivos where chave_origem in ('s46f2-a','s46f2-b')$$), 2, 'superadmin: vê os achados do A e do B');
 select lives_ok($$select * from pcm.sso_estados_legadas_inertes('e0046200-0000-4000-8000-00000000000b', array['e0046200-0000-4000-8000-0000000007b0']::uuid[])$$, 'superadmin: RPC consulta o B');
+select is(pg_temp.ve($$select 1 from pcm.achados_preventivos where id='e0046200-0000-4000-8000-0000000009a1'$$), 1, 'superadmin (contraprova): vê o achado do A com OS do B');
 select pg_temp.sair();
 
 -- Concessão nova no B vale no mesmo JWT; revogada, some
