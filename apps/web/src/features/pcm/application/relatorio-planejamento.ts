@@ -5,6 +5,7 @@ import {
 } from "../domain/relatorio-planejamento";
 import type { AgendaTecnicoGateway } from "./agenda-tecnico-gateway";
 import type { HubOsGateway } from "./hub-os-gateway";
+import type { VisitasRelatorioGateway } from "./relatorio-visitas";
 
 export interface FiltrosRelatorioPlanejamento {
   data: string;
@@ -16,13 +17,21 @@ export async function listarItensRelatorioPlanejamento(
   agendaGateway: AgendaTecnicoGateway,
   osGateway: HubOsGateway,
   filtros: FiltrosRelatorioPlanejamento,
+  visitasGateway: VisitasRelatorioGateway,
+  funcionarios: ReadonlyMap<string, string>,
+  signal?: AbortSignal,
 ): Promise<ItemRelatorioPlanejamento[]> {
-  const [agenda, ordens] = await Promise.all([
+  const [agenda, ordens, visitas] = await Promise.all([
     agendaGateway.listarSemana(filtros.data, filtros.data),
     osGateway.listarOrdensServico({
-      status: "planejamento",
-      tecnicoFuncionarioId: filtros.tecnicoId,
+      incluirVinculoVisita: true,
       clienteId: filtros.clienteId,
+    }),
+    visitasGateway.listar({
+      inicio: filtros.data,
+      fim: filtros.data,
+      clienteId: filtros.clienteId,
+      signal,
     }),
   ]);
   const agendaFiltrada = agenda.filter(
@@ -32,7 +41,11 @@ export async function listarItensRelatorioPlanejamento(
       (!filtros.clienteId || item.clienteId === filtros.clienteId),
   );
   const ordensFiltradas = ordens.filter(
-    (ordem) => ordem.dataAgendada?.slice(0, 10) === filtros.data,
+    (ordem) =>
+      !ordem.temVisita &&
+      ordem.status === "planejamento" &&
+      (!filtros.tecnicoId || ordem.tecnicoFuncionarioId === filtros.tecnicoId) &&
+      ordem.dataAgendada?.slice(0, 10) === filtros.data,
   );
   const base = unirItensPlanejamento(
     agendaFiltrada.map((item) => ({
@@ -58,7 +71,7 @@ export async function listarItensRelatorioPlanejamento(
     })),
   );
   const porId = new Map(ordensFiltradas.map((ordem) => [`os:${ordem.id}`, ordem]));
-  return base.map((item) => {
+  const legados = base.map((item) => {
     const ordem = porId.get(item.id);
     return ordem
       ? {
@@ -68,4 +81,35 @@ export async function listarItensRelatorioPlanejamento(
         }
       : item;
   });
+  const ordensPorId = new Map(ordens.map((ordem) => [ordem.id, ordem]));
+  const programadas = visitas.flatMap((visita): ItemRelatorioPlanejamento[] => {
+    if (filtros.tecnicoId && !visita.equipeIds.includes(filtros.tecnicoId)) return [];
+    const equipe = visita.equipeIds
+      .map((id) => funcionarios.get(id))
+      .filter(Boolean)
+      .join(", ");
+    return visita.osIds.flatMap((id) => {
+      const ordem = ordensPorId.get(id);
+      return ordem
+        ? [
+            {
+              id: `os:${id}`,
+              clienteId: visita.clienteId,
+              clienteNome: ordem.clienteNome,
+              tecnicoId: filtros.tecnicoId ?? null,
+              tecnicoNome: equipe || "Sem técnico",
+              data: visita.dia,
+              horaInicio: visita.horaInicio,
+              descricao: ordem.titulo,
+              origem: "os",
+              statusExecucao: rotuloStatusOs(ordem.status),
+              evidênciaAuvoUrl: auvoTaskDeepLink(ordem.auvoTaskId),
+            },
+          ]
+        : [];
+    });
+  });
+  return [...programadas, ...legados].sort((a, b) =>
+    (a.horaInicio ?? "99:99").localeCompare(b.horaInicio ?? "99:99"),
+  );
 }

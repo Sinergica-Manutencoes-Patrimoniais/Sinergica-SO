@@ -1,55 +1,53 @@
 import { Skeleton } from "@sinergica/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useAuth } from "../../../app/auth-context";
 import { dataIsoLocal } from "../../../lib/data-br";
 import { criarRelatorioPdf } from "../../../lib/pdf/relatorio-pdf";
 import { listarOpcoesAgenda } from "../application/agenda-tecnico";
-import type { OpcaoClienteAgenda, OpcaoFuncionario } from "../application/agenda-tecnico-gateway";
 import { listarItensRelatorioPlanejamento } from "../application/relatorio-planejamento";
 import {
-  type ItemRelatorioPlanejamento,
   type ModoRelatorioPlanejamento,
   formatarTextoRelatorioPlanejamento,
 } from "../domain/relatorio-planejamento";
 import { supabaseAgendaTecnicoAdapter } from "../infrastructure/supabase-agenda-tecnico-adapter";
 import { supabaseHubOsAdapter } from "../infrastructure/supabase-hub-os-adapter";
 
+import { supabaseRelatorioVisitasAdapter } from "../infrastructure/supabase-relatorio-visitas-adapter";
+
 export function RelatorioPlanejamentoPage() {
+  const { user } = useAuth();
   const [data, setData] = useState(dataIsoLocal);
   const [tecnicoId, setTecnicoId] = useState("");
   const [clienteId, setClienteId] = useState("");
   const [modo, setModo] = useState<ModoRelatorioPlanejamento>("planejamento");
-  const [itens, setItens] = useState<ItemRelatorioPlanejamento[]>([]);
-  const [funcionarios, setFuncionarios] = useState<OpcaoFuncionario[]>([]);
-  const [clientes, setClientes] = useState<OpcaoClienteAgenda[]>([]);
-  const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [baixandoPdf, setBaixandoPdf] = useState(false);
 
-  const carregar = useCallback(async () => {
-    setCarregando(true);
-    setErro(null);
-    try {
-      const [resultado, opcoes] = await Promise.all([
-        listarItensRelatorioPlanejamento(supabaseAgendaTecnicoAdapter, supabaseHubOsAdapter, {
-          data,
-          tecnicoId: tecnicoId || undefined,
-          clienteId: clienteId || undefined,
-        }),
-        listarOpcoesAgenda(supabaseAgendaTecnicoAdapter),
-      ]);
-      setItens(resultado);
-      setFuncionarios(opcoes[0]);
-      setClientes(opcoes[1]);
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível gerar o relatório.");
-    } finally {
-      setCarregando(false);
-    }
-  }, [data, tecnicoId, clienteId]);
-  useEffect(() => {
-    void carregar();
-  }, [carregar]);
+  const opcoes = useQuery({
+    queryKey: ["pcm", "relatorio-planejamento", "opcoes", user?.id],
+    queryFn: () => listarOpcoesAgenda(supabaseAgendaTecnicoAdapter),
+    enabled: !!user,
+  });
+  const [funcionarios, clientes] = opcoes.data ?? [[], []];
+  const consulta = useQuery({
+    queryKey: ["pcm", "relatorio-planejamento", user?.id, data, tecnicoId, clienteId],
+    queryFn: ({ signal }) =>
+      listarItensRelatorioPlanejamento(
+        supabaseAgendaTecnicoAdapter,
+        supabaseHubOsAdapter,
+        { data, tecnicoId: tecnicoId || undefined, clienteId: clienteId || undefined },
+        supabaseRelatorioVisitasAdapter,
+        new Map(funcionarios.map(({ id, nome }) => [id, nome])),
+        signal,
+      ),
+    enabled: !!user && !!data && opcoes.isSuccess,
+  });
+  const itens = consulta.data ?? [];
+  const carregando = opcoes.isFetching || consulta.isFetching;
+  const erroConsulta =
+    opcoes.isError || consulta.isError ? "Não foi possível gerar o relatório." : null;
   const texto = formatarTextoRelatorioPlanejamento(modo, itens);
   async function copiar() {
     try {
@@ -93,13 +91,21 @@ export function RelatorioPlanejamentoPage() {
           aria-label="Data"
           type="date"
           value={data}
-          onChange={(e) => setData(e.target.value)}
+          onChange={(e) => {
+            setErro(null);
+            setCopiado(false);
+            setData(e.target.value);
+          }}
           className="input"
         />
         <select
           aria-label="Técnico"
           value={tecnicoId}
-          onChange={(e) => setTecnicoId(e.target.value)}
+          onChange={(e) => {
+            setErro(null);
+            setCopiado(false);
+            setTecnicoId(e.target.value);
+          }}
           className="input"
         >
           <option value="">Todos os técnicos</option>
@@ -112,7 +118,11 @@ export function RelatorioPlanejamentoPage() {
         <select
           aria-label="Cliente"
           value={clienteId}
-          onChange={(e) => setClienteId(e.target.value)}
+          onChange={(e) => {
+            setErro(null);
+            setCopiado(false);
+            setClienteId(e.target.value);
+          }}
           className="input"
         >
           <option value="">Todos os clientes</option>
@@ -155,8 +165,8 @@ export function RelatorioPlanejamentoPage() {
           {baixandoPdf ? "Gerando PDF…" : "Baixar PDF"}
         </button>
       </div>
-      {erro ? (
-        <p className="text-body text-danger">{erro}</p>
+      {erro || erroConsulta ? (
+        <p className="text-body text-danger">{erro ?? erroConsulta}</p>
       ) : carregando ? (
         <Skeleton className="h-4 w-40" />
       ) : itens.length === 0 ? (

@@ -21,6 +21,7 @@ import { supabaseHubOsAdapter } from "../infrastructure/supabase-hub-os-adapter"
 import { supabasePmocAdapter } from "../infrastructure/supabase-pmoc-adapter";
 import { supabaseQualidadeAdapter } from "../infrastructure/supabase-qualidade-adapter";
 import { supabaseRelatorioClienteAdapter } from "../infrastructure/supabase-relatorio-cliente-adapter";
+import { supabaseRelatorioVisitasAdapter } from "../infrastructure/supabase-relatorio-visitas-adapter";
 import { RelatorioClienteDespesas } from "../interfaces/despesas-visita/RelatorioClienteDespesas";
 
 function inicioDoMes(): string {
@@ -70,7 +71,7 @@ export function RelatorioClientePage() {
       const resultado = await queryClient.fetchQuery({
         queryKey: relatorioClienteQueryKeys.periodo(user.id, clienteId, inicio, fim),
         staleTime: 0,
-        queryFn: () =>
+        queryFn: ({ signal }) =>
           obterRelatorioCliente(
             supabaseHubOsAdapter,
             supabaseAgendaTecnicoAdapter,
@@ -78,6 +79,8 @@ export function RelatorioClientePage() {
             supabaseQualidadeAdapter,
             cliente,
             { inicio, fim },
+            supabaseRelatorioVisitasAdapter,
+            signal,
           ),
       });
       if (revisao === revisaoFiltros.current) setRelatorio(resultado);

@@ -5,6 +5,7 @@ import {
 import type { ApontamentoHorasGateway } from "./apontamento-horas-gateway";
 import type { ChamadosGateway } from "./chamados-gateway";
 import type { HubOsGateway } from "./hub-os-gateway";
+import type { VisitasRelatorioGateway } from "./relatorio-visitas";
 
 export interface SaudeSyncGatewayRelatorioDiario {
   obterSaudeSync(): Promise<SaudeSyncRelatorioDiario[]>;
@@ -19,21 +20,25 @@ export async function obterResumoRelatorioDiario(
     chamados: ChamadosGateway;
     apontamentos: ApontamentoHorasGateway;
     saude: SaudeSyncGatewayRelatorioDiario;
+    visitas: VisitasRelatorioGateway;
   },
+  signal?: AbortSignal,
 ) {
-  const [ordens, chamados, apontamentos, resultadoSaude] = await Promise.all([
-    gateways.ordens.listarOrdensServico(),
+  const [ordens, chamados, apontamentos, resultadoSaude, visitas] = await Promise.all([
+    gateways.ordens.listarOrdensServico({ incluirVinculoVisita: true }),
     gateways.chamados.listar(),
     gateways.apontamentos.listarApontamentos(dia, dia),
     gateways.saude.obterSaudeSync().then(
       (saude) => ({ saude, indisponivel: false as const }),
       () => ({ saude: null, indisponivel: true as const }),
     ),
+    gateways.visitas.listar({ inicio: dia, fim: dia, signal }),
   ]);
   return montarResumoRelatorioDiario(dia, {
     ordens,
     chamados,
     apontamentos,
     saudeSync: resultadoSaude.saude,
+    osPlanejadasEmVisita: new Set(visitas.flatMap((visita) => visita.osIds)),
   });
 }

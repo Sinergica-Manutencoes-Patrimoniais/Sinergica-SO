@@ -19,6 +19,7 @@ export interface FiltrosServidorOrdens {
   /** E01-S118 AC-5: filtro por Cliente empurrado pro `WHERE` (client_id). */
   clienteId?: string;
   categoria?: string;
+  incluirVinculoVisita?: boolean;
   dataInicio?: string | null;
   dataFim?: string | null;
 }

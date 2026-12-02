@@ -40,6 +40,10 @@ vi.mock("../infrastructure/supabase-relatorio-cliente-adapter", () => ({
   supabaseRelatorioClienteAdapter: mocks,
 }));
 
+vi.mock("../infrastructure/supabase-relatorio-visitas-adapter", () => ({
+  supabaseRelatorioVisitasAdapter: { listar: async () => [] },
+}));
+
 const inspecoes = [
   {
     id: "1",
@@ -209,7 +213,9 @@ describe("Relatório do Cliente", () => {
                 dataAgendada: null,
                 descricao: null,
                 auvoTaskId: null,
-                checkOutAt: "2026-11-18T15:00:00Z",
+                status: "finalizado",
+                finalizadaEm: "2026-11-18T15:00:00Z",
+                checkOutAt: null,
               },
             ]
           : [],

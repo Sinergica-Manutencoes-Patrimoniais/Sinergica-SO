@@ -42,8 +42,7 @@ function paraAtividade(ordem: OrdemServicoOperacional, data: string): AtividadeR
   };
 }
 
-/** E01-S135 AC-1..3: retrato voltado ao cliente. Só considera uma atividade concluída quando há
- * check-out real; o cronograma é separado e não mistura status interno no texto apresentado. */
+/** Consolida OS finalizadas e mantém o cronograma separado das atividades concluídas. */
 export function montarRelatorioCliente(
   cliente: { id: string; nome: string },
   inicio: string,
@@ -51,15 +50,19 @@ export function montarRelatorioCliente(
   ordens: readonly OrdemServicoOperacional[],
   fontes: FontesRelatorioCliente = {},
 ): RelatorioCliente {
-  const ordensRealizadas = ordens.filter((ordem) =>
-    estaNoPeriodo(diaEvento(ordem.checkOutAt), inicio, fim),
-  );
+  const ordensRealizadas = ordens.flatMap((ordem) => {
+    const data = diaEvento(ordem.finalizadaEm ?? ordem.checkOutAt);
+    return ordem.status === "finalizado" && data && estaNoPeriodo(data, inicio, fim)
+      ? [{ ordem, data }]
+      : [];
+  });
   const atividadesOs = ordensRealizadas
-    .map((ordem) => paraAtividade(ordem, diaEvento(ordem.checkOutAt) ?? inicio))
+    .map(({ ordem, data }) => paraAtividade(ordem, data))
     .sort((a, b) => b.data.localeCompare(a.data));
   const cronogramaOs = ordens
     .filter(
       (ordem) =>
+        !ordem.temVisita &&
         ordem.dataAgendada !== null &&
         ordem.dataAgendada > fim &&
         ordem.status !== "finalizado" &&
@@ -80,7 +83,7 @@ export function montarRelatorioCliente(
     fim,
     atividades,
     cronograma,
-    preventivasRealizadas: ordensRealizadas.filter((ordem) => ordem.categoria === "preventiva")
+    preventivasRealizadas: ordensRealizadas.filter(({ ordem }) => ordem.categoria === "preventiva")
       .length,
   };
 }
