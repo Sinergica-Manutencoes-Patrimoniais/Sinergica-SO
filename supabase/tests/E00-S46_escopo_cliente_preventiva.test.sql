@@ -3,7 +3,7 @@
 -- sso_estados_legadas_inertes: positivo no Cliente A, negativo no B, contraprova com o gate
 -- desligado e guarda estrita contra Cliente nulo.
 begin;
-select plan(29);
+select plan(32);
 
 -- ---------------------------------------------------------------------------------------------
 -- Massa (como postgres)
@@ -44,6 +44,14 @@ insert into pcm.ordens_servico(id,numero,client_id,titulo,categoria,status,prior
  ('e0046200-0000-4000-8000-000000000ab0','S46F2-OB','e0046200-0000-4000-8000-00000000000b','[TESTE] OS B','corretiva','solicitacao','media','manual','e0046200-0000-4000-8000-000000000001');
 insert into pcm.achados_preventivos(id,avaliacao_id,chave_origem,descricao,decisao,backlog_os_id) values
  ('e0046200-0000-4000-8000-0000000009a1','e0046200-0000-4000-8000-0000000008a0','s46f2-a-osb','[TESTE] achado A com OS do B','backlog','e0046200-0000-4000-8000-000000000ab0');
+-- sso_listar_excecoes_materiais_os: OS do A e material.gerir no A. A função só é executável por
+-- postgres (chamada pela mediada sso_listar_excecoes_para_intencao, que tem gates próprios); aqui
+-- o EXECUTE vai para authenticated só nesta transação, para provar qual guarda decide.
+insert into pcm.ordens_servico(id,numero,client_id,titulo,categoria,status,prioridade,origem,created_by) values
+ ('e0046200-0000-4000-8000-000000000aa0','S46F2-OA','e0046200-0000-4000-8000-00000000000a','[TESTE] OS A','corretiva','solicitacao','media','manual','e0046200-0000-4000-8000-000000000001');
+insert into config.sso_concessoes(usuario_id,acao,cliente_id) values
+ ('e0046200-0000-4000-8000-000000000002','material.gerir','e0046200-0000-4000-8000-00000000000a');
+grant execute on function pcm.sso_listar_excecoes_materiais_os(uuid,uuid,uuid,integer,integer) to authenticated;
 -- Agenda manual está aposentada (trigger sso_agenda_tecnico_obsoleta): linhas antigas, só leitura.
 alter table pcm.agenda_tecnico disable trigger sso_agenda_tecnico_obsoleta;
 insert into pcm.agenda_tecnico(funcionario_id,cliente_id,data) values
@@ -72,6 +80,7 @@ select is(pg_temp.ve($$select 1 from pcm.planos_preventivos where nome like '[TE
 select is(pg_temp.ve($$select 1 from pcm.achados_preventivos where chave_origem in ('s46f2-a','s46f2-b')$$), 2, 'gate desligado: Gestor vê os achados do A e do B');
 select is(pg_temp.ve($$select 1 from pcm.agenda_tecnico where funcionario_id='e0046200-0000-4000-8000-0000000000f3'$$), 2, 'gate desligado: Gestor vê a agenda do A e do B');
 select lives_ok($$select * from pcm.sso_estados_legadas_inertes('e0046200-0000-4000-8000-00000000000b', array['e0046200-0000-4000-8000-0000000007b0']::uuid[])$$, 'gate desligado: RPC consulta o B como antes');
+select throws_ok($$select * from pcm.sso_listar_excecoes_materiais_os('e0046200-0000-4000-8000-00000000000b','e0046200-0000-4000-8000-000000000ab0',null,null,10)$$, '42501', 'os_nao_encontrada_ou_sem_acesso', 'gate desligado (contraprova): exceções do B seguem negadas pelo caminho antigo (material.gerir)');
 select pg_temp.sair();
 
 update config.sso_escopo_cliente_config set habilitado = true where id;
@@ -103,6 +112,8 @@ select lives_ok($$select * from pcm.sso_estados_legadas_inertes('e0046200-0000-4
 select is((select estado from pcm.sso_estados_legadas_inertes('e0046200-0000-4000-8000-00000000000a', array['e0046200-0000-4000-8000-0000000007a0']::uuid[])), 'normal', 'RPC positivo: estado da legada do A');
 select throws_ok($$select * from pcm.sso_estados_legadas_inertes('e0046200-0000-4000-8000-00000000000b', array['e0046200-0000-4000-8000-0000000007b0']::uuid[])$$, '42501', 'sem_acesso', 'RPC negativo: Cliente B fora do escopo recusado pela guarda');
 select throws_ok($$select config.sso_exigir_cliente_no_escopo(null)$$, '42501', 'sem_acesso', 'guarda estrita: Cliente nulo em RPC é recusado');
+select lives_ok($$select * from pcm.sso_listar_excecoes_materiais_os('e0046200-0000-4000-8000-00000000000a','e0046200-0000-4000-8000-000000000aa0',null,null,10)$$, 'exceções de material positivo: OS do A com material.gerir no A');
+select throws_ok($$select * from pcm.sso_listar_excecoes_materiais_os('e0046200-0000-4000-8000-00000000000b','e0046200-0000-4000-8000-000000000ab0',null,null,10)$$, '42501', 'sem_acesso', 'exceções de material negativo: Cliente B barrado pela guarda de escopo, antes da checagem de ação');
 select pg_temp.sair();
 
 -- Superadmin (escopo global) vê o B

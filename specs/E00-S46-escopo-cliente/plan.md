@@ -37,4 +37,4 @@ e herda o escopo. Nenhuma RPC SECURITY DEFINER de Chamado/OS ficou fora da guard
 
 Restritivas `escopo_cliente` em `agenda_tecnico`, `planos_preventivos`, `ocorrencias_preventivas`,
 `avaliacoes_preventivas`, `achados_preventivos`; guarda estrita contra Cliente nulo; guarda em
-`pcm.sso_estados_legadas_inertes`. Teste: `supabase/tests/E00-S46_escopo_cliente_preventiva.test.sql` (27).
+`pcm.sso_estados_legadas_inertes` e em `pcm.sso_listar_excecoes_materiais_os` (corpo do #207). Teste: `supabase/tests/E00-S46_escopo_cliente_preventiva.test.sql` (32).
