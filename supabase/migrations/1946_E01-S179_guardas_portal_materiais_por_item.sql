@@ -4,12 +4,17 @@ begin
 perform set_config('lock_timeout', '5s', true);
 
 -- Quantidade requerida pode ser indeterminada antes de qualquer aquisição.
-alter table pcm.sso_itens_materiais
-  drop constraint sso_itens_materiais_check,
-  add constraint sso_itens_materiais_quantidade_adquirida_check
-    check (adquirida is null or (requerida is not null and adquirida between 0 and requerida)) not valid;
+if not exists (
+  select 1 from pg_constraint
+    where conrelid = 'pcm.sso_itens_materiais'::regclass and conname = 'sso_itens_materiais_quantidade_adquirida_check'
+) then
+  alter table pcm.sso_itens_materiais
+    drop constraint sso_itens_materiais_check,
+    add constraint sso_itens_materiais_quantidade_adquirida_check
+      check (adquirida is null or (requerida is not null and adquirida between 0 and requerida)) not valid;
+end if;
 
-create function pcm.sso_portal_sanitizar_linhas_materiais(p_linhas jsonb)
+create or replace function pcm.sso_portal_sanitizar_linhas_materiais(p_linhas jsonb)
 returns jsonb language plpgsql immutable set search_path = '' as $$
 begin
   if jsonb_typeof(p_linhas) is distinct from 'array' then
@@ -80,4 +85,10 @@ $$;
 end;
 $migration$;
 
-alter table pcm.sso_itens_materiais validate constraint sso_itens_materiais_quantidade_adquirida_check;
+-- Valida depois de liberar o lock exclusivo da troca no executor de produção.
+do $validar$
+begin
+  perform set_config('lock_timeout', '5s', true);
+  alter table pcm.sso_itens_materiais validate constraint sso_itens_materiais_quantidade_adquirida_check;
+end;
+$validar$;

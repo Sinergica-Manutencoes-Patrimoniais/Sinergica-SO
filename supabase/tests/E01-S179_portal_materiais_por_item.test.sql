@@ -269,10 +269,16 @@ set local role anon;
 select throws_ok($$select * from pcm.sso_portal_listar_materiais_por_item(null,pg_temp.id(11),pg_temp.id(21),null)$$,
   '42501',null,'anon não executa leitura');
 select throws_ok($$select pg_temp.operar(31,10,current_setting('test.p07_item_cliente')::uuid,'parcial')$$,
-  '42501','permission denied for function sso_portal_operar_item_material','anon não executa operação');
+  '42501',null,'anon não executa operação');
 select throws_ok($$select pg_temp.publicar(31,10,'[]')$$,
-  '42501','permission denied for function sso_portal_publicar_itens_materiais','anon não executa publicação');
+  '42501',null,'anon não executa publicação');
 reset role;
+select ok(not has_function_privilege('anon',
+  'pcm.sso_portal_operar_item_material(uuid,uuid,uuid,uuid,uuid,integer,uuid,text)', 'EXECUTE'),
+  'anon não tem EXECUTE em operação');
+select ok(not has_function_privilege('anon',
+  'pcm.sso_portal_publicar_itens_materiais(uuid,uuid,uuid,uuid,uuid,integer,jsonb)', 'EXECUTE'),
+  'anon não tem EXECUTE em publicação');
 select is((select dados from pcm.sso_lista_materiais_eventos where lista_id=pg_temp.id(31) and revisao=3),
   '{"situacao":"informada_disponivel"}'::jsonb,'histórico original intacto');
 select is((select count(*)::int from pcm.sso_portal_solicitacoes_itens_materiais where lista_id=pg_temp.id(32)),1,'um registro para o fornecimento');
