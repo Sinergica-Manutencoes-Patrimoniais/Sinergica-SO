@@ -229,9 +229,11 @@ $function$;
 -- ---------------------------------------------------------------------------------------------
 -- 3. Referências da revisão da F3
 -- ---------------------------------------------------------------------------------------------
--- (d) helper: só responde sim/não para o par (local pai, área) informado.
+-- (d) helper: só responde sim/não para o par (local pai, área) informado. VOLATILE de propósito:
+--     num INSERT de várias linhas, o pai pode ser uma linha anterior do mesmo comando, que uma
+--     função STABLE (snapshot do comando) não enxerga.
 create or replace function config.sso_local_pai_mesma_area(p_parent uuid, p_area uuid)
-returns boolean language sql stable security definer set search_path = '' as $f$
+returns boolean language sql volatile security definer set search_path = '' as $f$
   select p_parent is null or exists (select 1 from pcm.locais l where l.id = p_parent and l.area_id = p_area);
 $f$;
 revoke all on function config.sso_local_pai_mesma_area(uuid, uuid) from public, anon;

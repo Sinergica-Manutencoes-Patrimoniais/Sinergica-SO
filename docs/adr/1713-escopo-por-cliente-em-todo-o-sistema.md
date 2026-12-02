@@ -269,6 +269,25 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
   com os triggers — um UPDATE que não toca nas colunas que eles observam (só `nome`) numa linha legada já
   incoerente é recusado pela policy (pgTAP).
 
+## F4 (02/12/2026, migration 1939) — Relatórios, cockpit e Portal (lado interno)
+
+- Restritivas `escopo_cliente`: `relatorios_cliente_publicados`, `portal_notificacoes`,
+  `orcamento_decisoes` (pelo Cliente); `orcamentos_servico` (requisição e OS do mesmo Cliente) e
+  `portal_satisfacao` (OS do mesmo Cliente), com a coerência com o pai **só no WITH CHECK**. As leituras de
+  orçamento/decisão já têm as restritivas de custo do E01-S184, e um `exists` no pai mudaria quem lê hoje.
+- `orcamentos_servico` e `sso_auditoria_anexos_publicados` hoje só abrem para superadmin
+  (`s184_pode_ver_custos`), que tem escopo global: o escopo ali é defesa se `papeis_globais` mudar. O pgTAP
+  prova isso tirando o superadmin de `papeis_globais` dentro da transação.
+- RPCs: `fn_custo_os_por_cliente_mes` (guarda no Cliente pedido; Cliente nulo continua sem linha),
+  `fn_rentabilidade_cliente_mes` (agregado só com Clientes no escopo) e `sso_auditoria_anexos_publicados`
+  (só publicações do escopo).
+- Referências da revisão da F3, no WITH CHECK: (c) agenda do PMOC do mesmo contrato do registro; (d) local pai
+  na mesma área, por helper SECURITY DEFINER **volátil** (`config.sso_local_pai_mesma_area`), porque uma policy
+  de `locais` lendo `locais` recursaria e uma função STABLE não enxerga o pai inserido no mesmo comando; (e) tipo
+  de local do mesmo Cliente da área. (c) só do lado de `pmoc_records`, para não haver recursão com a agenda.
+- Consultas de consistência (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f4.sql` (0 no local).
+- Baseline depois da F4: 18 tabelas e 5 RPCs (F5: Comercial e Financeiro).
+
 ## Decisões (01/12/2026)
 
 1. Escopo global por papel: **só `superadmin`**. Gestor/`supervisor` e demais sempre por concessão
