@@ -1,3 +1,9 @@
+---
+name: adr-1714
+description: Programação pela Visita e registro da transição de finalização para os relatórios PCM.
+alwaysApply: false
+---
+
 # ADR-1714 — Visita e finalização nos relatórios PCM
 
 ## Contexto
