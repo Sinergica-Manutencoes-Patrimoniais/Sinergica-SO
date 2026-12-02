@@ -5,6 +5,7 @@ import { supabase } from "../../../../lib/supabase-client";
 import { useFeriadoDaVisita } from "../../application/feriado-visita-queries";
 import type { VisitaDetalhe } from "../../application/visitas-gateway";
 import { semanaCapacidade } from "../../domain/semana-capacidade";
+import { temFeriadoDeclarado } from "../../infrastructure/supabase-feriado-visita-adapter";
 import { type SimulacaoDeclarada, SimulacaoManual } from "../capacidade-agenda/SimulacaoManual";
 import { SnapshotCapacidade } from "../capacidade-agenda/SnapshotCapacidade";
 import { converterHorarioLocal } from "./horario-local";
@@ -293,7 +294,13 @@ export function TransicaoVisita({
     permitido && !pedido && flagLigada("VITE_SSO_FERIADOS_DECLARADOS_ENABLED")
       ? (datasSimulacao?.destino ?? null)
       : null;
-  const feriado = useFeriadoDaVisita(userId, clienteId, visita.contratoId, dataFeriado);
+  const feriado = useFeriadoDaVisita(
+    temFeriadoDeclarado,
+    userId,
+    clienteId,
+    visita.contratoId,
+    dataFeriado,
+  );
   const simulacaoAtual =
     !!datasSimulacao &&
     !!simulacao &&

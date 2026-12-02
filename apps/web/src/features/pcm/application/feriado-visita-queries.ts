@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { temFeriadoDeclarado } from "../infrastructure/supabase-feriado-visita-adapter";
 
 export const feriadoVisitaQueryKeys = {
   data: (userId: string, clienteId: string, contratoId: string | null, data: string | null) =>
@@ -7,6 +6,13 @@ export const feriadoVisitaQueryKeys = {
 };
 
 export function useFeriadoDaVisita(
+  consultar: (
+    usuario: string,
+    clienteId: string,
+    contratoId: string | null,
+    data: string,
+    signal: AbortSignal,
+  ) => Promise<boolean>,
   userId: string,
   clienteId: string,
   contratoId: string | null,
@@ -16,7 +22,7 @@ export function useFeriadoDaVisita(
     queryKey: feriadoVisitaQueryKeys.data(userId, clienteId, contratoId, data),
     queryFn: ({ signal }) => {
       if (!data) throw new Error("Data de destino ausente.");
-      return temFeriadoDeclarado(userId, clienteId, contratoId, data, signal);
+      return consultar(userId, clienteId, contratoId, data, signal);
     },
     enabled: data !== null,
     retry: false,
