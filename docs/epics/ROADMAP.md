@@ -31,8 +31,7 @@ alwaysApply: false
 ### E00 — Shell & Infra
 _15 concluídas no histórico · maior ID usado: E00-S44_| ID | Título | Owner | Status | Spec |
 |----|--------|-------|--------|------|
-| E00-S44 | Higiene da CI: `pnpm audit` agendado, deno check/test só nas funções afetadas, nightly com nível b do zero + suíte c | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec) |
-| E00-S39 | Testes do `apps/web` que falham só sob carga: converter os ~20 restantes (lista no PR da E00-S38) de `findBy*`/`waitFor` para `esperarElemento`/`esperarAte`; reproduzir com `taskset -c 0 vitest run <arquivos> --maxWorkers=5` (nunca com carga na VM inteira) | — (livre) | Proposta (2026-12-01) | — (chore, sem spec) |
+| E00-S39 | Testes do `apps/web` que falham só sob carga: converter os ~20 restantes (lista no PR da E00-S38) de `findBy*`/`waitFor` para `esperarElemento`/`esperarAte`; reproduzir com `taskset -c 0 vitest run <arquivos> --maxWorkers=5` (nunca com carga na VM inteira) | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec) |
 | E00-S34 | Massa fictícia e pilha Supabase local do caderno de teste de negócio do Fabrício (01/12): seed por perfil, jornadas condicionais, simulador de retorno Auvo e mapa caso → dados → perfil | Claude (worker Orca, Devinho) | Em PR draft (2026-12-01) | — (chore, sem spec; `apps/web/e2e-infra/caderno/`) |
 | E00-S33 | react-router 8.3.0 → 8.5.1: fecha GHSA-2rq8-3rm6-2w8f e GHSA-qhgm-jj2j-75wj (high) e GHSA-mjj8-rxh9-q8f5 (moderate) do `pnpm audit --prod` | Claude (Devinho) | Em PR draft (2026-12-01) | — (chore, sem spec) |
 | E00-S31 | E2E fora de produção — Supabase local, seed fictício e trava que recusa o project ref de produção (SEC-006) | Claude (Devinho) | Em PR draft (2026-11-27) | — (chore, sem spec; `apps/web/e2e-infra/README.md`) |

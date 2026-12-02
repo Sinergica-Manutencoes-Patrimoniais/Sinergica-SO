@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { esperarElemento, esperarSemErro } from "../../../test-utils/esperar";
 
 const invoke = vi.fn();
 vi.mock("../../../lib/supabase-client", () => ({
@@ -32,9 +33,11 @@ describe("AbrirOsAuvoModal — E01-S196 AC-9", () => {
     const { AbrirOsAuvoModal } = await import("./AbrirOsAuvoModal");
     const usuario = userEvent.setup();
     render(<AbrirOsAuvoModal osId="os-1" onFechar={vi.fn()} onAberta={vi.fn()} />);
-    await screen.findByText("Conferência PCM");
+    await esperarElemento(() => screen.queryByText("Conferência PCM"));
     await usuario.click(screen.getByRole("button", { name: "Confirmar abertura" }));
-    expect(await screen.findByText(/Informe o motivo/i)).toBeInTheDocument();
+    expect(
+      await esperarElemento(() => screen.queryByText(/Informe o motivo/i)),
+    ).toBeInTheDocument();
     expect(invoke).toHaveBeenCalledTimes(1); // só o preview — a confirmação não chegou a sair
   });
 
@@ -46,13 +49,13 @@ describe("AbrirOsAuvoModal — E01-S196 AC-9", () => {
     const { AbrirOsAuvoModal } = await import("./AbrirOsAuvoModal");
     const usuario = userEvent.setup();
     render(<AbrirOsAuvoModal osId="os-1" onFechar={vi.fn()} onAberta={onAberta} />);
-    await screen.findByText("Conferência PCM");
+    await esperarElemento(() => screen.queryByText("Conferência PCM"));
     await usuario.type(
       screen.getByLabelText(/Motivo da abertura manual/i),
       "Auvo fora do ar, PCM abriu manualmente pra não atrasar a visita",
     );
     await usuario.click(screen.getByRole("button", { name: "Confirmar abertura" }));
-    await waitFor(() => expect(onAberta).toHaveBeenCalled());
+    await esperarSemErro(() => expect(onAberta).toHaveBeenCalled());
     expect(invoke).toHaveBeenCalledWith(
       "pcm-auvo-open-task",
       expect.objectContaining({

@@ -2,7 +2,7 @@
 
 import { TooltipProvider } from "@sinergica/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -20,6 +20,7 @@ import {
   useKpisOperacao,
 } from "../application/operacao-queries";
 
+import { esperarElemento, esperarSemErro } from "../../../test-utils/esperar";
 import { OsKanbanView } from "../components/OsKanbanView";
 import { COLUNAS_KANBAN_PADRAO } from "../domain/kanban-colunas";
 
@@ -180,18 +181,18 @@ describe("fluidez do feed de Chamados", () => {
       return [{ id: "1", sucesso: true, erro: null }];
     });
     render(<QuadroMovel />, { wrapper: Wrapper });
-    await colunaKanban("Em execução").findByText("OS fictícia");
+    await esperarElemento(() => colunaKanban("Em execução").queryByText("OS fictícia"));
     const seletorDaOs = (coluna: string) =>
       colunaKanban(coluna).getByRole("combobox", { name: /Mover .* para outra fase/ });
     fireEvent.change(seletorDaOs("Em execução"), { target: { value: "validacao_pcm" } });
-    await waitFor(() => expect(seletorDaOs("Validação PCM")).toBeEnabled());
+    await esperarSemErro(() => expect(seletorDaOs("Validação PCM")).toBeEnabled());
     expect(colunaKanban("Validação PCM").getByText("OS fictícia")).toBeTruthy();
     expect(screen.getAllByText("OS fictícia")).toHaveLength(1);
     expect(
       mocks.listarPagina.mock.calls.filter(([filtro]) => filtro.status === "validacao_pcm"),
     ).toHaveLength(2);
     fireEvent.change(seletorDaOs("Validação PCM"), { target: { value: "em_execucao" } });
-    await waitFor(() => expect(seletorDaOs("Em execução")).toBeEnabled());
+    await esperarSemErro(() => expect(seletorDaOs("Em execução")).toBeEnabled());
     expect(colunaKanban("Em execução").getByText("OS fictícia")).toBeTruthy();
     expect(colunaKanban("Validação PCM").queryByText("OS fictícia")).toBeNull();
     expect(colunaKanban("Demanda").getByText("Chamado fictício")).toBeTruthy();
@@ -217,8 +218,8 @@ describe("fluidez do feed de Chamados", () => {
       });
     });
     const view = render(<FeedPorCliente clienteId="a" kanban={kanban} />, { wrapper: Wrapper });
-    await screen.findByText("OS de A");
-    await screen.findByText("Total 11");
+    await esperarElemento(() => screen.queryByText("OS de A"));
+    await esperarElemento(() => screen.queryByText("Total 11"));
     expect(screen.getByRole("button", { name: "Mais" })).toBeTruthy();
     view.rerender(<FeedPorCliente clienteId="b" kanban={kanban} />);
     expect(screen.queryByText("OS de A")).toBeNull();
@@ -230,9 +231,9 @@ describe("fluidez do feed de Chamados", () => {
         proximoCursor: { ordem: "recentes", createdAt: "2026-08-10T12:00:00Z", id: "2" },
       }),
     );
-    await screen.findByText("OS de B");
+    await esperarElemento(() => screen.queryByText("OS de B"));
     fireEvent.click(screen.getByRole("button", { name: "Mais" }));
-    await screen.findByText("Segunda de B");
+    await esperarElemento(() => screen.queryByText("Segunda de B"));
     expect(mocks.listarPagina).toHaveBeenLastCalledWith(
       expect.objectContaining({ clienteId: "b", cursor: expect.objectContaining({ id: "2" }) }),
       expect.any(AbortSignal),
@@ -257,14 +258,14 @@ describe("fluidez do feed de Chamados", () => {
       return Promise.resolve(pagina(item("1", "Anterior")));
     });
     const view = render(<Feed busca="antiga" />, { wrapper: Wrapper });
-    await screen.findByText("Anterior");
+    await esperarElemento(() => screen.queryByText("Anterior"));
 
     view.rerender(<Feed busca="nova" />);
     expect(screen.getByText("Anterior")).toBeInTheDocument();
     expect(screen.getByText("atualizando")).toBeInTheDocument();
 
     await act(async () => resolverNova?.(pagina(item("2", "Nova"))));
-    await screen.findByText("Nova");
+    await esperarElemento(() => screen.queryByText("Nova"));
   });
 
   it("cancela a busca anterior e somente a última vence", async () => {
@@ -283,9 +284,9 @@ describe("fluidez do feed de Chamados", () => {
     const view = render(<Feed busca="primeira" />, { wrapper: Wrapper });
     view.rerender(<Feed busca="ultima" />);
 
-    await waitFor(() => expect(abortadas).toContain("primeira"));
+    await esperarSemErro(() => expect(abortadas).toContain("primeira"));
     await act(async () => resolvers.get("ultima")?.(pagina(item("2", "Resultado novo"))));
-    await screen.findByText("Resultado novo");
+    await esperarElemento(() => screen.queryByText("Resultado novo"));
     await act(async () => resolvers.get("primeira")?.(pagina(item("1", "Resultado antigo"))));
     expect(screen.queryByText("Resultado antigo")).not.toBeInTheDocument();
   });
@@ -303,7 +304,7 @@ describe("fluidez do feed de Chamados", () => {
     expect(mocks.obterDetalhe).not.toHaveBeenCalled();
 
     view.rerender(<Detalhe id="1" />);
-    await screen.findByText("Detalhe lazy");
+    await esperarElemento(() => screen.queryByText("Detalhe lazy"));
     expect(mocks.obterDetalhe).toHaveBeenCalledTimes(1);
   });
 
@@ -326,13 +327,13 @@ describe("fluidez do feed de Chamados", () => {
       </QueryClientProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "alterar" }));
-    await waitFor(() => {
+    await esperarSemErro(() => {
       const data = client.getQueryData<{ pages: PaginaOperacao[] }>(key);
       expect(data?.pages[0]?.itens[0]?.status).toBe("planejamento");
     });
 
     await act(async () => rejeitar?.(new Error("falhou")));
-    await waitFor(() => {
+    await esperarSemErro(() => {
       const data = client.getQueryData<{ pages: PaginaOperacao[] }>(key);
       expect(data?.pages[0]?.itens[0]?.status).toBe("solicitacao");
     });
@@ -358,7 +359,7 @@ describe("fluidez do feed de Chamados", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "alterar" }));
 
-    await waitFor(() => {
+    await esperarSemErro(() => {
       const data = client.getQueryData<{ pages: PaginaOperacao[] }>(key);
       expect(data?.pages[0]?.itens.map((registro) => registro.status)).toEqual([
         "planejamento",

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../auth/infrastructure/supabase-auth-adapter", () => ({
@@ -32,6 +32,7 @@ vi.mock("../../infrastructure/supabase-capacidades-sso-adapter", () => ({
 vi.mock("../../infrastructure/supabase-estrutura-tecnica-adapter", () => ({
   supabaseEstruturaTecnicaAdapter: gateway,
 }));
+import { esperarElemento, esperarSemErro } from "../../../../test-utils/esperar";
 import { GruposQuantitativos } from "./GruposQuantitativos";
 
 function recibo(comando: {
@@ -102,7 +103,9 @@ describe("consulta de Grupos Quantitativos", () => {
       },
     ]);
     montar();
-    expect(await screen.findByText("Sistema: Iluminação do salão")).toBeTruthy();
+    expect(
+      await esperarElemento(() => screen.queryByText("Sistema: Iluminação do salão")),
+    ).toBeTruthy();
     expect(screen.getByText("Categoria: Iluminação")).toBeTruthy();
     expect(screen.getByText("Potência: 12 W")).toBeTruthy();
     expect(gateway.salvarGrupo).not.toHaveBeenCalled();
@@ -125,15 +128,19 @@ describe("consulta de Grupos Quantitativos", () => {
         <GruposQuantitativos userId="usuario" clienteId="cliente-a" locais={[]} />
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole("button", { name: "Editar Luminárias" })).toBeTruthy();
+    expect(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Editar Luminárias" })),
+    ).toBeTruthy();
     await client.invalidateQueries({
       queryKey: ["estrutura-tecnica", "usuario", "cliente-a", "grupos"],
     });
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(await esperarElemento(() => screen.queryByRole("alert"))).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Editar Luminárias" })).toBeNull();
     expect(screen.queryByText(/Luminárias — 20 unidades/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
-    expect(await screen.findByRole("button", { name: "Editar Luminárias" })).toBeTruthy();
+    expect(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Editar Luminárias" })),
+    ).toBeTruthy();
   });
   it("preserva formulário e rascunho durante revalidação e bloqueia o salvamento", async () => {
     gateway.autorizarAcao.mockResolvedValue(true);
@@ -161,7 +168,9 @@ describe("consulta de Grupos Quantitativos", () => {
         <GruposQuantitativos userId="usuario" clienteId="cliente-a" locais={[]} />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Editar Luminárias" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Editar Luminárias" })),
+    );
     fireEvent.change(screen.getByLabelText("Nome do grupo"), {
       target: { value: "Rascunho não salvo" },
     });
@@ -170,7 +179,7 @@ describe("consulta de Grupos Quantitativos", () => {
         queryKey: ["estrutura-tecnica", "usuario", "cliente-a", "grupos"],
       });
     });
-    await waitFor(() =>
+    await esperarSemErro(() =>
       expect(screen.getByLabelText("Nome do grupo")).toHaveValue("Rascunho não salvo"),
     );
     expect(screen.getByRole("button", { name: "Salvar grupo" })).toBeDisabled();
@@ -179,7 +188,9 @@ describe("consulta de Grupos Quantitativos", () => {
       concluir([grupo]);
       await revalidacao;
     });
-    expect(await screen.findByDisplayValue("Rascunho não salvo")).toBeTruthy();
+    expect(
+      await esperarElemento(() => screen.queryByDisplayValue("Rascunho não salvo")),
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Salvar grupo" })).toBeEnabled();
   });
   it("impede iniciar edição com dados antigos durante atualização da lista", async () => {
@@ -207,17 +218,19 @@ describe("consulta de Grupos Quantitativos", () => {
         <GruposQuantitativos userId="usuario" clienteId="cliente-a" locais={[]} />
       </QueryClientProvider>,
     );
-    await screen.findByRole("button", { name: "Editar Luminárias" });
+    await esperarElemento(() => screen.queryByRole("button", { name: "Editar Luminárias" }));
     void client.invalidateQueries({
       queryKey: ["estrutura-tecnica", "usuario", "cliente-a", "grupos"],
     });
-    await waitFor(() => expect(gateway.listarGrupos).toHaveBeenCalledTimes(2));
-    await waitFor(() =>
+    await esperarSemErro(() => expect(gateway.listarGrupos).toHaveBeenCalledTimes(2));
+    await esperarSemErro(() =>
       expect(screen.queryByRole("button", { name: "Editar Luminárias" })).toBeNull(),
     );
     expect(screen.queryByText(/Luminárias — 20 unidades/)).toBeNull();
     concluir([{ ...grupo, quantidade: 21, revisao: 2 }]);
-    expect(await screen.findByText(/Luminárias — 21 unidades/)).toBeTruthy();
+    expect(
+      await esperarElemento(() => screen.queryByText(/Luminárias — 21 unidades/)),
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Editar Luminárias" })).toBeTruthy();
   });
   it("exibe grupo autorizado com Local e quantidade", async () => {
@@ -231,14 +244,18 @@ describe("consulta de Grupos Quantitativos", () => {
       },
     ]);
     montar();
-    expect(await screen.findByText(/Luminárias — 20 unidades · Salão/)).toBeTruthy();
+    expect(
+      await esperarElemento(() => screen.queryByText(/Luminárias — 20 unidades · Salão/)),
+    ).toBeTruthy();
     expect(gateway.listarGrupos).toHaveBeenCalledWith("cliente-a", 0, 50, expect.any(AbortSignal));
   });
   it("não consulta grupos quando acesso é negado", async () => {
     gateway.autorizarAcao.mockResolvedValue(false);
     montar();
-    await waitFor(() => expect(gateway.autorizarAcao).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByText("Verificando acesso aos grupos…")).toBeNull());
+    await esperarSemErro(() => expect(gateway.autorizarAcao).toHaveBeenCalledTimes(2));
+    await esperarSemErro(() =>
+      expect(screen.queryByText("Verificando acesso aos grupos…")).toBeNull(),
+    );
     expect(gateway.listarGrupos).not.toHaveBeenCalled();
   });
   it("isola consultas de dois Clientes na mesma sessão", async () => {
@@ -258,16 +275,20 @@ describe("consulta de Grupos Quantitativos", () => {
         />
       </QueryClientProvider>,
     );
-    expect(await screen.findByText(/Luminárias — 20 unidades/)).toBeTruthy();
+    expect(
+      await esperarElemento(() => screen.queryByText(/Luminárias — 20 unidades/)),
+    ).toBeTruthy();
     tela.rerender(
       <QueryClientProvider client={client}>
         <GruposQuantitativos userId="usuario" clienteId="cliente-b" locais={[]} />
       </QueryClientProvider>,
     );
-    await waitFor(() =>
+    await esperarSemErro(() =>
       expect(gateway.autorizarAcao).toHaveBeenCalledWith("cadastro.ler", "cliente-b"),
     );
-    await waitFor(() => expect(screen.queryByText("Verificando acesso aos grupos…")).toBeNull());
+    await esperarSemErro(() =>
+      expect(screen.queryByText("Verificando acesso aos grupos…")).toBeNull(),
+    );
     expect(screen.queryByText(/Luminárias — 20 unidades/)).toBeNull();
     expect(gateway.listarGrupos).not.toHaveBeenCalledWith(
       "cliente-b",
@@ -285,7 +306,9 @@ describe("consulta de Grupos Quantitativos", () => {
         <GruposQuantitativos userId="usuario-a" clienteId="cliente-a" locais={[]} />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Novo grupo" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Novo grupo" })),
+    );
     fireEvent.change(screen.getByLabelText("Nome do grupo"), {
       target: { value: "Dados do usuário A" },
     });
@@ -294,7 +317,7 @@ describe("consulta de Grupos Quantitativos", () => {
         <GruposQuantitativos userId="usuario-b" clienteId="cliente-a" locais={[]} />
       </QueryClientProvider>,
     );
-    await screen.findByRole("button", { name: "Novo grupo" });
+    await esperarElemento(() => screen.queryByRole("button", { name: "Novo grupo" }));
     expect(screen.queryByDisplayValue("Dados do usuário A")).toBeNull();
     expect(screen.queryByLabelText("Nome do grupo")).toBeNull();
   });
@@ -302,7 +325,9 @@ describe("consulta de Grupos Quantitativos", () => {
     gateway.autorizarAcao.mockImplementation(async (acao: string) => acao === "cadastro.gerir");
     gateway.listarGrupos.mockResolvedValue([]);
     montar();
-    fireEvent.click(await screen.findByRole("button", { name: "Novo grupo" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Novo grupo" })),
+    );
     expect(screen.getByLabelText("Nome do grupo")).toBeTruthy();
     expect(screen.getByLabelText("Quantidade")).toBeTruthy();
   });
@@ -313,7 +338,9 @@ describe("consulta de Grupos Quantitativos", () => {
       .mockRejectedValueOnce(new Error("conexão interrompida"))
       .mockImplementationOnce(async (comando) => recibo(comando));
     const tela = montar();
-    fireEvent.click(await screen.findByRole("button", { name: "Novo grupo" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Novo grupo" })),
+    );
     fireEvent.change(screen.getByLabelText("Nome do grupo"), { target: { value: "Luminárias" } });
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Local"), {
@@ -323,11 +350,15 @@ describe("consulta de Grupos Quantitativos", () => {
       target: { value: "17610000-0000-4000-8000-000000000041" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar grupo" }));
-    await screen.findByRole("alert");
+    await esperarElemento(() => screen.queryByRole("alert"));
     tela.unmount();
     montar();
-    fireEvent.click(await screen.findByRole("button", { name: "Tentar salvar novamente" }));
-    await waitFor(() => expect(gateway.salvarGrupo).toHaveBeenCalledTimes(2));
+    fireEvent.click(
+      await esperarElemento(() =>
+        screen.queryByRole("button", { name: "Tentar salvar novamente" }),
+      ),
+    );
+    await esperarSemErro(() => expect(gateway.salvarGrupo).toHaveBeenCalledTimes(2));
     expect(gateway.salvarGrupo.mock.calls[0]?.[0]).toEqual(gateway.salvarGrupo.mock.calls[1]?.[0]);
   });
   it.each(["recibo divergente", "sessão alterada"])("preserva pedido após %s", async (cenario) => {
@@ -341,7 +372,9 @@ describe("consulta de Grupos Quantitativos", () => {
         : recibo(comando);
     });
     montar();
-    fireEvent.click(await screen.findByRole("button", { name: "Novo grupo" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Novo grupo" })),
+    );
     fireEvent.change(screen.getByLabelText("Nome do grupo"), { target: { value: "Luminárias" } });
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Local"), {
@@ -351,7 +384,7 @@ describe("consulta de Grupos Quantitativos", () => {
       target: { value: "17610000-0000-4000-8000-000000000041" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar grupo" }));
-    await screen.findByRole("alert");
+    await esperarElemento(() => screen.queryByRole("alert"));
     expect(sessionStorage.getItem("sso-grupo-pendente:usuario:cliente-a")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Tentar salvar novamente" })).toBeTruthy();
   });
@@ -359,7 +392,9 @@ describe("consulta de Grupos Quantitativos", () => {
     gateway.autorizarAcao.mockResolvedValue(true);
     gateway.listarGrupos.mockResolvedValue([]);
     montar("cliente-validacao");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo grupo" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Novo grupo" })),
+    );
     fireEvent.change(screen.getByLabelText("Nome do grupo"), { target: { value: "   " } });
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Local"), {
@@ -369,7 +404,7 @@ describe("consulta de Grupos Quantitativos", () => {
       target: { value: "17610000-0000-4000-8000-000000000041" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar grupo" }));
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(await esperarElemento(() => screen.queryByRole("alert"))).toBeTruthy();
     expect(screen.getByLabelText("Nome do grupo")).toBeTruthy();
     expect(gateway.salvarGrupo).not.toHaveBeenCalled();
     expect(sessionStorage.getItem("sso-grupo-pendente:usuario:cliente-validacao")).toBeNull();
@@ -393,10 +428,12 @@ describe("consulta de Grupos Quantitativos", () => {
     ]);
     gateway.salvarGrupo.mockImplementation(async (comando) => recibo(comando));
     montar();
-    fireEvent.click(await screen.findByRole("button", { name: "Editar Luminárias" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Editar Luminárias" })),
+    );
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "21" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar grupo" }));
-    await waitFor(() =>
+    await esperarSemErro(() =>
       expect(gateway.salvarGrupo).toHaveBeenCalledWith(
         expect.objectContaining({
           grupoId,
@@ -438,20 +475,24 @@ describe("consulta de Grupos Quantitativos", () => {
         />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Editar Luminárias" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Editar Luminárias" })),
+    );
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "22" } });
     void client.invalidateQueries({
       queryKey: ["estrutura-tecnica", "usuario", "cliente-a", "grupos"],
     });
-    await waitFor(() => expect(gateway.listarGrupos).toHaveBeenCalledTimes(2));
-    await screen.findByText("Atualizando grupos…");
+    await esperarSemErro(() => expect(gateway.listarGrupos).toHaveBeenCalledTimes(2));
+    await esperarElemento(() => screen.queryByText("Atualizando grupos…"));
     expect(
       (screen.getByRole("button", { name: "Salvar grupo" }) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect((screen.getByLabelText("Quantidade") as HTMLInputElement).value).toBe("22");
     expect(gateway.salvarGrupo).not.toHaveBeenCalled();
     concluir([{ ...grupo, quantidade: 21, revisao: 2 }]);
-    expect(await screen.findByText(/Luminárias — 21 unidades/)).toBeTruthy();
+    expect(
+      await esperarElemento(() => screen.queryByText(/Luminárias — 21 unidades/)),
+    ).toBeTruthy();
     expect((screen.getByLabelText("Quantidade") as HTMLInputElement).value).toBe("22");
     expect(
       (screen.getByRole("button", { name: "Salvar grupo" }) as HTMLButtonElement).disabled,
@@ -486,19 +527,23 @@ describe("consulta de Grupos Quantitativos", () => {
         <GruposQuantitativos userId="usuario" clienteId="cliente-a" locais={[]} />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Editar Luminárias" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Editar Luminárias" })),
+    );
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "22" } });
     await client.invalidateQueries({
       queryKey: ["estrutura-tecnica", "usuario", "cliente-a", "grupos"],
     });
-    const tentar = await screen.findByRole("button", { name: "Tentar novamente" });
+    const tentar = await esperarElemento(() =>
+      screen.queryByRole("button", { name: "Tentar novamente" }),
+    );
     expect(
       (screen.getByRole("button", { name: "Salvar grupo" }) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect((screen.getByLabelText("Quantidade") as HTMLInputElement).value).toBe("22");
     expect(gateway.salvarGrupo).not.toHaveBeenCalled();
     fireEvent.click(tentar);
-    await waitFor(() =>
+    await esperarSemErro(() =>
       expect(
         (screen.getByRole("button", { name: "Salvar grupo" }) as HTMLButtonElement).disabled,
       ).toBe(false),
@@ -511,7 +556,9 @@ describe("consulta de Grupos Quantitativos", () => {
     gateway.listarGrupos.mockResolvedValue([]);
     gateway.salvarGrupo.mockRejectedValue({ code: "40001", message: "revisao_obsoleta" });
     montar("cliente-conflito");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo grupo" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Novo grupo" })),
+    );
     fireEvent.change(screen.getByLabelText("Nome do grupo"), { target: { value: "Luminárias" } });
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Local"), {
@@ -521,7 +568,9 @@ describe("consulta de Grupos Quantitativos", () => {
       target: { value: "17610000-0000-4000-8000-000000000041" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar grupo" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/não foi possível confirmar/i);
+    expect((await esperarElemento(() => screen.queryByRole("alert"))).textContent).toMatch(
+      /não foi possível confirmar/i,
+    );
     expect(sessionStorage.getItem("sso-grupo-pendente:usuario:cliente-conflito")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Tentar salvar novamente" })).toBeTruthy();
   });
@@ -530,7 +579,9 @@ describe("consulta de Grupos Quantitativos", () => {
     gateway.listarGrupos.mockResolvedValue([]);
     gateway.salvarGrupo.mockImplementation(async (comando) => recibo(comando));
     montar("cliente-caracteristicas");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo grupo" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Novo grupo" })),
+    );
     fireEvent.change(screen.getByLabelText("Nome do grupo"), { target: { value: "Luminárias" } });
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Local"), {
@@ -550,7 +601,7 @@ describe("consulta de Grupos Quantitativos", () => {
       target: { value: "12 W" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar grupo" }));
-    await waitFor(() =>
+    await esperarSemErro(() =>
       expect(gateway.salvarGrupo).toHaveBeenCalledWith(
         expect.objectContaining({
           sistemaId: "17610000-0000-4000-8000-000000000051",
@@ -580,8 +631,12 @@ describe("consulta de Grupos Quantitativos", () => {
       },
     ]);
     montar();
-    fireEvent.click(await screen.findByRole("button", { name: "Histórico de Luminárias" }));
-    expect(await screen.findByText(/Quantidade: 20 para 21/)).toBeTruthy();
+    fireEvent.click(
+      await esperarElemento(() =>
+        screen.queryByRole("button", { name: "Histórico de Luminárias" }),
+      ),
+    );
+    expect(await esperarElemento(() => screen.queryByText(/Quantidade: 20 para 21/))).toBeTruthy();
     expect(gateway.listarHistorico).toHaveBeenCalledWith(
       "grupo",
       "grupo",
@@ -629,19 +684,25 @@ describe("consulta de Grupos Quantitativos", () => {
       ]);
     gateway.salvarGrupo.mockImplementation(async (comando) => recibo(comando));
     montar();
-    fireEvent.click(await screen.findByRole("button", { name: "Histórico de Luminárias" }));
-    expect(await screen.findByText(/Quantidade: 19 para 20/)).toBeTruthy();
+    fireEvent.click(
+      await esperarElemento(() =>
+        screen.queryByRole("button", { name: "Histórico de Luminárias" }),
+      ),
+    );
+    expect(await esperarElemento(() => screen.queryByText(/Quantidade: 19 para 20/))).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Editar Luminárias" }));
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "21" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar grupo" }));
-    expect(await screen.findByText(/Quantidade: 20 para 21/)).toBeTruthy();
+    expect(await esperarElemento(() => screen.queryByText(/Quantidade: 20 para 21/))).toBeTruthy();
   });
   it("permite corrigir dados após rejeição definitiva do servidor", async () => {
     gateway.autorizarAcao.mockResolvedValue(true);
     gateway.listarGrupos.mockResolvedValue([]);
     gateway.salvarGrupo.mockRejectedValue({ code: "22023", message: "categoria_indisponivel" });
     montar("cliente-rejeicao");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo grupo" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Novo grupo" })),
+    );
     fireEvent.change(screen.getByLabelText("Nome do grupo"), { target: { value: "Luminárias" } });
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Local"), {
@@ -651,7 +712,9 @@ describe("consulta de Grupos Quantitativos", () => {
       target: { value: "17610000-0000-4000-8000-000000000041" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar grupo" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/corrija/i);
+    expect((await esperarElemento(() => screen.queryByRole("alert"))).textContent).toMatch(
+      /corrija/i,
+    );
     expect((screen.getByLabelText("Nome do grupo") as HTMLInputElement).value).toBe("Luminárias");
     expect(sessionStorage.getItem("sso-grupo-pendente:usuario:cliente-rejeicao")).toBeNull();
   });
@@ -660,7 +723,9 @@ describe("consulta de Grupos Quantitativos", () => {
     gateway.autorizarAcao.mockResolvedValue(true);
     gateway.listarGrupos.mockResolvedValue([]);
     montar("cliente-corrompido");
-    expect((await screen.findByRole("alert")).textContent).toMatch(/recuperar/i);
+    expect((await esperarElemento(() => screen.queryByRole("alert"))).textContent).toMatch(
+      /recuperar/i,
+    );
     expect(screen.queryByRole("button", { name: "Novo grupo" })).toBeNull();
     expect(gateway.salvarGrupo).not.toHaveBeenCalled();
   });
@@ -668,7 +733,9 @@ describe("consulta de Grupos Quantitativos", () => {
     gateway.autorizarAcao.mockResolvedValue(true);
     gateway.listarGrupos.mockResolvedValue([]);
     montar("cliente-concorrente");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo grupo" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Novo grupo" })),
+    );
     fireEvent.change(screen.getByLabelText("Nome do grupo"), { target: { value: "Luminárias" } });
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Local"), {
@@ -680,7 +747,7 @@ describe("consulta de Grupos Quantitativos", () => {
     const chave = "sso-grupo-pendente:usuario:cliente-concorrente";
     sessionStorage.setItem(chave, "operação anterior");
     fireEvent.click(screen.getByRole("button", { name: "Salvar grupo" }));
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(await esperarElemento(() => screen.queryByRole("alert"))).toBeTruthy();
     expect(sessionStorage.getItem(chave)).toBe("operação anterior");
     expect(gateway.salvarGrupo).not.toHaveBeenCalled();
   });
@@ -694,7 +761,9 @@ describe("consulta de Grupos Quantitativos", () => {
       }),
     );
     montar("cliente-envio-rapido");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo grupo" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Novo grupo" })),
+    );
     fireEvent.change(screen.getByLabelText("Nome do grupo"), { target: { value: "Luminárias" } });
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Local"), {
@@ -709,7 +778,7 @@ describe("consulta de Grupos Quantitativos", () => {
       fireEvent.submit(formulario);
       fireEvent.submit(formulario);
     });
-    await waitFor(() => expect(gateway.salvarGrupo).toHaveBeenCalledTimes(1));
+    await esperarSemErro(() => expect(gateway.salvarGrupo).toHaveBeenCalledTimes(1));
     const comando = gateway.salvarGrupo.mock.calls[0]?.[0];
     if (!comando) throw new Error("Comando não enviado.");
     await act(async () => concluir(recibo(comando)));
@@ -725,7 +794,9 @@ describe("consulta de Grupos Quantitativos", () => {
       }),
     );
     montar("cliente-resposta");
-    fireEvent.click(await screen.findByRole("button", { name: "Novo grupo" }));
+    fireEvent.click(
+      await esperarElemento(() => screen.queryByRole("button", { name: "Novo grupo" })),
+    );
     fireEvent.change(screen.getByLabelText("Nome do grupo"), { target: { value: "Luminárias" } });
     fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Local"), {
@@ -735,11 +806,11 @@ describe("consulta de Grupos Quantitativos", () => {
       target: { value: "17610000-0000-4000-8000-000000000041" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar grupo" }));
-    await waitFor(() => expect(gateway.salvarGrupo).toHaveBeenCalledTimes(1));
+    await esperarSemErro(() => expect(gateway.salvarGrupo).toHaveBeenCalledTimes(1));
     const chave = "sso-grupo-pendente:usuario:cliente-resposta";
     sessionStorage.setItem(chave, "outra operação");
     concluir({});
-    await screen.findByRole("alert");
+    await esperarElemento(() => screen.queryByRole("alert"));
     expect(sessionStorage.getItem(chave)).toBe("outra operação");
   });
 });

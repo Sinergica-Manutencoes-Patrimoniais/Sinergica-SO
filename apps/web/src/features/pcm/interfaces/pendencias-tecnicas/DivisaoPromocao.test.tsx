@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 const externo = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("../../../../lib/supabase-client", () => ({
@@ -9,6 +9,7 @@ vi.mock("../../../../lib/supabase-client", () => ({
     auth: { getUser: async () => ({ data: { user: { id: "usuario" } }, error: null }) },
   },
 }));
+import { esperarElemento, esperarSemErro } from "../../../../test-utils/esperar";
 import { DividirComposicao } from "./DividirComposicao";
 import { PromoverComposicao } from "./PromoverComposicao";
 
@@ -84,7 +85,9 @@ afterEach(() => {
 it("não divide o escopo inteiro", async () => {
   lista();
   render(dividir(q()));
-  fireEvent.click(await screen.findByRole("checkbox", { name: /pergunta p1/i }));
+  fireEvent.click(
+    await esperarElemento(() => screen.queryByRole("checkbox", { name: /pergunta p1/i })),
+  );
   fireEvent.click(screen.getByRole("checkbox", { name: /pergunta p2/i }));
   fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "Separar" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /confirmo a divisão/i }));
@@ -97,14 +100,18 @@ it("não divide o escopo inteiro", async () => {
 it("reenvia divisão incerta com Cliente, revisão e seleção originais", async () => {
   lista();
   render(dividir(q()));
-  fireEvent.click(await screen.findByRole("checkbox", { name: /pergunta p1/i }));
+  fireEvent.click(
+    await esperarElemento(() => screen.queryByRole("checkbox", { name: /pergunta p1/i })),
+  );
   fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "Separar" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /confirmo a divisão/i }));
   fireEvent.click(screen.getByRole("button", { name: "Separar seleção" }));
-  const retry = await screen.findByRole("button", { name: "Repetir tentativa de divisão" });
-  await waitFor(() => expect(retry).toBeEnabled());
+  const retry = await esperarElemento(() =>
+    screen.queryByRole("button", { name: "Repetir tentativa de divisão" }),
+  );
+  await esperarSemErro(() => expect(retry).toBeEnabled());
   fireEvent.click(retry);
-  await waitFor(() =>
+  await esperarSemErro(() =>
     expect(
       externo.rpc.mock.calls.filter(([nome]) => nome === "sso_dividir_composicao_backlog"),
     ).toHaveLength(2),
@@ -127,10 +134,12 @@ it("reenvia promoção integral incerta sem trocar Cliente ou revisão", async (
   fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Corrigir" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /confirmo promoção integral/i }));
   fireEvent.click(screen.getByRole("button", { name: "Criar Chamado" }));
-  const retry = await screen.findByRole("button", { name: "Repetir tentativa de promoção" });
-  await waitFor(() => expect(retry).toBeEnabled());
+  const retry = await esperarElemento(() =>
+    screen.queryByRole("button", { name: "Repetir tentativa de promoção" }),
+  );
+  await esperarSemErro(() => expect(retry).toBeEnabled());
   fireEvent.click(retry);
-  await waitFor(() =>
+  await esperarSemErro(() =>
     expect(
       externo.rpc.mock.calls.filter(([nome]) => nome === "sso_liberar_escopo_backlog"),
     ).toHaveLength(2),
@@ -152,7 +161,9 @@ it("não recupera pedido de outro Cliente ao remontar a promoção", async () =>
   fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Corrigir" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /confirmo promoção integral/i }));
   fireEvent.click(screen.getByRole("button", { name: "Criar Chamado" }));
-  await screen.findByRole("button", { name: "Repetir tentativa de promoção" });
+  await esperarElemento(() =>
+    screen.queryByRole("button", { name: "Repetir tentativa de promoção" }),
+  );
   tela.unmount();
   render(promover(q(), outro));
   expect(screen.queryByRole("button", { name: "Repetir tentativa de promoção" })).toBeNull();
