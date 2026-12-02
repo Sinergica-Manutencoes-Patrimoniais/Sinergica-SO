@@ -8,16 +8,19 @@
 --    qualificando a referência com alias — NÃO `#variable_conflict use_column` em massa: em
 --    sso_listar_destinos_chamado_campo a intenção era a VARIÁVEL `origem` (o Chamado de origem),
 --    não a coluna `pcm.chamados.origem`; ela passa a se chamar v_origem.
---    As 13 RPCs do relatório + as 3 internas de que dependem (sso_listar_fotos_cadastrais_grupo_v2
---    → sso_listar_fotos_cadastrais_grupo; sso_documentos_levantamento_autorizados →
---    sso_listar_documentos_levantamento; sso_listar_fotos_staging_grupo_mediado →
---    sso_listar_fotos_staging_grupo). Corpo idêntico ao vigente (pg_get_functiondef da main)
---    salvo a qualificação; `create or replace` preserva dono e ACL.
+--    14 funções redefinidas: 11 das 13 RPCs do relatório + 3 internas de que elas dependem
+--    (sso_listar_fotos_cadastrais_grupo, sso_listar_documentos_levantamento,
+--    sso_listar_fotos_staging_grupo). As outras 2 do relatório só repassam e não são redefinidas:
+--    sso_listar_fotos_cadastrais_grupo_v2 (`sql`, lê a interna) e
+--    sso_documentos_levantamento_autorizados (plpgsql sem referência ambígua própria). Corpo
+--    idêntico ao vigente (pg_get_functiondef da main) salvo a qualificação; `create or replace`
+--    preserva dono e ACL.
 --
 -- B) 42501 "permission denied for function": 5 RPCs chamadas por telas vivas sem `execute` para
 --    authenticated + sso_saidas_para_conferencia (segundo passo da mesma tela ConferirEstornos,
---    mesmo defeito). Todas checam a capacidade no próprio corpo (config.sso_autorizar_acao) antes
---    de ler; anon/public seguem revogados. pgTAP positivo e negativo em
+--    mesmo defeito) = 6 GRANTs. Todas checam a capacidade no próprio corpo
+--    (config.sso_autorizar_acao) antes de ler; anon/public seguem revogados. Substitui em parte os
+--    ADRs 0218, 0232, 1050, 0147 e 0181 (ver ADR-1712). pgTAP positivo e negativo em
 --    supabase/tests/E00-S45_rpcs_ambiguas_e_grants.test.sql.
 --
 -- Gate da classe: scripts/check-rpcs-sso.mjs (plpgsql_check 42702 + `.rpc()` do front sem

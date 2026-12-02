@@ -1,5 +1,7 @@
 -- E00-S45 — defeitos A (42702 em execução) e B (sem GRANT) do caderno do Fabrício, migration 1928.
 --
+-- Cobre as 13 RPCs do relatório (A) + as 6 do GRANT (B) = 19 chamadas com massa.
+--
 -- O erro de ambiguidade só existe em EXECUÇÃO: a função é criada sem erro e só falha quando o
 -- comando ambíguo roda. Por isso cada RPC é CHAMADA aqui com dados reais até a linha que devolve
 -- resultado (gates abertos dentro desta transação) e o resultado é conferido; a contraprova é o
@@ -200,15 +202,16 @@ select throws_ok($$ select * from pcm.sso_consultar_rateio_despesa('45000000-000
 select throws_ok($$ select * from financeiro.sso_estornos_para_conferencia('45000000-0000-0000-0000-00000000000a',null) $$,'42501','cliente_nao_encontrado_ou_sem_acesso','B: sso_estornos_para_conferencia recusa sem concessão');
 select throws_ok($$ select * from financeiro.sso_saidas_para_conferencia('45000000-0000-0000-0000-000000000822',null) $$,'42501','estorno_nao_encontrado_ou_sem_acesso','B: sso_saidas_para_conferencia recusa sem concessão');
 
--- anon não chega nem à função
+-- anon não chega nem à função: falta de GRANT ("permission denied for function"), não a recusa interna
 reset role;
 set local role anon;
-select throws_ok($$ select pcm.sso_contexto_vinculo_backlog('45000000-0000-0000-0000-000000000201') $$,'42501',null,'B: anon não executa sso_contexto_vinculo_backlog');
-select throws_ok($$ select * from financeiro.sso_estornos_para_conferencia('45000000-0000-0000-0000-00000000000a',null) $$,'42501',null,'B: anon não executa sso_estornos_para_conferencia');
-select throws_ok($$ select * from pcm.sso_historico_codigo_grupo('45000000-0000-0000-0000-00000000000a','45000000-0000-0000-0000-000000000701',null,null,10) $$,'42501',null,'A: anon não executa sso_historico_codigo_grupo');
+select throws_like($$ select pcm.sso_contexto_vinculo_backlog('45000000-0000-0000-0000-000000000201') $$,'%permission denied for function%','B: anon não executa sso_contexto_vinculo_backlog');
+select throws_like($$ select * from financeiro.sso_estornos_para_conferencia('45000000-0000-0000-0000-00000000000a',null) $$,'%permission denied for function%','B: anon não executa sso_estornos_para_conferencia');
+select throws_like($$ select * from pcm.sso_historico_codigo_grupo('45000000-0000-0000-0000-00000000000a','45000000-0000-0000-0000-000000000701',null,null,10) $$,'%permission denied for function%','A: anon não executa sso_historico_codigo_grupo');
 reset role;
 
--- nenhuma das 16 funções plpgsql corrigidas tem referência ambígua (o que o gate de CI também cobre)
+-- nenhuma referência ambígua nas 15 funções plpgsql envolvidas: as 14 redefinidas pela 1928 + o wrapper
+-- plpgsql sso_documentos_levantamento_autorizados (o _v2 é `sql` e não passa pelo plpgsql_check)
 create extension if not exists plpgsql_check;
 select is((select count(*)::int from pg_proc p cross join lateral plpgsql_check_function_tb(p.oid, fatal_errors=>false) c
   where p.oid in ('pcm.sso_historico_resolucao_ativo(uuid,text,uuid,timestamptz,uuid,integer)'::regprocedure,'pcm.sso_listar_evidencias_resolucao(uuid,integer,uuid,integer)'::regprocedure,

@@ -222,7 +222,9 @@ jobs:
         # pgTAP pelo mesmo motivo do passo acima (o `supabase test db` derruba a instância).
         env:
           SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:55322/postgres
+        # A baseline do PR tem de ser subconjunto da baseline da main (só encolhe): busca a main.
         run: |
+          git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
           node --test scripts/check-rpcs-sso.test.mjs
           node scripts/check-rpcs-sso.mjs
       - name: pgTAP — suíte SQL versionada

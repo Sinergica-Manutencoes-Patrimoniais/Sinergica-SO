@@ -31,13 +31,20 @@ const SCHEMAS = ["pcm", "comercial", "financeiro", "config", "atendimento", "mar
 
 // ───────────────────────────── funções puras (testadas) ─────────────────────────────
 
-/** Nomes literais passados a `.rpc(` — inclusive os dois lados de um ternário. */
+/**
+ * Nomes literais passados a `.rpc(` — inclusive os dois lados de um ternário. Com
+ * `.schema("pcm")` literal logo antes, o nome sai qualificado (`pcm.sso_x`) e é conferido só
+ * naquele schema; sem schema literal (`.rpc("x")` direto ou `.schema(variavel)`), sai sem schema
+ * e basta existir executável em algum schema da aplicação.
+ */
 export function rpcsDoFonte(fonte) {
   const nomes = new Set();
   for (const m of fonte.matchAll(/\.rpc(?:<[^>]*>)?\(([^,{)]*)/g)) {
+    const antes = fonte.slice(Math.max(0, m.index - 200), m.index);
+    const schema = /\.schema\(\s*["'`]([a-z_][a-z0-9_]*)["'`]\s*\)\s*$/.exec(antes)?.[1];
     // `modo === "mediado" ? "a" : "b"`: o literal comparado não é nome de função.
     const arg = m[1].replace(/(?:[!=]==?)\s*["'`][^"'`]*["'`]|["'`][^"'`]*["'`]\s*(?:[!=]==?)/g, " ");
-    for (const lit of arg.matchAll(/["'`]([a-z][a-z0-9_]*)["'`]/g)) nomes.add(lit[1]);
+    for (const lit of arg.matchAll(/["'`]([a-z][a-z0-9_]*)["'`]/g)) nomes.add(schema ? `${schema}.${lit[1]}` : lit[1]);
   }
   return nomes;
 }
@@ -55,6 +62,16 @@ export function compararComBaseline(achadas, baseline) {
   const a = new Set(achadas);
   const b = new Set(baseline);
   return { novas: [...a].filter((x) => !b.has(x)).sort(), resolvidas: [...b].filter((x) => !a.has(x)).sort() };
+}
+
+/**
+ * A baseline do PR só pode ter entradas que a da main já tem (só encolhe também entre commits):
+ * sem isto, `--atualizar-baseline` absorveria em silêncio uma RPC quebrada nova.
+ * @returns {{ ambiguas: string[], semGrant: string[] }} entradas do PR ausentes na main.
+ */
+export function crescimentoDaBaseline(doPr, daMain) {
+  const fora = (chave) => (doPr[chave] ?? []).filter((x) => !new Set(daMain[chave] ?? []).has(x)).sort();
+  return { ambiguas: fora("ambiguas"), semGrant: fora("semGrant") };
 }
 
 // ───────────────────────────── I/O ─────────────────────────────
@@ -96,10 +113,12 @@ select 'A|' || p.oid::regprocedure::text
  where l.lanname = 'plpgsql' and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
    and n.nspname in (${lista(SCHEMAS)}) and c.sqlstate = '42702'
  group by p.oid;
-select 'B|' || f.nome
-  from unnest(array[${lista(nomesFront)}]::text[]) f(nome)
+select 'B|' || f.ref
+  from unnest(array[${lista(nomesFront)}]::text[]) f(ref)
+ cross join lateral (select case when strpos(f.ref, '.') > 0 then split_part(f.ref, '.', 1) end as esquema,
+                            case when strpos(f.ref, '.') > 0 then split_part(f.ref, '.', 2) else f.ref end as nome) r
  where not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                    where p.proname = f.nome and n.nspname in (${lista(SCHEMAS)})
+                    where p.proname = r.nome and (n.nspname = r.esquema or (r.esquema is null and n.nspname in (${lista(SCHEMAS)})))
                       and has_function_privilege('authenticated', p.oid, 'execute'));
 rollback;`;
   const linhas = psql(sql);
@@ -109,8 +128,31 @@ rollback;`;
   };
 }
 
+/** Baseline da origin/main; null se a main ainda não tem o arquivo. Na CI, sem a ref → erro. */
+function baselineDaMain() {
+  try {
+    return JSON.parse(execFileSync("git", ["show", "origin/main:scripts/check-rpcs-sso.baseline.json"], { cwd: RAIZ, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+  } catch (e) {
+    const msg = String(e.stderr ?? e.message);
+    if (/does not exist in|exists on disk, but not in/.test(msg)) return null; // primeira versão do gate
+    if (process.env.CI) throw new Error(`não consegui ler a baseline da origin/main (faça git fetch da main antes): ${msg.trim()}`);
+    console.warn(`⚠ sem origin/main local: a baseline do PR não foi comparada com a da main (${msg.trim().split("\n")[0]}).`);
+    return null;
+  }
+}
+
 function main() {
   const baseline = JSON.parse(readFileSync(ARQ_BASELINE, "utf8"));
+  const daMain = process.argv.includes("--atualizar-baseline") ? null : baselineDaMain();
+  if (daMain) {
+    const cresceu = crescimentoDaBaseline(baseline, daMain);
+    const total = cresceu.ambiguas.length + cresceu.semGrant.length;
+    if (total) {
+      console.error(`✗ a baseline do PR cresceu em relação à origin/main (${total} entrada(s) nova(s)); ela só encolhe — corrija em vez de absorver:\n${[...cresceu.ambiguas, ...cresceu.semGrant].map((n) => `    ${n}`).join("\n")}`);
+      process.exit(1);
+    }
+    console.log("✓ baseline do PR ⊆ baseline da origin/main.");
+  }
   const achado = consultarBanco(rpcsDoFront());
   if (process.argv.includes("--atualizar-baseline")) {
     writeFileSync(ARQ_BASELINE, `${JSON.stringify({ ...baseline, ambiguas: achado.ambiguas, semGrant: achado.semGrant }, null, 2)}\n`);
