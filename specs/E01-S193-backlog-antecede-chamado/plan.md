@@ -165,3 +165,11 @@ Dado de servidor **só** por TanStack Query, chaves em `backlogQueryKeys`, inval
 - Criar tabela nova quando `sso_backlog_parcelas` já serve — repetiria o erro registrado em
   `docs/STATE.md` (2026-11-11), onde uma migration duplicava sistema existente e foi apagada antes de aplicar.
 - Mexer em `STATUS_OS` antes da classificação do legado terminar: quebra tela em produção.
+
+## S5 — INS-01 (P-03)
+
+Operação → Inspeções → expandir inconformidade → Selecionar p/ backlog → Gerar backlog → confirmar ativo e revisão. A listagem de ativos reutiliza a Pesquisa da Estrutura Técnica. O PCM verifica a Pendência e a composição na Visão 360 → Preventivas.
+
+A RPC recebe o lote revisado, vincula cada Pendência ao item fonte por FK única, registra o GUTD na composição e permite repetição do mesmo pedido. Na abertura da jornada governada, ligar `VITE_SSO_INSPECAO_BACKLOG_ESCOPO_ENABLED` e abrir `pcm.sso_inspecao_backlog_escopo_gate` após os gates de Pendências/Composição e as permissões de cadastro no Cliente. Para voltar ao legado, desligar a flag e fechar o gate; as origens já gravadas continuam vinculadas.
+
+Ver ADR-1715 para autorização, escopo e convivência com as demais origens.
