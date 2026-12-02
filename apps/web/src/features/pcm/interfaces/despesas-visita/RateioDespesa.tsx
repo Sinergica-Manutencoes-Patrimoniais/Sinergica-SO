@@ -3,6 +3,11 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useRef, useState } from "react";
 import { flagLigada } from "../../../../config/flags-sso";
 import { TEXTO_FALHA_ATIVACAO, mensagemFalhaAtivacao } from "../../../../lib/mensagem-ativacao";
+import {
+  centavosParaEntradaReais,
+  formatarCentavosEmReais,
+  valorReaisParaCentavos,
+} from "../../../../lib/valor-em-reais";
 import { dividirRateioIgual } from "../../domain/despesas-visita";
 import {
   type DespesaVisitaListada,
@@ -143,22 +148,20 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
   const total = despesa.realizadoCentavos ?? despesa.previstoCentavos;
   const baseAlterada = baseEdicao.revisao !== despesa.revisao || baseEdicao.total !== total;
   const entradas = Object.values(valores)
-    .map((v) => v.trim())
-    .filter(Boolean);
-  const valoresValidos = entradas.every(
-    (v) => /^\d{1,16}$/.test(v) && BigInt(v) <= BigInt(Number.MAX_SAFE_INTEGER),
+    .filter((valor) => valor.trim())
+    .map((valor) => valorReaisParaCentavos(valor, Number.MAX_SAFE_INTEGER));
+  const somaPrevia = entradas.reduce<bigint | null>(
+    (soma, valor) => (soma === null || valor === null ? null : soma + BigInt(valor)),
+    0n,
   );
-  const somaPrevia = valoresValidos
-    ? entradas.reduce((soma, valor) => soma + BigInt(valor), 0n)
-    : null;
   const ordens = os.data?.pages.flat() ?? [];
   const listaCompleta = !!os.data && !os.hasNextPage && !os.isFetching && !os.isError;
   return (
     <section aria-label={`Rateio da despesa ${despesa.id}`}>
       <h5>Rateio por OS</h5>
       <p>
-        Total a ratear ({despesa.realizadoCentavos === null ? "previsto" : "realizado"}): {total}{" "}
-        centavos. Deixe todos vazios para remover rateio.
+        Total a ratear ({despesa.realizadoCentavos === null ? "previsto" : "realizado"}):{" "}
+        {formatarCentavosEmReais(total)}. Deixe todos vazios para remover rateio.
       </p>
       {baseAlterada && (
         <p role="alert">
@@ -177,7 +180,7 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
       )}
       {entradas.length > 0 && somaPrevia !== null && (
         <p>
-          Soma informada: {somaPrevia.toString()} centavos;{" "}
+          Soma informada: {formatarCentavosEmReais(somaPrevia)}.{" "}
           {somaPrevia === BigInt(total) ? "soma igual à base" : "soma diferente da base"}. A
           conferência não substitui validação no servidor.
         </p>
@@ -205,7 +208,12 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
       {!atual.isFetching && !atual.isError && atual.data && atual.data.length > 0 && (
         <p>
           Rateio registrado:{" "}
-          {atual.data.map((p) => `${p.os_id}: ${p.valor_centavos} centavos`).join("; ")}
+          {atual.data
+            .map(
+              (p) =>
+                `${ordens.find((ordem) => ordem.id === p.vinculo_id)?.numero ?? "OS com número indisponível"}: ${formatarCentavosEmReais(p.valor_centavos)}`,
+            )
+            .join("; ")}
         </p>
       )}
       {listaCompleta &&
@@ -249,7 +257,7 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
                       Object.fromEntries(
                         dados.map((parcela) => [
                           parcela.vinculo_id,
-                          String(parcela.valor_centavos),
+                          centavosParaEntradaReais(String(parcela.valor_centavos)),
                         ]),
                       ),
                     );
@@ -290,8 +298,9 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
             const parcelas = ordens.flatMap((item) => {
               const v = (valores[item.id] ?? "").trim();
               if (!v) return [];
-              if (!/^\d+$/.test(v)) throw new Error("Valor inválido");
-              return [{ vinculoId: item.id, valorCentavos: Number(v) }];
+              const valorCentavos = valorReaisParaCentavos(v, Number.MAX_SAFE_INTEGER);
+              if (valorCentavos === null) throw new Error("Valor inválido");
+              return [{ vinculoId: item.id, valorCentavos }];
             });
             const soma = parcelas.reduce((acc, p) => acc + p.valorCentavos, 0);
             if (
@@ -310,7 +319,7 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
               }),
             );
           } catch {
-            setMensagem("Informe parcelas em centavos cuja soma corresponda ao total da despesa.");
+            setMensagem("Informe parcelas em reais cuja soma corresponda ao total da despesa.");
           }
         }}
       >
@@ -355,7 +364,12 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
                   try {
                     const parcelas = dividirRateioIgual(total, selecionadas);
                     setValores(
-                      Object.fromEntries(parcelas.map((p) => [p.osId, String(p.valorCentavos)])),
+                      Object.fromEntries(
+                        parcelas.map((p) => [
+                          p.osId,
+                          centavosParaEntradaReais(String(p.valorCentavos)),
+                        ]),
+                      ),
                     );
                     setRemover(false);
                     setMensagem("Valores calculados. Confira antes de registrar.");
@@ -375,7 +389,7 @@ function Conteudo({ userId, clienteId, visitaId, despesa }: Props) {
               <label key={item.id}>
                 {item.numero} — {item.titulo}{" "}
                 <input
-                  inputMode="numeric"
+                  inputMode="decimal"
                   value={valores[item.id] ?? ""}
                   onChange={(e) => {
                     setConfirmarCarga(false);

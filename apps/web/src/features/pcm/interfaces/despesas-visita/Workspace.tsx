@@ -4,6 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useRef, useState } from "react";
 import { flagLigada } from "../../../../config/flags-sso";
 import { supabase } from "../../../../lib/supabase-client";
+import { formatarCentavosEmReais, valorReaisParaCentavos } from "../../../../lib/valor-em-reais";
 import { criarDespesaVisita } from "../../application/despesas-visita";
 import { supabaseCapacidadesSsoAdapter } from "../../infrastructure/supabase-capacidades-sso-adapter";
 import {
@@ -83,8 +84,7 @@ export function DespesasVisitaWorkspace({
       </p>
     );
   if (!permitido) return <p>Você não tem permissão para consultar despesas desta Visita.</p>;
-  const moeda = (valor: number) =>
-    new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor / 100);
+
   return (
     <section aria-label="Despesas da Visita">
       <h4>Despesas da Visita</h4>
@@ -126,8 +126,11 @@ export function DespesasVisitaWorkspace({
           <ul>
             {despesas.data?.pages.flat().map((item) => (
               <li key={item.id}>
-                {item.data} — {item.descricao} — previsto {moeda(item.previstoCentavos)} — realizado{" "}
-                {item.realizadoCentavos === null ? "não informado" : moeda(item.realizadoCentavos)}
+                {item.data} — {item.descricao} — previsto{" "}
+                {formatarCentavosEmReais(item.previstoCentavos)} — realizado{" "}
+                {item.realizadoCentavos === null
+                  ? "não informado"
+                  : formatarCentavosEmReais(item.realizadoCentavos)}
                 {item.status === "cancelada" ? " — cancelada" : ""}
                 <EditarPrevisao
                   userId={userId}
@@ -228,7 +231,7 @@ function NovaDespesa({
   const [categoria, setCategoria] = useState("");
   const [data, setData] = useState("");
   const [descricao, setDescricao] = useState("");
-  const [centavos, setCentavos] = useState("");
+  const [valor, setValor] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [pendente, setPendente] = useState<RegistrarDespesaVisita | "invalido" | null>(() => {
     try {
@@ -275,14 +278,6 @@ function NovaDespesa({
       return resultado;
     },
     onSuccess: async (_resultado, pedido) => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ["despesas-visita", userId, clienteId, visitaId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["relatorio-despesas-cliente", userId, clienteId],
-        }),
-      ]);
       try {
         const atual = await supabase.auth.getUser();
         if (atual.error || atual.data.user?.id !== userId) throw new Error("Sessão alterada.");
@@ -296,10 +291,19 @@ function NovaDespesa({
           "Registro salvo, mas não foi possível limpar a tentativa local. Contate suporte.",
         );
         return;
+      } finally {
+        void Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: ["despesas-visita", userId, clienteId, visitaId],
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ["relatorio-despesas-cliente", userId, clienteId],
+          }),
+        ]);
       }
       setPendente(null);
       setDescricao("");
-      setCentavos("");
+      setValor("");
       setMensagem("Despesa prevista registrada.");
     },
     onError: () =>
@@ -352,12 +356,12 @@ function NovaDespesa({
           categoriaId: categoria,
           data,
           descricao,
-          previstoCentavos: /^\d+$/.test(centavos) ? Number(centavos) : Number.NaN,
+          previstoCentavos: valorReaisParaCentavos(valor, Number.MAX_SAFE_INTEGER),
           realizadoCentavos: null,
           comprovantes: [],
         });
         if (!parsed.success) {
-          setMensagem("Confira categoria, data, descrição e valor em centavos.");
+          setMensagem("Confira categoria, data, descrição e valor em reais (por exemplo, 24,50).");
           return;
         }
         enviarPedido(parsed.data);
@@ -415,12 +419,12 @@ function NovaDespesa({
           />
         </label>
         <label>
-          Valor previsto em centavos{" "}
+          Valor previsto (R$){" "}
           <input
-            inputMode="numeric"
+            inputMode="decimal"
             required
-            value={centavos}
-            onChange={(e) => setCentavos(e.target.value)}
+            value={valor}
+            onChange={(e) => setValor(e.target.value)}
           />
         </label>
         <button type="submit">Registrar previsão</button>
@@ -430,15 +434,20 @@ function NovaDespesa({
           Tentativa local ilegível. Contate suporte antes de registrar outra despesa.
         </p>
       )}
-      {pendente && pendente !== "invalido" && (
+      {enviar.isPending && <output>Registrando previsão…</output>}
+      {pendente && pendente !== "invalido" && !enviar.isPending && (
         <div>
           <p>
-            Tentativa pendente: {pendente.descricao}, {pendente.previstoCentavos} centavos. Dados
-            são guardados nesta sessão para evitar duplicidade.
+            {enviar.isSuccess
+              ? "Registro confirmado. A tentativa ainda está salva nesta sessão."
+              : "Tentativa pendente."}{" "}
+            {pendente.descricao} · {formatarCentavosEmReais(pendente.previstoCentavos)}
           </p>
-          <button type="button" disabled={enviar.isPending} onClick={() => enviarPedido(pendente)}>
-            Repetir tentativa
-          </button>
+          {!enviar.isSuccess && (
+            <button type="button" onClick={() => enviarPedido(pendente)}>
+              Repetir tentativa
+            </button>
+          )}
         </div>
       )}
       {mensagem && <output>{mensagem}</output>}
