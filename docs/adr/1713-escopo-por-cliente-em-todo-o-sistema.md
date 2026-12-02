@@ -401,6 +401,19 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
   - `marketing.fn_vincular_oportunidade` dá o mesmo `sem_acesso` para oportunidade inexistente e fora do escopo. Com
     escopo global, inclusive com o gate desligado, mantém `oportunidade_inexistente`.
 
+## Para a F8 (nota da reverificação do #216)
+
+- Com a regra ligada, a recusa por escopo nas 8 Edge Functions guardadas muda de **403 para
+  `404 nao_encontrado_ou_sem_acesso`**, de propósito, para não virar oráculo de existência (BAIXO-3 do #215).
+  Antes de ligar, conferir a mensagem que cada tela mostra nesse caso, para não aparecer código cru nem
+  "não encontrado" sem contexto. As 8 são `pmoc-generate-pdf`, `pcm-preventivas-confirmar`,
+  `pcm-preventivas-enviar-backlog`, `pcm-preventivas-validar-auvo`, `financeiro-cobranca-emitir`,
+  `pcm-auvo-open-task`, `config-gerenciar-usuario` e `pcm-auvo-sync-all`.
+- Atenção especial a `pcm-auvo-sync-all`: com a regra ligada, ela exige escopo global. Quem tem escopo parcial passa a
+  receber o 404 ao disparar a sincronização inteira, e a tela precisa dizer que a sincronização é só para quem
+  enxerga todos os Clientes.
+- Nada disso muda com a regra desligada, que é o estado atual de produção.
+
 ## Decisões (01/12/2026)
 
 1. Escopo global por papel: **só `superadmin`**. Gestor/`supervisor` e demais sempre por concessão
