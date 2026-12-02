@@ -1,8 +1,14 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import {
-  type TipoOrigemProposta,
-  listarOrigensPropostaFaturavel,
-} from "../infrastructure/supabase-origens-proposta-faturavel";
+export type TipoOrigemProposta = "integral" | "linhas" | "modo";
+export type OrigemPropostaFaturavel = {
+  id: string;
+  os_id: string;
+  os_numero: string;
+  versao: number;
+  publicada_em: string;
+  valor_centavos: string | null;
+  linhas: { id: string; descricao: string; quantidade: number }[];
+};
 
 export const origensPropostaFaturavelQueryKeys = {
   cliente: (usuario: string, cliente: string) =>
@@ -10,6 +16,14 @@ export const origensPropostaFaturavelQueryKeys = {
 };
 
 export function useOrigensPropostaFaturavel(
+  listar: (
+    usuario: string,
+    cliente: string,
+    tipo: TipoOrigemProposta,
+    busca: string,
+    apos: string | null,
+    signal: AbortSignal,
+  ) => Promise<OrigemPropostaFaturavel[]>,
   usuario: string,
   cliente: string,
   tipo: TipoOrigemProposta,
@@ -18,8 +32,7 @@ export function useOrigensPropostaFaturavel(
   return useInfiniteQuery({
     queryKey: [...origensPropostaFaturavelQueryKeys.cliente(usuario, cliente), tipo, busca],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam, signal }) =>
-      listarOrigensPropostaFaturavel(usuario, cliente, tipo, busca, pageParam, signal),
+    queryFn: ({ pageParam, signal }) => listar(usuario, cliente, tipo, busca, pageParam, signal),
     getNextPageParam: (pagina) => (pagina.length === 20 ? pagina.at(-1)?.id : undefined),
     gcTime: 0,
     retry: false,

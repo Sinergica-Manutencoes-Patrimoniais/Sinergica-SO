@@ -4,7 +4,8 @@ import { useOrigensPropostaFaturavel } from "../../application/origens-proposta-
 import type {
   OrigemPropostaFaturavel,
   TipoOrigemProposta,
-} from "../../infrastructure/supabase-origens-proposta-faturavel";
+} from "../../application/origens-proposta-faturavel-queries";
+import { listarOrigensPropostaFaturavel } from "../../infrastructure/supabase-origens-proposta-faturavel";
 
 export function SelecionarOrigemProposta({
   usuario,
@@ -23,7 +24,13 @@ export function SelecionarOrigemProposta({
 }) {
   const [busca, setBusca] = useState("");
   const seletorId = useId();
-  const consulta = useOrigensPropostaFaturavel(usuario, cliente, tipo, busca.trim());
+  const consulta = useOrigensPropostaFaturavel(
+    listarOrigensPropostaFaturavel,
+    usuario,
+    cliente,
+    tipo,
+    busca.trim(),
+  );
   const origens = consulta.isError ? [] : (consulta.data?.pages.flat() ?? []);
   const formato = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
   return (

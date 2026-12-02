@@ -5,7 +5,7 @@ import { z } from "zod";
 import { flagLigada } from "../../../../config/flags-sso";
 import { supabase } from "../../../../lib/supabase-client";
 import { origensPropostaFaturavelQueryKeys } from "../../application/origens-proposta-faturavel-queries";
-import type { OrigemPropostaFaturavel } from "../../infrastructure/supabase-origens-proposta-faturavel";
+import type { OrigemPropostaFaturavel } from "../../application/origens-proposta-faturavel-queries";
 import { SelecionarOrigemProposta } from "./SelecionarOrigemProposta";
 
 const schema = z

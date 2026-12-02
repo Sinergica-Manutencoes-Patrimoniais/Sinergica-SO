@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { z } from "zod";
 import { flagLigada } from "../../../../config/flags-sso";
 import { supabase } from "../../../../lib/supabase-client";
-import type { OrigemPropostaFaturavel } from "../../infrastructure/supabase-origens-proposta-faturavel";
+import type { OrigemPropostaFaturavel } from "../../application/origens-proposta-faturavel-queries";
 import { CandidatoServico } from "./CandidatoServico";
 import { IdentidadeFatoServico } from "./IdentidadeFatoServico";
 import { ReconciliacaoServicoMaterial } from "./ReconciliacaoServicoMaterial";

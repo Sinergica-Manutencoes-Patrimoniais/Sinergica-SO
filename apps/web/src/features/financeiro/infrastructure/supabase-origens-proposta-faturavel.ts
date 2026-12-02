@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { supabase } from "../../../lib/supabase-client";
 
-export type TipoOrigemProposta = "integral" | "linhas" | "modo";
+import type {
+  OrigemPropostaFaturavel,
+  TipoOrigemProposta,
+} from "../application/origens-proposta-faturavel-queries";
 
 const origem = z.object({
   id: z.string().guid(),
@@ -20,7 +23,6 @@ const origem = z.object({
     )
     .max(100),
 });
-export type OrigemPropostaFaturavel = z.infer<typeof origem>;
 
 export async function listarOrigensPropostaFaturavel(
   usuario: string,
@@ -29,7 +31,7 @@ export async function listarOrigensPropostaFaturavel(
   busca: string,
   apos: string | null,
   signal: AbortSignal,
-) {
+): Promise<OrigemPropostaFaturavel[]> {
   const antes = await supabase.auth.getUser();
   if (antes.error || antes.data.user?.id !== usuario || signal.aborted) {
     throw new Error("Sessão alterada.");
