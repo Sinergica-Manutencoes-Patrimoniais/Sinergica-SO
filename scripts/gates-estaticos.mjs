@@ -53,6 +53,7 @@ export const GATES = [
   ...DESIGN.map(([id, motivo]) => ({ id, script: `check-${id}.mjs`, quando: FRONT, motivo })),
   { id: "flags-declaradas", script: "check-flags-declaradas.mjs", quando: FRONT, motivo: "flag VITE_SSO_* no registro (E00-S28)" },
   { id: "revogacao-coberta", script: "check-revogacao-coberta.mjs", quando: /^supabase\/migrations\//, motivo: "policy com releitura ao vivo (E00-S27)" },
+  { id: "escopo-edge", script: "check-escopo-edge.mjs", quando: /^supabase\/functions\//, motivo: "escopo por Cliente nas Edge Functions com service_role (E00-S46 F6)" },
   { id: "policy-readonly", script: "check-policy-readonly.mjs", quando: /^supabase\/migrations\//, motivo: "policy de leitura sem FOR SHARE/UPDATE (25006 em GET, E00-S43)" },
   { id: "lint-migrations", script: "lint-migrations.mjs", quando: MIGRATIONS, motivo: "DROP com reverso, POLICY com GRANT, Squawk" },
   { id: "api-dominio", script: "check-api-dominio-cinco-camadas.mjs", quando: /^supabase\/functions\/(pcm-api-dominio|_shared)\//, motivo: "API de domínio em 5 camadas (E01-S198)" },

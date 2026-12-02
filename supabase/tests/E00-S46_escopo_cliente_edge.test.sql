@@ -3,7 +3,7 @@
 -- config.sso_registro_no_escopo_do_usuario, usada pelas Edge Functions com service_role.
 -- Contraprova: com o gate desligado, tudo segue global/true (nenhuma Edge Function muda).
 begin;
-select plan(30);
+select plan(34);
 
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 select ('e0046600-0000-4000-8000-00000000000'||n)::uuid,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','s46f6-'||n||'@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now() from generate_series(1,4) n;
@@ -47,6 +47,10 @@ select ok(has_function_privilege('service_role','config.sso_registro_no_escopo_d
 -- Contraprova: gate desligado → tudo true / global (Edge Functions sem mudança)
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','os','e0046600-0000-4000-8000-0000000001b0'), true, 'gate desligado: OS do B liberada para o Gestor do A (como hoje)');
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','global',null), true, 'gate desligado: ação global liberada (como hoje)');
+select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','lancamento','e0046600-0000-4000-8000-0000000002b0'), true, 'gate desligado: lançamento do B liberado (como hoje)');
+select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','pmoc_record','e0046600-0000-4000-8000-0000000005b0'), true, 'gate desligado: registro PMOC do B liberado (como hoje)');
+select is(pg_temp.f('e0046600-0000-4000-8000-000000000002','cliente','e0046600-0000-4000-8000-00000000000b'), true, 'gate desligado: Cliente B liberado (como hoje)');
+select is(pg_temp.f('e0046600-0000-4000-8000-000000000004','os','e0046600-0000-4000-8000-0000000001b0'), true, 'gate desligado: nem o síndico muda aqui');
 select is(pg_temp.f('e0046600-0000-4000-8000-000000000003','os','e0046600-0000-4000-8000-0000000001b0'), true, 'gate desligado: nem o usuário inativo muda aqui (a Edge já recusa no requireAuth/gate por request)');
 set local role service_role;
 select set_config('request.jwt.claims', '{"sub":"e0046600-0000-4000-8000-000000000002","user_role":"supervisor"}', true);
