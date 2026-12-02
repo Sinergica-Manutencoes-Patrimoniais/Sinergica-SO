@@ -29,7 +29,9 @@ insert into pcm.listas_materiais (id,cliente_id,ordem_servico_id,responsavel,tex
   ('17908000-0000-4000-8000-000000000031','17908000-0000-4000-8000-000000000011','17908000-0000-4000-8000-000000000021','cliente',E'2 pincéis\n1 rolo','17908000-0000-4000-8000-000000000001',3),
   ('17908000-0000-4000-8000-000000000032','17908000-0000-4000-8000-000000000011','17908000-0000-4000-8000-000000000021','sinergica','11 anéis','17908000-0000-4000-8000-000000000001',2),
   ('17908000-0000-4000-8000-000000000033','17908000-0000-4000-8000-000000000011','17908000-0000-4000-8000-000000000021','cliente','Lista geral','17908000-0000-4000-8000-000000000001',1),
-  ('17908000-0000-4000-8000-000000000034','17908000-0000-4000-8000-000000000011','17908000-0000-4000-8000-000000000021','sinergica','Vedante a medir','17908000-0000-4000-8000-000000000001',2);
+  ('17908000-0000-4000-8000-000000000034','17908000-0000-4000-8000-000000000011','17908000-0000-4000-8000-000000000021','sinergica','Vedante a medir','17908000-0000-4000-8000-000000000001',2),
+  ('17908000-0000-4000-8000-000000000035','17908000-0000-4000-8000-000000000011','17908000-0000-4000-8000-000000000021','cliente','1 motor','17908000-0000-4000-8000-000000000001',2),
+  ('17908000-0000-4000-8000-000000000036','17908000-0000-4000-8000-000000000011','17908000-0000-4000-8000-000000000021','sinergica','1 motor','17908000-0000-4000-8000-000000000001',2);
 insert into pcm.sso_lista_materiais_versoes (lista_id,revisao,linhas,criado_por) values
   ('17908000-0000-4000-8000-000000000031',2,
     '[{"descricao":"pincéis","quantidade":"2","unidade":null,"trechosOriginais":["2 pincéis"]},
@@ -40,6 +42,12 @@ insert into pcm.sso_lista_materiais_versoes (lista_id,revisao,linhas,criado_por)
     '17908000-0000-4000-8000-000000000001'),
   ('17908000-0000-4000-8000-000000000034',2,
     '[{"descricao":"Vedante","quantidade":"a medir","unidade":null,"trechosOriginais":["Vedante a medir"]}]',
+    '17908000-0000-4000-8000-000000000001'),
+  ('17908000-0000-4000-8000-000000000035',2,
+    '[{"descricao":"motor","quantidade":"1","unidade":null,"trechosOriginais":["1 motor"]}]',
+    '17908000-0000-4000-8000-000000000001'),
+  ('17908000-0000-4000-8000-000000000036',2,
+    '[{"descricao":"motor","quantidade":"1","unidade":null,"trechosOriginais":["1 motor"]}]',
     '17908000-0000-4000-8000-000000000001');
 insert into pcm.sso_lista_materiais_eventos (lista_id,revisao,tipo,dados,ator_id)
 values ('17908000-0000-4000-8000-000000000031',3,'disponibilidade',
@@ -71,6 +79,8 @@ set local role authenticated;
 select lives_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),pg_temp.id(31),3,'adotar','{}')$$);
 select lives_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),pg_temp.id(32),2,'adotar','{}')$$);
 select lives_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),pg_temp.id(34),2,'adotar','{}')$$);
+select lives_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),pg_temp.id(35),2,'adotar','{}')$$);
+select lives_ok($$select pcm.sso_operar_itens_materiais(gen_random_uuid(),pg_temp.id(36),2,'adotar','{}')$$);
 select throws_ok($$select pg_temp.publicar(32,3,'[]')$$,'55000','portal_materiais_por_item_bloqueado','gate por item inicia fechado');
 reset role;
 update pcm.sso_portal_materiais_por_item_gate set habilitado=true;
@@ -82,26 +92,24 @@ select is(pg_temp.publicar(31,4,'[{"descricao":"pincéis","quantidade":"2","unid
 select is(pg_temp.publicar(31,4,'[{"descricao":"pincéis","quantidade":"2","unidade":null},{"descricao":"rolo","quantidade":"1","unidade":null}]',pg_temp.id(41))->>'revision',
   '5','replay da publicação');
 select is(pg_temp.publicar(32,3,'[{"descricao":"anéis","quantidade":"11","unidade":"un"}]')->>'revision','4');
+select lives_ok($$select pg_temp.publicar(35,3,'[{"descricao":"motor","quantidade":"1","unidade":null}]')$$);
+select lives_ok($$select pg_temp.publicar(36,3,'[{"descricao":"motor","quantidade":"1","unidade":null}]')$$);
 select set_config('test.p07_item_cliente',pcm.sso_consultar_itens_materiais(pg_temp.id(31))->'itens'->0->>'itemId',true);
 select set_config('test.p07_item_compra',pcm.sso_consultar_itens_materiais(pg_temp.id(32))->'itens'->0->>'itemId',true);
 select set_config('test.p07_item_sem_medida',pcm.sso_consultar_itens_materiais(pg_temp.id(34))->'itens'->0->>'itemId',true);
 select throws_ok($$select pg_temp.operar(31,5,current_setting('test.p07_item_cliente')::uuid,'parcial')$$,
   '42501','sem_acesso','supervisor com material.gerir não opera como Síndico');
 reset role;
-update pcm.listas_materiais set estado='concluida' where id=pg_temp.id(31);
-update pcm.listas_materiais set estado='dispensada' where id=pg_temp.id(32);
+select throws_ok($$update pcm.sso_itens_materiais set adquirida=1 where lista_id=pg_temp.id(34)$$,
+  '23514',null,'restrição impede quantidade adquirida em item com requerida nula');
+-- Reproduz lista terminal com item vigente sem encerramento, sem interferir nas demais jornadas.
+update pcm.listas_materiais set estado='concluida' where id=pg_temp.id(35);
+update pcm.listas_materiais set estado='dispensada' where id=pg_temp.id(36);
 set local request.jwt.claims='{"sub":"17908000-0000-4000-8000-000000000002","role":"authenticated","user_role":"cliente-sindico"}';
 set local role authenticated;
-select is(pg_temp.lista(31)->'itens'->0->>'podeDeclarar','false','lista concluída não oferece declaração');
-select is(pg_temp.lista(32)->'itens'->0->>'podeSolicitar','false','lista dispensada não oferece solicitação');
+select is(pg_temp.lista(35)->'itens'->0->>'podeDeclarar','false','lista concluída não oferece declaração');
+select is(pg_temp.lista(36)->'itens'->0->>'podeSolicitar','false','lista dispensada não oferece solicitação');
 reset role;
-update pcm.listas_materiais set estado='dispensada' where id=pg_temp.id(31);
-update pcm.listas_materiais set estado='concluida' where id=pg_temp.id(32);
-set local role authenticated;
-select is(pg_temp.lista(31)->'itens'->0->>'podeDeclarar','false','lista dispensada não oferece declaração');
-select is(pg_temp.lista(32)->'itens'->0->>'podeSolicitar','false','lista concluída não oferece solicitação');
-reset role;
-update pcm.listas_materiais set estado='levantada' where id in (pg_temp.id(31),pg_temp.id(32));
 update pcm.sso_materiais_por_item_gate set habilitado=false;
 set local role authenticated;
 select is(pg_temp.lista(31)->'itens'->0->>'podeDeclarar','false','fechar gate PCM conserva leitura sem declaração');
