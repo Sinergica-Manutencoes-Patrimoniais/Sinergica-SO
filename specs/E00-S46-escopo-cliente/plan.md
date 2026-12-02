@@ -49,3 +49,8 @@ Restritivas `escopo_cliente` em 20 tabelas (detalhe no ADR-1713, seção F3). Te
 
 Detalhe no ADR-1713, seção F4. Teste: `supabase/tests/E00-S46_escopo_cliente_relatorios_portal.test.sql` (34).
 Consistência (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f4.sql`.
+
+## Migration 1941 — Comercial e Financeiro (F5)
+
+Detalhe no ADR-1713, seção F5. Teste: `supabase/tests/E00-S46_escopo_cliente_comercial_financeiro.test.sql` (78).
+Consistência (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f5.sql`.

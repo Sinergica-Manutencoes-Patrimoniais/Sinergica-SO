@@ -296,6 +296,34 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
 - `pmoc_schedules.record_id` segue sem conferência na policy (a referência cruzada com `pmoc_records`
   recursaria); a consulta de consistência cobre e deu 0 em produção.
 
+## F5 (02/12/2026, migration 1941) — Comercial e Financeiro (baseline zerada)
+
+- **Regra desta fatia: com o gate desligado ninguém vê menos.** Por isso as filhas sem `cliente_id` não usam
+  `exists` no pai (o RLS do pai pode ser de outro módulo: um lançamento ligado a OS sumiria para quem só lê o
+  Financeiro). Usam `config.sso_linha_no_escopo(tipo, id)`, SECURITY DEFINER, que resolve o Cliente do pai sem
+  RLS e só é avaliado com o gate ligado. id nulo → true; linha inexistente → false (sem oráculo de existência);
+  pai sem Cliente → true (só módulo). O pgTAP prova com um usuário só do Financeiro (sem PCM).
+- Restritivas nas 18 tabelas: pela coluna (`oportunidades`, `proposta_decisoes`, `comercial.contratos`,
+  `financeiro.contratos`, `lancamentos`, `regras_classificacao`; nulo = sem Cliente); pelo pai via helper
+  (`oportunidade_eventos`, `propostas` — oportunidade **e** assessment —, `proposta_itens/versoes/forcos_piso`,
+  `cobrancas`, `cobrancas_eventos`, `lancamentos_eventos`, `provisoes_imposto`, `regua_envios`,
+  `extrato_transacoes`, `transferencias` — as duas pernas).
+- `financeiro.lancamentos` confere contrato e OS **também na leitura**: um lançamento sem Cliente ligado a OS ou
+  contrato de outro Cliente não vaza (achado da consulta informativa da própria F5).
+- Escrita também confere: `comercial.contratos` → proposta; `financeiro.contratos` → contrato comercial.
+- RPCs: `comercial.fn_ativar_contrato` (Cliente da linha travada), `financeiro.fn_criar_plano_faturamento`,
+  `pcm.fn_criar_assessment_pre_venda`, `pcm.fn_listar_assessments_conta`, `pcm.fn_listar_itens_assessment`
+  (Cliente informado; nulo segue sem linha ou falha no NOT NULL, como antes).
+- Propostas e custos hoje só abrem para superadmin (`s184_pode_ver_custos`); o pgTAP prova o escopo tirando o
+  superadmin de `papeis_globais`. Propostas com oportunidade × assessment de Clientes diferentes já são
+  barradas por três triggers (`sso_assessment_cliente_*`, `s181_assessment_cliente`); a policy é a segunda
+  barreira e cobre legado anterior a eles.
+- **Baseline do lint zerada** (0 tabelas, 0 RPCs). O lint de tabela aceita como escopo `sso_clientes_no_escopo`,
+  `sso_linha_no_escopo` ou `exists` no pai; o global sozinho não conta.
+- Consultas de consistência (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f5.sql` — divergências
+  (0 no local) e contagens informativas de linhas sem Cliente.
+- Próximo: F6 (Edge Functions com `service_role`) e F8 (ligar o gate em produção).
+
 ## Decisões (01/12/2026)
 
 1. Escopo global por papel: **só `superadmin`**. Gestor/`supervisor` e demais sempre por concessão
