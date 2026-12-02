@@ -310,6 +310,24 @@ function Detalhe({
       pagina.length === limite ? pagina[pagina.length - 1]?.id : undefined,
     gcTime: 0,
   });
+  const estimativas =
+    os.data?.pages
+      .flat()
+      .filter((vinculo) => !vinculo.encerradoEm)
+      .map((vinculo) => vinculo.estimativaMinutos) ?? [];
+  const minutosPlanejados = estimativas.reduce<number>(
+    (total, minutos) => total + (minutos ?? 0),
+    0,
+  );
+  const janela =
+    detalhe.data?.duracaoLiquidaMinutos ??
+    (detalhe.data
+      ? (Date.parse(detalhe.data.fimEm) - Date.parse(detalhe.data.inicioEm)) / 60_000
+      : Number.NaN);
+  const excedeJanela = !os.isFetching && !os.isError && minutosPlanejados > janela;
+  const estimativaParcial = os.hasNextPage || estimativas.some((minutos) => minutos === null);
+  const horas = (minutos: number) =>
+    `${Math.floor(minutos / 60)} h${minutos % 60 ? ` ${Math.floor(minutos % 60)} min` : ""}`;
   const situacoes: Record<string, string> = {
     pendente_pcm: "Confirmação PCM pendente",
     ciencia_pendente: "Ciência do Cliente pendente",
@@ -351,6 +369,16 @@ function Detalhe({
               {detalhe.data.duracaoLiquidaMinutos % 60} min.
             </p>
           )}
+        {excedeJanela && (
+          <p
+            role="alert"
+            className="rounded-md border border-warning-line bg-warning-soft px-3 py-2 text-warning"
+          >
+            {estimativaParcial ? "Pelo menos " : ""}
+            {horas(minutosPlanejados)} planejadas para as OS ultrapassam a janela líquida da Visita
+            de {horas(janela)}.
+          </p>
+        )}
         {detalhe.data && (
           <AcoesVisita
             userId={userId}
