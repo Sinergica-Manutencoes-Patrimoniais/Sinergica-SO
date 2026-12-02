@@ -7,7 +7,8 @@
 
 begin;
 set local app.auvo_sync_write = 'true';
-select plan(20);
+select plan(23);
+set local time zone 'UTC';
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values
@@ -72,14 +73,14 @@ select is(
 
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000901","user_role":"colaborador","user_modulos":{}}';
 select is(
-  (select count(*)::int from comercial.contratos),
+  (select count(*)::int from comercial.contratos where cliente_id = '00000000-0000-0000-0000-0000000009d1'),
   0,
   'sem modulo comercial: select de contratos retorna zero linhas'
 );
 
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000902","user_role":"colaborador","user_modulos":{"comercial":"leitura"}}';
 select is(
-  (select count(*)::int from comercial.contratos),
+  (select count(*)::int from comercial.contratos where cliente_id = '00000000-0000-0000-0000-0000000009d1'),
   2,
   'leitura comercial: enxerga os 2 contratos criados'
 );
@@ -136,13 +137,53 @@ select is(
 
 -- ─────────────────────────── avulso: sem plano de faturamento ───────────────
 
+-- Exercita os dois lados da meia-noite de São Paulo com instantes fixos em UTC.
+with fuso as (
+  select option_value as nome
+  from pg_proc, lateral pg_options_to_table(proconfig)
+  where oid = 'comercial.fn_ativar_contrato(uuid)'::regprocedure
+    and lower(option_name) = 'timezone'
+)
+select is(
+  (select array[
+    (timestamptz '2026-12-02 00:00:00+00' at time zone nome)::date,
+    (timestamptz '2026-12-02 02:59:59+00' at time zone nome)::date,
+    (timestamptz '2026-12-02 03:00:00+00' at time zone nome)::date
+  ] from fuso),
+  array[date '2026-12-01', date '2026-12-01', date '2026-12-02'],
+  '21h e 23h59 em São Paulo ainda pertencem ao dia anterior ao UTC, até meia-noite civil'
+);
+
+-- A sessão do chamador está deliberadamente em outro dia, qualquer que seja a hora do teste.
+-- A RPC ainda deve aceitar vigência até hoje em São Paulo.
+update comercial.contratos
+set vigencia_inicio = (now() at time zone 'America/Sao_Paulo')::date - 1,
+    vigencia_fim = (now() at time zone 'America/Sao_Paulo')::date - 1
+where proposta_id = '00000000-0000-0000-0000-000000000cb2';
+select throws_ok(
+  $$ select comercial.fn_ativar_contrato(
+    (select id from comercial.contratos where proposta_id = '00000000-0000-0000-0000-000000000cb2')
+  ) $$,
+  '23514',
+  format('vigência encerrada em %s — não pode ativar', (now() at time zone 'America/Sao_Paulo')::date - 1),
+  'contrato encerrado ontem em São Paulo continua inelegível'
+);
+update comercial.contratos
+set vigencia_fim = (now() at time zone 'America/Sao_Paulo')::date
+where proposta_id = '00000000-0000-0000-0000-000000000cb2';
+set local time zone interval '+23:59' hour to minute;
+select ok(
+  current_date > (now() at time zone 'America/Sao_Paulo')::date,
+  'a data da sessão já virou antes da data civil paulistana'
+);
 select is(
   (select status from comercial.fn_ativar_contrato(
     (select id from comercial.contratos where proposta_id = '00000000-0000-0000-0000-000000000cb2')
   )),
   'ativo',
-  'contrato avulso ativa normalmente'
+  'contrato avulso ativa no último dia civil de vigência'
 );
+set local time zone 'UTC';
 select is(
   (select financeiro_contrato_id from comercial.contratos where proposta_id = '00000000-0000-0000-0000-000000000cb2'),
   null,

@@ -138,6 +138,12 @@ export function makeSupabaseCaller(url: string, serviceKey: string, fetchFn: typ
         const message = typeof payload === "object" && payload !== null && "detail" in payload ? String((payload as { detail?: unknown }).detail) : `HTTP ${res.status}`;
         throw new Error(message);
       }
+      if (payload?.estado === "desabilitado") {
+        const mensagem = payload.motivo === "credenciais_auvo_ausentes"
+          ? "Credenciais do Auvo ausentes"
+          : "Captura de origem desabilitada";
+        throw new Error(mensagem);
+      }
       return payload;
     } catch (e) {
       if (controller.signal.aborted) {
