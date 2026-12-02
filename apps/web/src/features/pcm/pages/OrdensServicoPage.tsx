@@ -173,6 +173,11 @@ export function OrdensServicoPage({
   const [prioridadeBacklog, setPrioridadeBacklog] = useState("todas");
   const [salvando, setSalvando] = useState(false);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
+  const [reciboBacklog, setReciboBacklog] = useState<{
+    userId: string;
+    clienteId: string;
+    mensagem: string;
+  } | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [editando, setEditando] = useState(false);
   const [colunasKanban, setColunasKanban] =
@@ -758,6 +763,13 @@ export function OrdensServicoPage({
           {erroAcao}
         </div>
       )}
+      {reciboBacklog &&
+        reciboBacklog.userId === user?.id &&
+        (filtros.clienteId === "todos" || filtros.clienteId === reciboBacklog.clienteId) && (
+          <output className="rounded-md border border-line bg-card px-4 py-2 text-body text-ink">
+            {reciboBacklog.mensagem} Consulte a devolução no histórico do Item de Backlog.
+          </output>
+        )}
       {feedErro && ordensCarregadas.length > 0 && (
         <div className="flex items-center justify-between rounded-md border border-warning bg-warning-soft px-4 py-2 text-body text-warning">
           <span>Não foi possível atualizar. Os dados anteriores foram preservados.</span>
@@ -1114,6 +1126,7 @@ export function OrdensServicoPage({
                         : null
                     }
                     onConversaoFinalizada={() => setConversaoPendente(null)}
+                    onDevolvidaBacklog={setReciboBacklog}
                   />
                 </section>
               )}
@@ -1270,6 +1283,7 @@ export function OrdensServicoPage({
                             : null
                         }
                         onConversaoFinalizada={() => setConversaoPendente(null)}
+                        onDevolvidaBacklog={setReciboBacklog}
                       />
                     ) : (
                       <div className="p-8 text-body text-ink-3">
@@ -1436,6 +1450,7 @@ function DetalheOs({
   aberturaModalSeq = 0,
   destinoConversao = null,
   onConversaoFinalizada,
+  onDevolvidaBacklog,
   painelOrcamento,
 }: {
   selecionada: OrdemServicoOperacional;
@@ -1457,6 +1472,7 @@ function DetalheOs({
   aberturaModalSeq?: number;
   destinoConversao?: Exclude<StatusOrdemServico, "solicitacao"> | null;
   onConversaoFinalizada?: () => void;
+  onDevolvidaBacklog: (recibo: { userId: string; clienteId: string; mensagem: string }) => void;
   painelOrcamento?: ReactNode;
 }) {
   // E01-S75 AC-2: "Expandir" abre a mesma info + abas ricas do Auvo (questionários/fotos) num
@@ -1483,6 +1499,7 @@ function DetalheOs({
   // status/GUT/Auvo/técnico (nada disso existe ainda); só o painel do Chamado (abaixo) importa.
   const ehChamadoSemOs = ehCardChamadoAberto(selecionada.id);
   const { user: usuarioDetalhe } = useAuth();
+  const clienteDoChamado = selecionada.clienteId;
   // E01-S193 S4a: adiamento sem nova data — só OS em Planejamento, com Chamado e sem tarefa Auvo.
   const podeDevolverDemanda =
     !ehChamadoSemOs &&
@@ -1529,12 +1546,19 @@ function DetalheOs({
           osId={selecionada.id}
         />
       )}
-      {podeDevolverBacklog && usuarioDetalhe && selecionada.clienteId && selecionada.chamadoId && (
+      {podeDevolverBacklog && usuarioDetalhe && clienteDoChamado && selecionada.chamadoId && (
         <DevolverDemandaBacklog
           key={`${usuarioDetalhe.id}:${selecionada.chamadoId}`}
           userId={usuarioDetalhe.id}
-          clienteId={selecionada.clienteId}
+          clienteId={clienteDoChamado}
           chamadoId={selecionada.chamadoId}
+          onDevolvida={(mensagem) =>
+            onDevolvidaBacklog({
+              userId: usuarioDetalhe.id,
+              clienteId: clienteDoChamado,
+              mensagem,
+            })
+          }
         />
       )}
       {!ehChamadoSemOs && (

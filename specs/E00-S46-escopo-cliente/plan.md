@@ -45,7 +45,7 @@ Restritivas `escopo_cliente` em 20 tabelas (detalhe no ADR-1713, seção F3). Te
 `supabase/tests/E00-S46_escopo_cliente_estrutura.test.sql` (81). Consistência (só leitura):
 `specs/E00-S46-escopo-cliente/consistencia-f3.sql`.
 
-## Migration 1939 — Relatórios, cockpit e Portal (F4)
+## Migration 1940 — Relatórios, cockpit e Portal (F4)
 
 Detalhe no ADR-1713, seção F4. Teste: `supabase/tests/E00-S46_escopo_cliente_relatorios_portal.test.sql` (34).
 Consistência (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f4.sql`.

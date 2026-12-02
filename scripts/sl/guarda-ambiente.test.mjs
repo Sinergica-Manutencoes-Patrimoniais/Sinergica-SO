@@ -77,7 +77,7 @@ test("o shim recusa qualquer comando se o ambiente tiver o ref de produção", (
   assert.match(r.stderr, /PRODUÇÃO/);
 });
 
-test("nível b aninhado no nível c reaproveita as travas do pai", (t) => {
+function ambienteRunner(t) {
   const raiz = mkdtempSync(join(tmpdir(), "sl-run-"));
   t.after(() => rmSync(raiz, { recursive: true, force: true }));
   const sl = join(raiz, "scripts/sl");
@@ -96,6 +96,11 @@ test("nível b aninhado no nível c reaproveita as travas do pai", (t) => {
     SL_MEM_MIN_GB: "0",
     SL_SLOTS: "2",
   };
+  return { run, env };
+}
+
+test("nível b aninhado no nível c reaproveita as travas do pai", (t) => {
+  const { run, env } = ambienteRunner(t);
   // Como no pnpm, spawnSync passa o ambiente ao filho sem repassar os descritores extras.
   const comando = `
     const assert = require("node:assert/strict");
@@ -120,4 +125,21 @@ test("nível b aninhado no nível c reaproveita as travas do pai", (t) => {
   const proximo = spawnSync(run, ["--nivel", "b", "--", "true"], { encoding: "utf8", env, timeout: 15_000 });
   assert.ifError(proximo.error);
   assert.equal(proximo.status, 0, proximo.stderr);
+});
+
+test("processo em background não mantém as travas após o runner sair", (t) => {
+  const { run, env } = ambienteRunner(t);
+  const resultado = spawnSync(run, [
+    "--nivel", "c", "--", "bash", "-c", "sleep 30 </dev/null >/dev/null 2>&1 & printf '%s' \"$!\"",
+  ], { encoding: "utf8", env, timeout: 15_000 });
+  assert.ifError(resultado.error);
+  assert.equal(resultado.status, 0, resultado.stderr);
+  const pid = Number(resultado.stdout);
+  assert.ok(Number.isSafeInteger(pid) && pid > 0, resultado.stdout);
+  t.after(() => process.kill(pid, "SIGTERM"));
+  process.kill(pid, 0);
+  for (const arquivo of ["sinergica-stack.lock", "vm-heavy.1.lock"]) {
+    const concorrente = spawnSync("flock", ["-n", join(env.SL_LOCKS_DIR, arquivo), "true"]);
+    assert.equal(concorrente.status, 0, arquivo);
+  }
 });

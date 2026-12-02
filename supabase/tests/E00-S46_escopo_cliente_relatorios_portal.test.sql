@@ -1,4 +1,4 @@
--- E00-S46_escopo_cliente_relatorios_portal.test.sql — pgTAP da F4 (ADR-1713, migration 1939).
+-- E00-S46_escopo_cliente_relatorios_portal.test.sql — pgTAP da F4 (ADR-1713, migration 1940).
 -- Relatórios publicados, notificações e satisfação do Portal, orçamentos e decisões (lado interno),
 -- RPCs de custo/rentabilidade/auditoria de anexos, e as referências (c), (d), (e) da revisão da F3.
 -- Positivo no A, negativo no B, contraprova com o gate desligado.

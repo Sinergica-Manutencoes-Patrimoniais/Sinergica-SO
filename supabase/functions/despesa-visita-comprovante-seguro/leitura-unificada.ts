@@ -15,6 +15,15 @@ export function criarLeituraUnificada(d:Dependencias){return async(req:Request):
  const atual=await d.resolver(i,despesa);if(!atual||atual.origem!==r.origem||atual.objetoId!==r.objetoId||atual.digest!==r.digest)return erro(404);
  if(d.auditar&&!await d.auditar(i,despesa))return erro(404);
  const pdf=bytes.length>=5&&[37,80,68,70,45].every((v,j)=>bytes[j]===v),jpeg=bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255,png=bytes.length>=8&&[137,80,78,71,13,10,26,10].every((v,j)=>bytes[j]===v);if(!pdf&&!jpeg&&!png)return erro(415);
- return new Response(bytes.buffer,{headers:{"Content-Type":pdf?"application/pdf":jpeg?"image/jpeg":"image/png","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"}});
+ // FunctionsClient interpreta tipos de imagem como texto. Downloads precisam preservar os bytes.
+ return new Response(bytes.buffer, {
+   headers: {
+     "Content-Type": "application/octet-stream",
+     "Content-Disposition": "attachment",
+     "Cache-Control": "private, no-store",
+     "X-Content-Type-Options": "nosniff",
+     "Content-Security-Policy": "default-src 'none'; sandbox",
+   },
+ });
  }catch{return erro(503);}
 };}

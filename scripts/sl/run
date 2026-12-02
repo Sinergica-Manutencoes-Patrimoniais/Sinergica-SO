@@ -50,6 +50,8 @@ export PATH="$RAIZ/scripts/sl/bin:$(node "$RAIZ/scripts/sl/ferramentas.mjs" --pa
 export SL_NIVEL="$NIVEL"
 
 # 3. travas e memória (só para quem sobe container e ainda não foi admitido pelo runner pai)
+fd_slot=
+fd_proj=
 if [[ "$NIVEL" != "a" ]] && ! trava_herdada; then
   mkdir -p "$LOCKS"
   inicio=$SECONDS
@@ -99,4 +101,10 @@ fi
 # 5. prioridade baixa
 PRIO=(nice -n 10)
 command -v ionice >/dev/null && PRIO+=(ionice -c3)
-"${PRIO[@]}" "$@"
+# O runner mantém a posse enquanto aguarda. O comando e seus descendentes não recebem os FDs.
+(
+  if [[ -n "$fd_proj" ]]; then
+    exec {fd_slot}>&- {fd_proj}>&-
+  fi
+  exec "${PRIO[@]}" "$@"
+)

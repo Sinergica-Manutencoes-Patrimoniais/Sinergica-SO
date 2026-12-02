@@ -269,7 +269,7 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
   com os triggers — um UPDATE que não toca nas colunas que eles observam (só `nome`) numa linha legada já
   incoerente é recusado pela policy (pgTAP).
 
-## F4 (02/12/2026, migration 1939) — Relatórios, cockpit e Portal (lado interno)
+## F4 (02/12/2026, migration 1940) — Relatórios, cockpit e Portal (lado interno)
 
 - Restritivas `escopo_cliente`: `relatorios_cliente_publicados`, `portal_notificacoes`,
   `orcamento_decisoes` (pelo Cliente); `orcamentos_servico` (requisição e OS do mesmo Cliente) e
