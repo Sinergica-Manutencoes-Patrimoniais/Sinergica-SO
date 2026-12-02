@@ -34,7 +34,12 @@ it("OS em andamento = só a aberta; finalizada e cancelada não entram", async (
     osNotas: [],
     notificacoes: [],
     visitas: [],
-    os: [os("OS-1", "solicitacao"), os("OS-2", "finalizado"), os("OS-3", "cancelado")],
+    os: [
+      os("OS-1", "solicitacao"),
+      os("OS-2", "finalizado"),
+      os("OS-3", "cancelado"),
+      os("OS-4", "validacao_pcm"),
+    ],
     osAbertas: 1,
     chamados: [],
     faturas: [],
@@ -59,5 +64,6 @@ it("OS em andamento = só a aberta; finalizada e cancelada não entram", async (
   expect(screen.getByText("Solicitação")).toBeTruthy();
   expect(screen.getByText("Marcada finalizada")).toBeTruthy();
   expect(screen.getByText("Cancelada")).toBeTruthy();
+  expect(screen.getByText("Em validação pelo PCM")).toBeTruthy();
   expect(screen.queryByText(/Este recurso existe/)).toBeNull();
 });

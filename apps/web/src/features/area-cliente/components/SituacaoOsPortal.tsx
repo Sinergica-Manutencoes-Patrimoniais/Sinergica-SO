@@ -28,6 +28,7 @@ const rotulos: Record<z.infer<typeof resultado>["estado"], string> = {
   desconhecido: "Não informada",
 };
 export function rotuloSituacaoOs(estado: string): string {
+  if (estado === "validacao_pcm") return "Em validação pelo PCM";
   const situacao = resultado.shape.estado.safeParse(estado);
   return situacao.success ? rotulos[situacao.data] : rotulos.desconhecido;
 }
