@@ -50,6 +50,8 @@ export const ativosClienteQueryKeys = {
   ferramentasAlocadas: (clienteId: string) =>
     ["pcm", "ativos-cliente", clienteId, "ferramentas-alocadas"] as const,
   ferramentasDisponiveis: () => ["pcm", "ativos-cliente", "ferramentas-disponiveis"] as const,
+  /** Prefixo de todas as prévias de identificador (invalidação após gravar ativo/siglas). */
+  previasIdentificador: () => ["pcm", "ativos", "previa-identificador"] as const,
   previaIdentificador: (
     input: EntradaIdentificadorAtivo | null,
     siglasInformadas: readonly SiglaInformada[],
@@ -209,6 +211,7 @@ function invalidarComponentes(queryClient: ReturnType<typeof useQueryClient>, cl
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ativosClienteQueryKeys.componentes(clienteId) }),
     queryClient.invalidateQueries({ queryKey: ativosClienteQueryKeys.membrosSistemas(clienteId) }),
+    invalidarPrevias(queryClient),
   ]);
 }
 
@@ -216,7 +219,17 @@ function invalidarSistemas(queryClient: ReturnType<typeof useQueryClient>, clien
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ativosClienteQueryKeys.sistemas(clienteId) }),
     queryClient.invalidateQueries({ queryKey: ativosClienteQueryKeys.membrosSistemas(clienteId) }),
+    invalidarPrevias(queryClient),
   ]);
+}
+
+/**
+ * E00-S32 (defeito do 2º identificador): gravar um ativo grava as siglas informadas (cliente/Área/
+ * Local) e consome o NN da sequência. A prévia em cache do mesmo contexto ficou velha: sem isto, o
+ * 2º cadastro da sessão pedia de novo as siglas já gravadas e mostrava o NN anterior.
+ */
+function invalidarPrevias(queryClient: ReturnType<typeof useQueryClient>) {
+  return queryClient.invalidateQueries({ queryKey: ativosClienteQueryKeys.previasIdentificador() });
 }
 
 export function useCriarComponente(
@@ -379,5 +392,11 @@ export function usePreviaIdentificador(
     },
     enabled: Boolean(input?.clienteId && input.categoriaId && input.nomeAtivo.trim()),
     placeholderData: keepPreviousData,
+    // E00-S32: a prévia nunca vem do cache ao abrir o formulário. Gravar um ativo grava siglas e
+    // consome o NN, e nem toda tela grava pelos hooks daqui (PCM > Componentes/Sistemas chamam o
+    // caso de uso direto); outro usuário também pode consumir o NN. Cache velho fazia o 2º
+    // cadastro pedir de novo as siglas já gravadas.
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 }

@@ -143,9 +143,8 @@ test("Identificador: reserva o NN e não se edita depois de salvo", async ({ pag
   await expect(dialogo.getByText(/use a consulta de códigos públicos/)).toBeVisible();
 });
 
-// E00-S32: separado porque falha por defeito de produto — depois de salvar o 1º componente com as
-// siglas aplicadas (gravadas no cliente/Área/Local), o 2º cadastro na mesma sessão volta a pedir
-// as mesmas siglas (prévia "—") até recarregar a página. Pendente como `defeito`.
+// E00-S32: o 2º cadastro na mesma sessão voltava a pedir as siglas já gravadas no 1º (prévia em
+// cache não invalidada após salvar). Corrigido em ativos-cliente-queries (invalidarPrevias).
 test("Identificador: 2º componente do mesmo prefixo recebe o NN seguinte", async ({ page }) => {
   const n = await cadastrarPrimeiroComponente(page);
   await page.getByRole("button", { name: "Novo componente" }).click();

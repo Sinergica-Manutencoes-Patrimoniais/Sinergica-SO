@@ -35,15 +35,7 @@ export interface TestePendente {
 
 export const TESTES_PENDENTES: TestePendente[] = [
   // ── dependem de dado de produção ──
-
   // ── desatualizados: a tela mudou ──
-  {
-    arquivo: "identificador-ativo.spec.ts",
-    teste: "Identificador: 2º componente do mesmo prefixo recebe o NN seguinte",
-    categoria: "defeito",
-    motivo:
-      "o 2º cadastro na mesma sessão volta a pedir as siglas já gravadas no 1º (prévia '—') até recarregar a página",
-  },
 ];
 
 function escaparRegex(s: string): string {
