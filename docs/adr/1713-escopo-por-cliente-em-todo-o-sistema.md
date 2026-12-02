@@ -259,6 +259,15 @@ atendimento. A F7 saiu do plano; o lint não olha o schema `atendimento`.
   F3, o trigger de alvo da Preventiva também deixa de enxergar ativo de outro Cliente.
 - Consultas de consistência para a revisão (só leitura): `specs/E00-S46-escopo-cliente/consistencia-f3.sql`.
 - Baseline depois da F3: 23 tabelas e 8 RPCs (F4 e F5).
+- Revisão adversarial do #209 (PASS, só baixos). Consultas de consistência em produção (02/12/2026, só
+  leitura, (a)–(f) no `consistencia-f3.sql`): (a) pcm_equipment × pmoc_equipment, (b) não conformidade ×
+  contrato/equipamento/registro, (c) registro × agenda do PMOC, (d) local × local pai, (e) local × tipo de
+  local: 0 em todas. (f) filhos de pai apagado: registros e agendas do PMOC 0; **4 itens de inspeção sob
+  inspeção apagada**, que o síndico deixa de ver (coerente com a 1917; o Portal já esconde a inspeção
+  apagada). WITH CHECK nas referências de (c), (d) e (e) fica para a F4.
+- BAIXO-2 da revisão: a coerência de área/local na policy de `sistemas`/`equipamentos` não é redundante
+  com os triggers — um UPDATE que não toca nas colunas que eles observam (só `nome`) numa linha legada já
+  incoerente é recusado pela policy (pgTAP).
 
 ## Decisões (01/12/2026)
 

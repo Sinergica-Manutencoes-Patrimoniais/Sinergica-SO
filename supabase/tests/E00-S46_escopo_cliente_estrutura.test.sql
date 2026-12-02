@@ -2,7 +2,7 @@
 -- Ativos e estrutura: positivo no Cliente A, negativo no B em cada uma das 20 tabelas; escrita no B
 -- negada; coerência de Cliente com o pai (padrão MÉDIO-1); contraprova com o gate desligado; superadmin.
 begin;
-select plan(81);
+select plan(84);
 
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values
  ('e0046300-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','s46f3-admin@test.local',crypt('x',gen_salt('bf')),'{}','{}',now(),now()),
@@ -52,6 +52,11 @@ insert into pcm.pmoc_schedules(id,contract_id,property_id,scheduled_date,mainten
 insert into pcm.pmoc_records(id,contract_id,property_id,executed_date,created_by) values ('e0046300-0000-4000-8000-000000000121','e0046300-0000-4000-8000-00000000011e','e0046300-0000-4000-8000-00000000011d',current_date,'e0046300-0000-4000-8000-000000000001');
 insert into pcm.pmoc_microbio_analysis(id,contract_id,property_id,analysis_date,created_by) values ('e0046300-0000-4000-8000-000000000122','e0046300-0000-4000-8000-00000000011e','e0046300-0000-4000-8000-00000000011d',current_date,'e0046300-0000-4000-8000-000000000001');
 insert into pcm.pmoc_nonconformity_log(id,contract_id,description) values ('e0046300-0000-4000-8000-000000000123','e0046300-0000-4000-8000-00000000011e','[TESTE] NC B');
+-- Legado incoerente (BAIXO-2 da revisão do #209): criado com os triggers desligados.
+alter table pcm.sistemas disable trigger user; alter table pcm.equipamentos disable trigger user;
+insert into pcm.sistemas(id,cliente_id,area_id,nome) values ('e0046300-0000-4000-8000-000000000124','e0046300-0000-4000-8000-00000000000a','e0046300-0000-4000-8000-000000000112','[TESTE] Sistema incoerente');
+insert into pcm.equipamentos(id,client_id,local_id,nome) values ('e0046300-0000-4000-8000-000000000125','e0046300-0000-4000-8000-00000000000a','e0046300-0000-4000-8000-000000000114','[TESTE] Equip incoerente');
+alter table pcm.sistemas enable trigger user; alter table pcm.equipamentos enable trigger user;
 -- pcm_equipment nasce pelo espelho de pmoc_equipment (trigger); garante uma linha por lado.
 insert into pcm.pcm_equipment(property_id,tag) select 'e0046300-0000-4000-8000-00000000010b','S46F3-PE-A' where not exists (select 1 from pcm.pcm_equipment where property_id='e0046300-0000-4000-8000-00000000010b');
 insert into pcm.pcm_equipment(property_id,tag) select 'e0046300-0000-4000-8000-00000000011d','S46F3-PE-B' where not exists (select 1 from pcm.pcm_equipment where property_id='e0046300-0000-4000-8000-00000000011d');
@@ -153,6 +158,9 @@ select throws_matching($$insert into pcm.sistemas(cliente_id,area_id,nome) value
 select throws_matching($$insert into pcm.equipamentos(client_id,local_id,nome) values ('e0046300-0000-4000-8000-00000000000a','e0046300-0000-4000-8000-000000000114','[TESTE] equip A com local B')$$, 'row-level security|não pertence|outro_cliente|divergente|incompativel', 'equipamentos negativo: client_id=A com local do B é recusado');
 select throws_matching($$update pcm.equipamentos set client_id='e0046300-0000-4000-8000-00000000000b' where id='e0046300-0000-4000-8000-000000000104'$$, 'row-level security|não pertence|outro_cliente|divergente|incompativel', 'equipamentos negativo: não move equipamento do A para o B');
 select throws_matching($$insert into pcm.sistema_itens(sistema_id,item_id) values ('e0046300-0000-4000-8000-000000000115','e0046300-0000-4000-8000-000000000104')$$, 'row-level security|incompativel', 'sistema_itens negativo: não vincula item do A ao sistema do B (RLS ou trigger de integridade)');
+select lives_ok($$update pcm.sistemas set nome='[TESTE] Sistema A renomeado' where id='e0046300-0000-4000-8000-000000000103'$$, 'sistemas positivo: renomear sistema coerente do A');
+select throws_ok($$update pcm.sistemas set nome='[TESTE] renomeado' where id='e0046300-0000-4000-8000-000000000124'$$, '42501', null, 'BAIXO-2: UPDATE só de nome em sistema legado incoerente (A com área do B) é recusado pela policy, não pelo trigger');
+select throws_ok($$update pcm.equipamentos set nome='[TESTE] renomeado' where id='e0046300-0000-4000-8000-000000000125'$$, '42501', null, 'BAIXO-2: UPDATE só de nome em equipamento legado incoerente (A com local do B) é recusado pela policy');
 select pg_temp.sair();
 
 -- Superadmin (escopo global) e concessão dada/revogada no mesmo JWT
