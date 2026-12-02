@@ -56,6 +56,8 @@ interface OrdemRow {
   data_agendada: string | null;
   check_in_at: string | null;
   check_out_at: string | null;
+  finalizada_em?: string | null;
+  vinculo_visita?: { id: string }[];
   auvo_detalhes: Record<string, unknown> | null;
   tipo_os: TipoOsHub | null;
   pmoc_schedule_id: string | null;
@@ -66,6 +68,8 @@ interface OrdemRow {
 
 const COLUNAS_OS =
   "id,client_id,numero,titulo,descricao,categoria,status,prioridade,gravidade,urgencia,tendencia,dor_cliente,observacao,origem_inspecao_item_id,score_pcm,local_descricao,solicitante,origem,auvo_task_id,auvo_sync_status,auvo_sync_error,created_at,updated_at,tecnico_funcionario_id,data_agendada,check_in_at,check_out_at,auvo_detalhes,tipo_os,pmoc_schedule_id,ocorrencia_preventiva_id,chamado_id,foto_urls" as const;
+const COLUNAS_OS_RELATORIO =
+  `${COLUNAS_OS},finalizada_em,vinculo_visita:visita_ordens_servico(id)` as const;
 
 function mapearOrdem(
   row: OrdemRow,
@@ -100,6 +104,8 @@ function mapearOrdem(
     dataAgendada: row.data_agendada,
     checkInAt: row.check_in_at,
     checkOutAt: row.check_out_at,
+    finalizadaEm: row.finalizada_em,
+    temVisita: row.vinculo_visita?.length ? true : undefined,
     detalhes: row.auvo_detalhes,
     tipoOs: row.tipo_os,
     pmocScheduleId: row.pmoc_schedule_id,
@@ -133,8 +139,11 @@ async function buscarTodasOrdens(filtros?: FiltrosServidorOrdens): Promise<Ordem
     let query = supabase
       .schema("pcm")
       .from("ordens_servico")
-      .select(COLUNAS_OS)
+      .select<typeof COLUNAS_OS | typeof COLUNAS_OS_RELATORIO, OrdemRow>(
+        filtros?.incluirVinculoVisita ? COLUNAS_OS_RELATORIO : COLUNAS_OS,
+      )
       .is("deleted_at", null);
+    if (filtros?.incluirVinculoVisita) query = query.is("vinculo_visita.encerrado_em", null);
     if (filtros?.status) query = query.eq("status", filtros.status);
     if (filtros?.tecnicoFuncionarioId) {
       query = query.eq("tecnico_funcionario_id", filtros.tecnicoFuncionarioId);
@@ -153,7 +162,7 @@ async function buscarTodasOrdens(filtros?: FiltrosServidorOrdens): Promise<Ordem
       .order("id", { ascending: true })
       .range(inicio, inicio + TAMANHO_PAGINA - 1);
     if (error) throw error;
-    const lote = (data ?? []) as OrdemRow[];
+    const lote = data ?? [];
     todas.push(...lote);
     if (lote.length < TAMANHO_PAGINA) break;
   }

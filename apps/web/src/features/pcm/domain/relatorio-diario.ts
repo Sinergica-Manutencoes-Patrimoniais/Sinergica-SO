@@ -40,6 +40,7 @@ export interface DadosRelatorioDiario {
   chamados: readonly Chamado[];
   apontamentos: readonly ApontamentoHorasItem[];
   saudeSync?: readonly SaudeSyncRelatorioDiario[] | null;
+  osPlanejadasEmVisita?: ReadonlySet<string>;
 }
 
 function diaDe(data: string | null): string | null {
@@ -50,14 +51,16 @@ function arredondar(valor: number): number {
   return Math.round(valor * 100) / 100;
 }
 
-/** E01-S134 AC-1/AC-2: consolida um dia no fuso local do PCM. Não infere eventos que a base não
- * registra: abertura vem de `createdAt`, finalização de `checkOutAt` e horas do apontamento. */
+/** Consolida eventos no dia civil do PCM. O check-out mantém a referência para OS legadas. */
 export function montarResumoRelatorioDiario(
   dia: string,
   dados: DadosRelatorioDiario,
 ): ResumoRelatorioDiario {
   const ordensAbertas = dados.ordens.filter((ordem) => diaDe(ordem.createdAt) === dia);
-  const ordensFinalizadas = dados.ordens.filter((ordem) => diaDe(ordem.checkOutAt) === dia);
+  const ordensFinalizadas = dados.ordens.filter(
+    (ordem) =>
+      ordem.status === "finalizado" && diaDe(ordem.finalizadaEm ?? ordem.checkOutAt) === dia,
+  );
   const chamadosNovos = dados.chamados.filter((chamado) => diaDe(chamado.createdAt) === dia);
   const apontamentos = dados.apontamentos.filter(
     (item) => diaDe(item.checkInAt) === dia || diaDe(item.checkOutAt) === dia,
@@ -77,11 +80,18 @@ export function montarResumoRelatorioDiario(
     if (ordem?.auvoTaskId != null) atual.auvoTaskIds.push(ordem.auvoTaskId);
     porTecnico.set(chave, atual);
   }
-  const planejadas = dados.ordens.filter((ordem) => ordem.dataAgendada === dia);
-  const executadasPlanejadas = planejadas.filter((ordem) => diaDe(ordem.checkOutAt) === dia);
+  const planejadas = dados.ordens.filter(
+    (ordem) =>
+      dados.osPlanejadasEmVisita?.has(ordem.id) || (!ordem.temVisita && ordem.dataAgendada === dia),
+  );
+  const finaisNoDia = new Set(ordensFinalizadas.map((ordem) => ordem.id));
+  const executadasPlanejadas = planejadas.filter((ordem) => finaisNoDia.has(ordem.id));
   const hojeOuAntes = dados.ordens.filter(
     (ordem) =>
-      ordem.dataAgendada !== null && ordem.dataAgendada < dia && ordem.status !== "finalizado",
+      !ordem.temVisita &&
+      ordem.dataAgendada !== null &&
+      ordem.dataAgendada < dia &&
+      ordem.status !== "finalizado",
   );
   const abertasSemTecnico = dados.ordens.filter(
     (ordem) =>

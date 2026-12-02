@@ -131,6 +131,33 @@ describe("montarResumoRelatorioDiario", () => {
     expect(formatarTextoRelatorioDiario(resumo)).toContain("Sync Auvo: 2 erro(s), 3 pendência(s)");
   });
 
+  it("usa a Visita planejada e o carimbo do PCM, ignorando datas de campo e agenda obsoletas", () => {
+    const ordens = base.ordens.map((ordem, indice) =>
+      indice === 0
+        ? {
+            ...ordem,
+            dataAgendada: "2026-08-01",
+            temVisita: true,
+            checkOutAt: null,
+            finalizadaEm: "2026-08-06T01:00:00Z",
+          }
+        : {
+            ...ordem,
+            dataAgendada: "2026-08-05",
+            temVisita: true,
+            checkOutAt: "2026-08-05T19:00:00Z",
+            status: "validacao_pcm",
+          },
+    );
+    const resumo = montarResumoRelatorioDiario("2026-08-05", {
+      ...base,
+      ordens,
+      osPlanejadasEmVisita: new Set(["os-1"]),
+    });
+    expect(resumo.ordensFinalizadas).toBe(1);
+    expect(resumo.percentualPlanejadoExecutado).toBe(100);
+  });
+
   it("indica dia sem movimento e saúde indisponível", () => {
     const resumo = montarResumoRelatorioDiario("2026-08-06", { ...base, saudeSync: null });
     expect(resumo.semMovimento).toBe(true);

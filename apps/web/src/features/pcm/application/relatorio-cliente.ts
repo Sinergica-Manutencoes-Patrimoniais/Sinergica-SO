@@ -5,6 +5,7 @@ import type { AgendaTecnicoGateway } from "./agenda-tecnico-gateway";
 import type { HubOsGateway } from "./hub-os-gateway";
 import type { PmocGateway } from "./pmoc-gateway";
 import type { QualidadeGateway } from "./qualidade-gateway";
+import type { VisitasRelatorioGateway } from "./relatorio-visitas";
 
 function adicionarDias(iso: string, dias: number): string {
   const data = new Date(`${iso}T12:00:00Z`);
@@ -31,17 +32,25 @@ export async function obterRelatorioCliente(
   qualidadeGateway: QualidadeGateway,
   cliente: { id: string; nome: string },
   periodo: { inicio: string; fim: string },
+  visitasGateway: VisitasRelatorioGateway,
+  signal?: AbortSignal,
 ) {
   const erroPeriodo = erroPeriodoRelatorioCliente(periodo);
   if (erroPeriodo) throw new Error(erroPeriodo);
 
   const inicioFuturo = adicionarDias(periodo.fim, 1);
   const fimFuturo = adicionarDias(periodo.fim, 365);
-  const [ordens, agenda, preventivas, inspecoes] = await Promise.all([
-    gateway.listarOrdensServico({ clienteId: cliente.id }),
+  const [ordens, agenda, preventivas, inspecoes, visitas] = await Promise.all([
+    gateway.listarOrdensServico({ clienteId: cliente.id, incluirVinculoVisita: true }),
     agendaGateway.listarSemana(inicioFuturo, fimFuturo),
     pmocGateway.listarProximasPreventivas(),
     qualidadeGateway.listarInspecoes(),
+    visitasGateway.listar({
+      inicio: periodo.inicio,
+      fim: fimFuturo,
+      clienteId: cliente.id,
+      signal,
+    }),
   ]);
   const atividades: AtividadeRelatorioCliente[] = inspecoes
     .filter(
@@ -59,6 +68,18 @@ export async function obterRelatorioCliente(
       evidenciaUrl: null,
     }));
   const cronograma: AtividadeRelatorioCliente[] = [
+    ...visitas
+      .filter((visita) =>
+        ["planejada", "confirmada", "enviada", "reprogramada"].includes(visita.estado),
+      )
+      .map((visita) => ({
+        numero: `VISITA-${visita.id}`,
+        titulo:
+          visita.natureza === "extra" ? "Visita extra programada" : "Visita técnica programada",
+        descricao: `Início às ${visita.horaInicio}`,
+        data: visita.dia,
+        evidenciaUrl: null,
+      })),
     ...preventivas
       .filter(
         (preventiva) =>
