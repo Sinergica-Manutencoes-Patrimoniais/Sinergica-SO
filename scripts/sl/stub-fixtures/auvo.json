@@ -29,7 +29,7 @@
     },
     {
       "metodo": "GET",
-      "caminho": "^/v2/(tasks|customers|users|teams|equipments|products|services)/?$",
+      "caminho": "^/v2/[a-zA-Z]+/?$",
       "corpo": { "result": { "entityList": [], "pagedSearchReturnData": { "order": 0, "pageSize": 100, "page": 1, "totalItems": 0 } } }
     },
     {

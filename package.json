@@ -33,6 +33,7 @@
     "pr:pronto": "scripts/pr-pronto.sh",
     "ferramentas": "node scripts/sl/ferramentas.mjs --instalar",
     "stub": "node scripts/sl/stub-integracoes.mjs",
+    "e2e:sl": "scripts/sl/e2e",
     "db:b": "scripts/sl/run --nivel b -- node scripts/sl/db.mjs",
     "check:migrations-numeracao": "node scripts/check-migrations-numeracao.mjs",
     "check:story-id": "node scripts/check-story-id.mjs",

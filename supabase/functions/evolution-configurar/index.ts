@@ -439,33 +439,37 @@ function criarDependenciasDoAmbiente(token: string): DependenciasDoHandler {
   };
 }
 
-serve(async (req) => {
-  const cors = corsHeaders(req.headers.get("Origin"));
-  if (req.method === "OPTIONS") return new Response(null, { headers: cors, status: 204 });
-  const reqId = crypto.randomUUID().slice(0, 8);
+// Só serve quando é o ponto de entrada (no runtime). Importado por teste, não abre a porta 8000
+// (AddrInUse com outro deno de pé na VM); mesmo padrão de pcm-auvo-push e outras 7.
+if (import.meta.main) {
+  serve(async (req) => {
+    const cors = corsHeaders(req.headers.get("Origin"));
+    if (req.method === "OPTIONS") return new Response(null, { headers: cors, status: 204 });
+    const reqId = crypto.randomUUID().slice(0, 8);
 
-  try {
-    if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
-    const { userId } = await requireAuth(req);
-    const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
-    const input = InputSchema.parse(await req.json());
+    try {
+      if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
+      const { userId } = await requireAuth(req);
+      const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
+      const input = InputSchema.parse(await req.json());
 
-    const handler = criarHandler(criarDependenciasDoAmbiente(token));
-    const resultado = await handler(input, userId);
-    return json(200, resultado, cors);
-  } catch (error) {
-    if (error instanceof HttpError) return problem(error.status, error.message, reqId, cors);
-    if (error instanceof z.ZodError) return problem(422, "input_invalido", reqId, cors);
-    console.error(
-      JSON.stringify({
-        ts: new Date().toISOString(),
-        nivel: "error",
-        fn: FN,
-        reqId,
-        msg: "erro inesperado",
-        detail: String(error),
-      }),
-    );
-    return problem(502, "erro_interno", reqId, cors);
-  }
-});
+      const handler = criarHandler(criarDependenciasDoAmbiente(token));
+      const resultado = await handler(input, userId);
+      return json(200, resultado, cors);
+    } catch (error) {
+      if (error instanceof HttpError) return problem(error.status, error.message, reqId, cors);
+      if (error instanceof z.ZodError) return problem(422, "input_invalido", reqId, cors);
+      console.error(
+        JSON.stringify({
+          ts: new Date().toISOString(),
+          nivel: "error",
+          fn: FN,
+          reqId,
+          msg: "erro inesperado",
+          detail: String(error),
+        }),
+      );
+      return problem(502, "erro_interno", reqId, cors);
+    }
+  });
+}

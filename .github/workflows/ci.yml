@@ -61,16 +61,33 @@ jobs:
       # coerente com as versões fixadas aqui na CI (Supabase CLI, gitleaks).
       - name: Ferramentas fixadas, trava anti-produção e decisões do nível b (E00-S36/E00-S37)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node --test scripts/sl/guarda-ambiente.test.mjs scripts/sl/ferramentas.test.mjs scripts/sl/db.test.mjs scripts/sl/stub-integracoes.test.mjs
+        run: node --test scripts/sl/guarda-ambiente.test.mjs scripts/sl/ferramentas.test.mjs scripts/sl/db.test.mjs scripts/sl/stub-integracoes.test.mjs scripts/sl/e2e.test.mjs
+      - name: Manifesto de ambiente das Edge Functions e flags × netlify.toml × .env.example (E00-S42)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          node --test scripts/check-env-manifesto.test.mjs
+          node scripts/check-env-manifesto.mjs
       - name: Revogação imediata — policy nova sem releitura ao vivo (E00-S27)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/check-revogacao-coberta.mjs
-      - name: Tipos das Edge Functions
+      # E00-S44 — só as Edge Functions afetadas no PR (função tocada → ela; _shared, deno.*, ou
+      # arquivo de fora que alguma função importa → todas). Push na main: todas.
+      - name: Tipos das Edge Functions (afetadas)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: deno check --node-modules-dir=auto supabase/functions/*/index.ts
-      - name: Testes Deno das Edge Functions
+        run: |
+          alvos=$(node scripts/deno-afetadas.mjs check --base "origin/${{ github.base_ref || 'main' }}" ${{ github.event_name == 'push' && '--tudo' || '' }})
+          if [ -z "$alvos" ]; then echo "nenhuma Edge Function afetada"; exit 0; fi
+          echo "deno check em $(echo $alvos | wc -w) função(ões)"
+          deno check --node-modules-dir=auto $alvos
+      - name: Teste Deno não abre a porta 8000 ao importar index.ts (E00-S44)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: deno test --node-modules-dir=auto --allow-env --allow-net supabase/functions
+        run: node scripts/check-serve-importado.mjs
+      - name: Testes Deno das Edge Functions (afetadas)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          alvos=$(node scripts/deno-afetadas.mjs test --base "origin/${{ github.base_ref || 'main' }}" ${{ github.event_name == 'push' && '--tudo' || '' }})
+          if [ -z "$alvos" ]; then echo "nenhuma Edge Function afetada"; exit 0; fi
+          deno test --node-modules-dir=auto --allow-env --allow-net --permit-no-files $alvos
       - name: API de domínio — cinco camadas, sem SQL genérico (E01-S198)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/check-api-dominio-cinco-camadas.mjs
@@ -86,9 +103,16 @@ jobs:
         run: |
           curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz | tar -xz gitleaks
           ./gitleaks detect --source . --no-banner --redact --exit-code 1
-      - name: Dependências vulneráveis (runtime)
+      # E00-S44 — advisory novo não reprova PR que não mexeu em dependência (7 jobs vermelhos sem
+      # mudança de código). Aqui só roda se o lockfile mudou; o resto é o workflow agendado diário.
+      - name: Dependências vulneráveis (runtime, só se o lockfile mudou)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm audit --prod --audit-level=high
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && git diff --quiet "origin/${{ github.base_ref }}...HEAD" -- pnpm-lock.yaml; then
+            echo "pnpm-lock.yaml não mudou: auditoria fica no workflow agendado (auditoria-dependencias.yml)"
+            exit 0
+          fi
+          pnpm audit --prod --audit-level=high
 
       - name: Biome (repo inteiro, com baseline temporária)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -162,6 +186,11 @@ jobs:
           node-version: "22"
       - name: Convenções de migration (DROP sem reverso, CREATE POLICY sem GRANT)
         run: node scripts/lint-migrations.mjs
+      # E00-S43 — policy de SELECT/ALL que chega a FOR SHARE/UPDATE quebra todo GET com 25006.
+      - name: Policy de leitura sem trava de linha (E00-S43)
+        run: |
+          node --test scripts/check-policy-readonly.test.mjs
+          node scripts/check-policy-readonly.mjs
 
   db-tests:
     # Roda migrations + pgTAP contra um Postgres local via Docker — runners do GitHub Actions já

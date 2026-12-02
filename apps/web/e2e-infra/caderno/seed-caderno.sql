@@ -421,7 +421,10 @@ select gen_random_uuid(), v, 'cade0000-0000-4000-8000-00000000c00a', f, p, 480, 
 from (values
   ('cade0000-0000-4000-8000-0000000a1001'::uuid, 'cade0000-0000-4000-8000-0000000f1001'::uuid, 'Técnico líder'),
   ('cade0000-0000-4000-8000-0000000a1001', 'cade0000-0000-4000-8000-0000000f1002', 'Eletricista'),
-  ('cade0000-0000-4000-8000-0000000a1004', 'cade0000-0000-4000-8000-0000000f1001', 'Técnico líder')
+  ('cade0000-0000-4000-8000-0000000a1004', 'cade0000-0000-4000-8000-0000000f1001', 'Técnico líder'),
+  -- AUV-01: Visita B precisa de equipe para poder ser confirmada (sem ela: visita_incompleta).
+  ('cade0000-0000-4000-8000-0000000a1003', 'cade0000-0000-4000-8000-0000000f1002', 'Eletricista'),
+  ('cade0000-0000-4000-8000-0000000a1002', 'cade0000-0000-4000-8000-0000000f1001', 'Técnico líder')
 ) x(v, f, p);
 
 insert into pcm.visita_ordens_servico (id, visita_id, os_id, cliente_id, sequencia, estimativa_minutos, created_by)
@@ -530,6 +533,30 @@ insert into pcm.pmoc_properties (id, client_id, name, type, city, state, contact
 insert into pcm.pmoc_contracts (id, property_id, technician_name, crea, art_number, art_date, start_date, end_date, status, notes, created_by) values
   ('cade0000-0000-4000-8000-0000000a4101', 'cade0000-0000-4000-8000-0000000a4001', 'Eng. Fictício (Caderno)', 'CREA-0000000',
    'ART-CADERNO-0001', current_date - 30, current_date - 30, current_date + 335, 'ativo', 'Contrato fictício do caderno', 'cade0000-0000-4000-8000-000000000001');
+
+-- ---------------------------------------------------------------------------------------------
+-- 15) Contrato comercial fictício do Cliente A (calendário contratual: PLN-01, VIS-02). Cadeia
+--     oportunidade → proposta aceita → contrato ativo, com valores fictícios.
+-- ---------------------------------------------------------------------------------------------
+insert into comercial.oportunidades (id, cliente_id, etapa_id, titulo, created_by)
+select 'cade0000-0000-4000-8000-0000000a5001', 'cade0000-0000-4000-8000-00000000c00a', e.id,
+       'Contrato de manutenção — Cliente A (Caderno)', 'cade0000-0000-4000-8000-000000000001'
+from comercial.etapas_funil e where e.tipo = 'ganha' order by e.ordem limit 1;
+insert into comercial.propostas (id, oportunidade_id, tipo, status, escopo, preco_centavos, created_by)
+values ('cade0000-0000-4000-8000-0000000a5002', 'cade0000-0000-4000-8000-0000000a5001', 'volante', 'aceita',
+        'Manutenção predial semanal (fictício)', 500000, 'cade0000-0000-4000-8000-000000000001');
+insert into comercial.contratos (id, proposta_id, cliente_id, tipo, valor_mensal_centavos, dia_vencimento,
+  vigencia_inicio, status, created_by)
+values ('cade0000-0000-4000-8000-0000000a5003', 'cade0000-0000-4000-8000-0000000a5002', 'cade0000-0000-4000-8000-00000000c00a',
+        'volante', 500000, 10, current_date - 30, 'ativo', 'cade0000-0000-4000-8000-000000000001');
+
+-- ---------------------------------------------------------------------------------------------
+-- 16) Tipos de despesa fictícios (DSP-01). Em produção o catálogo vem do Auvo; aqui, auvo_id fictício.
+-- ---------------------------------------------------------------------------------------------
+insert into pcm.despesa_tipos (id, auvo_id, nome) values
+  ('cade0000-0000-4000-8000-0000000a6001', 990300001, 'Estacionamento (Caderno)'),
+  ('cade0000-0000-4000-8000-0000000a6002', 990300002, 'Alimentação (Caderno)'),
+  ('cade0000-0000-4000-8000-0000000a6003', 990300003, 'Combustível (Caderno)');
 
 commit;
 \o

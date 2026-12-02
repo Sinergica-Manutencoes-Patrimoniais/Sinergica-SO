@@ -63,3 +63,16 @@ test("deno: só as funções tocadas; _shared ou deno.json → todas; nada de fu
   }
   assert.deepEqual(alvosDeno([], { tudo: true }).test, ["supabase/functions"]);
 });
+
+test("deno: arquivo de fora que alguma função importa (apps/web/src) → todas as funções", () => {
+  const fora = new Set(["apps/web/src/features/pcm/application/xml-parser.ts"]);
+  assert.deepEqual(alvosDeno(["apps/web/src/features/pcm/application/xml-parser.ts"], { importadosDeFora: fora }).check, ["supabase/functions/*/index.ts"]);
+  assert.equal(alvosDeno(["apps/web/src/features/pcm/Tela.tsx"], { importadosDeFora: fora }), null);
+});
+
+test("importsDeForaDasFuncoes acha, transitivamente, o que as funções importam de apps/web", async () => {
+  const { importsDeForaDasFuncoes } = await import("./gates-estaticos.mjs");
+  const fora = importsDeForaDasFuncoes(new URL("..", import.meta.url).pathname);
+  assert.ok([...fora].some((f) => f.startsWith("apps/web/src/")));
+  assert.ok(![...fora].some((f) => f.startsWith("supabase/functions/")));
+});

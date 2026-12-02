@@ -44,6 +44,9 @@ function arquivos(dir) {
 }
 
 const PADRAO = /new Date\(([^()]*)\)\s*\.toLocaleDateString\(/g;
+// E04-S14 (classe "hoje em UTC"): o dia/mês de AGORA tirado de `toISOString()` é o de UTC, que
+// entre 21h e 0h em America/Sao_Paulo já é o dia seguinte. Use dataIsoLocal/competenciaLocalIso.
+const HOJE_EM_UTC = /new Date\(\)\s*\.toISOString\(\)\s*\.(?:slice|substring)\(\s*0\s*,\s*(?:7|8|10)\s*\)/g;
 
 function permitido(argumento) {
   const arg = argumento.trim();
@@ -67,6 +70,8 @@ for (const dir of RAIZ) {
           violacoes.push({ arquivo: relative(process.cwd(), caminho), linha: i + 1, trecho: m[0] });
         m = PADRAO.exec(linha);
       }
+      for (const h of linha.matchAll(HOJE_EM_UTC))
+        violacoes.push({ arquivo: relative(process.cwd(), caminho), linha: i + 1, trecho: h[0] });
     });
   }
 }
@@ -76,7 +81,7 @@ if (violacoes.length === 0) {
   process.exit(0);
 }
 console.error(
-  `✗ check-data-civil: ${violacoes.length} ocorrência(s). Use formatarDataBr/formatarCompetenciaBr (apps/web/src/lib/data-br.ts).\n`,
+  `✗ check-data-civil: ${violacoes.length} ocorrência(s). Use formatarDataBr/formatarCompetenciaBr/dataIsoLocal/competenciaLocalIso (apps/web/src/lib/data-br.ts).\n`,
 );
 for (const v of violacoes) console.error(`  ${v.arquivo}:${v.linha}: ${v.trecho}`);
 process.exit(1);

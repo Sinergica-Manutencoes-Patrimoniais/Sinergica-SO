@@ -29,6 +29,12 @@ update pcm.sso_mediacao_pendencias_retorno_gate set habilitado = true where id;
 update pcm.sso_criacao_os_mediada_gate set habilitado = true where id;
 -- E01-S193 S4a: devolver OS em Planejamento (sem Auvo) a Demanda.
 update pcm.sso_devolucao_demanda_gate set habilitado = true where id;
+-- S4b: devolver ao Backlog o escopo do Chamado em Demanda (T6).
+update pcm.sso_devolucao_demanda_backlog_gate set habilitado = true where id;
+-- S4b: alcance pela tela de "Composições de Backlog" → "Liberar escopo": a lista vem do ranking
+-- consistente (1111) e as Pendências do Item de sso_listar_pendencias_sem_parcela (0643).
+update pcm.sso_ranking_consistente_gate set habilitado = true where id;
+update pcm.sso_pendencias_sem_parcela_gate set habilitado = true where id;
 
 -- 2) Cadeia preventiva fictícia (mesmo desenho de E01-S193_demanda_liberacao_backlog.test.sql):
 --    plano aprovado → rotina no sistema → ocorrência → retorno com respostas Não OK → Pendências.
@@ -109,6 +115,33 @@ begin
   from unnest(array['execucao.validar', 'backlog.promover', 'chamado.escopo.gerir']) as acao
   on conflict (usuario_id, perfil_id, acao, cliente_id) do update set ativa = true;
   insert into e2e_backlog_saida values (cli, nome);
+end $$;
+
+-- 5) E01-S193 S4b: Cliente C novo nesta rodada, só do spec de devolução ao Backlog (não mexe nas
+--    contagens do Cliente A). QD-02 com 3 Pendências já compostas num Item de Backlog (o mesmo
+--    estado que sso_compor_backlog_pendencias grava; a composição pela tela é provada no BKL-01).
+do $$
+declare
+  cli uuid := gen_random_uuid();
+  comp uuid := gen_random_uuid();
+begin
+  insert into pcm.clientes(id, nome, tipo, status_comercial, ativo, cidade, estado, created_by)
+  values (cli, 'Cliente C Backlog S4b (E2E ' || to_char(clock_timestamp(), 'YYYYMMDD-HH24MISS') || ')',
+          'cliente', 'ativo', true, 'Cidade Fictícia', 'SP', 'e2e00000-0000-4000-8000-000000000001');
+  perform pg_temp.e2e_backlog_cadeia(cli, 'QD-02', array[
+    'Barramento oxidado',
+    'Tampa do quadro sem fecho',
+    'Cabo sem anilha']);
+  insert into config.sso_concessoes(usuario_id, acao, cliente_id, ativa)
+  select 'e2e00000-0000-4000-8000-000000000001', acao, cli, true
+  -- chamado.encerrar: a devolução cancela o Chamado (concessão individual, ADR-1690).
+  from unnest(array['execucao.validar', 'backlog.promover', 'chamado.escopo.gerir', 'chamado.encerrar']) as acao
+  on conflict (usuario_id, perfil_id, acao, cliente_id) do update set ativa = true;
+  insert into pcm.sso_backlog_composicoes(id, cliente_id, alvo_tipo, alvo_id, criado_por)
+    select comp, cli, 'sistema', p.alvo_id, 'e2e00000-0000-4000-8000-000000000001'
+    from pcm.sso_pendencias_tecnicas p where p.cliente_id = cli limit 1;
+  insert into pcm.sso_backlog_pendencias(composicao_id, pendencia_id, revisao_origem)
+    select comp, p.id, p.revisao from pcm.sso_pendencias_tecnicas p where p.cliente_id = cli;
 end $$;
 
 select cliente_id || '|' || nome from e2e_backlog_saida;

@@ -38,12 +38,6 @@ export const TESTES_PENDENTES: TestePendente[] = [
 
   // ── desatualizados: a tela mudou ──
   {
-    arquivo: "backlog-gut.spec.ts",
-    categoria: "defeito",
-    motivo:
-      "defeito de produto (E00-S32): o tooltip da fila do Backlog não mostra a Observação; resumoParaOrdem (operacao-queries.ts) zera descricao/observacao desde 705c0ae8 (E01-S145). Seletor do botão já atualizado",
-  },
-  {
     arquivo: "clientes-marcacoes.spec.ts",
     teste: "marcação do cliente aparece na Visão 360",
     categoria: "defeito",

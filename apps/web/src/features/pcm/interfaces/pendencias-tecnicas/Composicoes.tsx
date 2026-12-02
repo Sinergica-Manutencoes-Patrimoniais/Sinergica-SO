@@ -7,6 +7,7 @@ import { DiagnosticoComposicoesVazias } from "./DiagnosticoComposicoesVazias";
 import { DividirComposicao } from "./DividirComposicao";
 import { EscopoEvidencias } from "./EscopoEvidencias";
 import { HistoricoSelecao } from "./HistoricoSelecao";
+import { ItemBacklogOrigem } from "./ItemBacklogOrigem";
 import { LiberarEscopo } from "./LiberarEscopo";
 import { VinculoChamado } from "./VinculoChamado";
 
@@ -436,6 +437,15 @@ function Prioridade({
         {item.alvo_tipo} · {item.alvo_id} · {item.total} pendência(s) ·{" "}
         {item.score === null ? "Prioridade não calculada" : `GUTD ${item.score.toFixed(2)}`}
       </p>
+      {/* E01-S193 S4b: mesmo Item de Backlog depois de uma devolução (sucessora agrupada pela raiz). */}
+      {flagLigada("VITE_SSO_DEVOLVER_DEMANDA_BACKLOG_ENABLED") && (
+        <ItemBacklogOrigem
+          userId={userId}
+          clienteId={clienteId}
+          composicaoId={item.id}
+          revisao={item.revisao}
+        />
+      )}
       <EscopoEvidencias userId={userId} clienteId={clienteId} composicaoId={item.id} />
       <HistoricoSelecao userId={userId} clienteId={clienteId} composicaoId={item.id} />
       {flagLigada("VITE_SSO_DIVIDIR_BACKLOG_ENABLED") && (

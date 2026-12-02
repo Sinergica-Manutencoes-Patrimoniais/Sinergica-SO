@@ -3,6 +3,7 @@ pcm.feriado_declarado_gate
 pcm.ocorrencia_rotina_gate
 pcm.plano_transicao_gate
 pcm.sso_acesso_geracao_visita_gate
+pcm.sso_aprovacao_versao_esperada_gate
 pcm.sso_atestado_grupo_gate
 pcm.sso_atestado_grupo_mediado_gate
 pcm.sso_avaliacao_impacto_revisao_gate
