@@ -52,3 +52,5 @@ VITE_SSO_MATERIAIS_POR_ITEM_ENABLED=true \
   SUPABASE_TEST_PASSWORD=caderno-local-somente \
   scripts/sl/run --nivel c -- node scripts/sl/e2e.mjs rodar -- materiais-por-item.spec.ts
 ```
+
+Em 02/12/2026, na base `bdc11cc5` com a migration 1935, o pgTAP seletivo passou em três arquivos. O caderno passou em MAT-01 e MAT-02 com P-12 ativo e Gestor PCM. O rolo preservou a disponibilidade informada, a lista ficou Parcial e a aquisição de 10 de 11 deixou saldo 1. O stub de integrações registrou zero chamadas nessa rodada.
