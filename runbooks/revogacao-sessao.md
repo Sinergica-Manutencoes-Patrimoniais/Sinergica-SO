@@ -47,6 +47,65 @@ Três situações previsíveis do mecanismo da migration `1924_E00-S27_encerra_s
   (o pgTAP `E00-S27_encerra_sessao_gate_request.test.sql` passa a falhar de propósito enquanto ele estiver desligado).
 - Religar: `alter role authenticator set pgrst.db_pre_request to 'public.sso_verificar_sessao'; notify pgrst, 'reload config';`
 
+## E00-S47 (ADR-1720): logout e troca de papel
+- O gate nega token de sessão apagada/vencida ou sem `session_id` (401 `sessao_revogada`) e
+  aplica ao request os claims vigentes (papel/módulos/Cliente), sem erro. "Volto para o login ao
+  clicar" logo depois de "Sair" em outro dispositivo é esperado (o `signOut()` é global).
+
+### Ordem de publicação: dois PRs, dois merges
+A integração Supabase ↔ GitHub aplica as migrations **e** republica as Edge Functions no mesmo
+merge na `main`, sem pausa entre os dois. Por isso a E00-S47 vai em **dois PRs**:
+
+| PR | Branch | Conteúdo | Compatível com |
+|---|---|---|---|
+| **A** | `feat/E00-S47-a-gate-front` | front (CSP, encerramento de sessão por credencial e entre abas), migration 1947 (gate + `sso_claims_vigentes()`), testes, docs | as Edges **atuais** (nenhuma Edge muda; elas não usam a RPC nova) e o front antigo |
+| **B** | `feat/E00-S47-b-edges-claims-vigentes` (em cima de A) | `_shared/auth.ts` com `claimsVigentes(req)` + as 24 Edges que passam a usá-lo + teste de integração | só funciona com a 1947 aplicada |
+
+1. Merge do **PR A**. A integração aplica a 1947 (e republica o front pelo Netlify).
+2. **Smoke da 1947 em produção** (abaixo). Só segue se os três itens passarem.
+3. Merge do **PR B** (rebase na `main` antes). A integração republica as 24 Edges.
+4. Smoke das Edges (abaixo).
+
+Se o smoke da 1947 falhar: **não** mergear o PR B; voltar o gate (rollback, passo 2) e abrir
+incidente. O PR A sozinho já fecha o logout e a troca de papel no PostgREST; o PR B fecha as Edges.
+
+### Smoke da 1947 (entre o PR A e o PR B; só leitura)
+1. `select r.rolconfig from pg_roles r where r.rolname = 'authenticator';` contém
+   `pgrst.db_pre_request=public.sso_verificar_sessao`;
+2. `select p.proowner::regrole, p.provolatile, position('sso.claims_vigentes' in p.prosrc) > 0 as gate_novo
+   from pg_proc p where p.oid = 'public.sso_verificar_sessao()'::regprocedure;` → dono esperado, `v`, `true`;
+3. com uma conta de teste (não um usuário real): entrar no app e abrir uma tela de leitura (200);
+   `POST /rest/v1/rpc/sso_claims_vigentes` com o token dela → **200** com o papel e os módulos
+   atuais (é a RPC de que o PR B depende); "Sair" e repetir a leitura com o token copiado antes
+   → 401 `sessao_revogada`.
+
+### Smoke das Edges (depois do PR B)
+- Com a mesma conta de teste, uma ação de leitura que passe por uma Edge de mídia (ex.: abrir uma
+  foto mediada) → 200. Logs da Edge sem `sso_claims_vigentes_sem_gate`.
+- Se o gate estiver ausente ou voltado à 1924, as Edges **falham fechado**, mas com códigos
+  diferentes: as de autorização por papel/módulo e as de preventivas devolvem **503**
+  ("Não foi possível confirmar as permissões atuais"); as de mídia mediada (`pcm-foto-*`,
+  `pcm-documento-*`, `pcm-evidencia-*`, `pcm-ingestao-foto-*`, `faturavel-comprovante-seguro`)
+  capturam qualquer falha de identidade e devolvem **401**. Para diagnosticar, olhe o log da Edge
+  (erro da RPC), não só o código HTTP.
+
+### Rollback (ordem inversa)
+1. **Edges primeiro:** reverter o PR B (revert na `main` republica as 24 Edges anteriores).
+2. **Depois o gate:** recriar `public.sso_verificar_sessao()` com o corpo da migration `1924` e
+   `notify pgrst, 'reload config';` (o front funciona com os dois corpos).
+3. Por último (opcional), `drop function if exists public.sso_claims_vigentes();`.
+- Se o gate voltar à 1924 com as Edges do PR B ainda no ar (rollback parcial), elas falham
+  fechado (503/401 como acima) — nunca autorizam pelo papel antigo. Termine o passo 1.
+- **Não** use o reset de `db_pre_request` da seção "Rollback / mitigação" para reverter a 1947:
+  ele tira também a proteção da 1924.
+- Erro `sso_gate_contrato_hook` em todo request: o `custom_access_token_hook` mudou e deixou de
+  preservar `sub`/`role`/`session_id`/`iat`/`exp`/`aud`. Volte o hook ou o gate (passo 2).
+
+### Diagnóstico de lock
+Além de `config.usuarios`, o gate lê `auth.sessions`, `config.usuario_modulos`, `config.grupos`,
+`config.grupo_modulos` e `config.usuario_cliente` em todo request autenticado; DDL com
+`ACCESS EXCLUSIVE` em qualquer uma delas trava a API.
+
 ## Autoridade e SLA
 - Quem executa: `@devops`/superadmin com acesso ao SQL editor. Quem pode acionar: gestão ou plantão.
 - SLA: (1) encerrar a sessão em até 1 h (janela máxima do access token); (2)/(3) mitigar em até 15 min.

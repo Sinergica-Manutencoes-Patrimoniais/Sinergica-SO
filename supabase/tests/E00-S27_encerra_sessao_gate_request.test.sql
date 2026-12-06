@@ -18,6 +18,8 @@ insert into config.usuarios(user_id,papel,nome,ativo) values
 
 -- Duas sessões do colaborador (dois dispositivos) e uma do síndico, com refresh token cada.
 insert into auth.sessions(id,user_id,created_at,updated_at) values
+ ('e0027100-0000-4000-8000-0000000000a4','e0027100-0000-4000-8000-000000000001',now(),now()),
+ ('e0027100-0000-4000-8000-0000000000a5','e0027100-0000-4000-8000-000000000004',now(),now()),
  ('e0027100-0000-4000-8000-0000000000a1','e0027100-0000-4000-8000-000000000002',now(),now()),
  ('e0027100-0000-4000-8000-0000000000a2','e0027100-0000-4000-8000-000000000002',now(),now()),
  ('e0027100-0000-4000-8000-0000000000a3','e0027100-0000-4000-8000-000000000003',now(),now());
@@ -30,11 +32,11 @@ insert into auth.refresh_tokens(instance_id,token,user_id,revoked,created_at,upd
 create temp table jwt_s27b(nome text primary key, claims text) on commit drop;
 grant select on jwt_s27b to authenticated, anon, service_role;
 insert into jwt_s27b values
- ('colab_antigo', json_build_object('sub','e0027100-0000-4000-8000-000000000002','role','authenticated','user_role','colaborador','iat',extract(epoch from now())::bigint - 60)::text),
- ('sindico',      json_build_object('sub','e0027100-0000-4000-8000-000000000003','role','authenticated','user_role','cliente-sindico','iat',extract(epoch from now())::bigint - 60)::text),
- ('sem_perfil',   json_build_object('sub','e0027100-0000-4000-8000-000000000004','role','authenticated','iat',extract(epoch from now())::bigint - 60)::text),
- ('superadmin',   json_build_object('sub','e0027100-0000-4000-8000-000000000001','role','authenticated','user_role','superadmin','iat',extract(epoch from now())::bigint - 60)::text),
- ('papel_nulo',   json_build_object('sub','e0027100-0000-4000-8000-000000000004','role','authenticated','user_role',null,'iat',extract(epoch from now())::bigint - 60)::text),
+ ('colab_antigo', json_build_object('session_id','e0027100-0000-4000-8000-0000000000a1','sub','e0027100-0000-4000-8000-000000000002','role','authenticated','user_role','colaborador','iat',extract(epoch from now())::bigint - 60)::text),
+ ('sindico',      json_build_object('session_id','e0027100-0000-4000-8000-0000000000a3','sub','e0027100-0000-4000-8000-000000000003','role','authenticated','user_role','cliente-sindico','user_modulos',json_build_object('area-cliente','leitura'),'iat',extract(epoch from now())::bigint - 60)::text),
+ ('sem_perfil',   json_build_object('session_id','e0027100-0000-4000-8000-0000000000a5','sub','e0027100-0000-4000-8000-000000000004','role','authenticated','iat',extract(epoch from now())::bigint - 60)::text),
+ ('superadmin',   json_build_object('session_id','e0027100-0000-4000-8000-0000000000a4','sub','e0027100-0000-4000-8000-000000000001','role','authenticated','user_role','superadmin','iat',extract(epoch from now())::bigint - 60)::text),
+ ('papel_nulo',   json_build_object('session_id','e0027100-0000-4000-8000-0000000000a5','sub','e0027100-0000-4000-8000-000000000004','role','authenticated','user_role',null,'iat',extract(epoch from now())::bigint - 60)::text),
  ('perfil_apagado', json_build_object('sub','e0027100-0000-4000-8000-000000000005','role','authenticated','user_role','superadmin','iat',extract(epoch from now())::bigint - 60)::text),
  ('anon',         '{"role":"anon"}'),
  ('service',      '{"role":"service_role"}');
@@ -101,7 +103,9 @@ select set_config('request.jwt.claims',(select claims from jwt_s27b where nome='
 set local role authenticated;
 select throws_like($$select public.sso_verificar_sessao()$$,'%sessao_revogada%','JWT emitido antes do encerramento segue negado mesmo após reativar');
 reset role;
-select set_config('request.jwt.claims',json_build_object('sub','e0027100-0000-4000-8000-000000000002','role','authenticated','user_role','colaborador','iat',extract(epoch from clock_timestamp())::bigint + 5)::text,true);
+-- E00-S47: login novo = sessão nova (a revogação apagou as antigas).
+insert into auth.sessions(id,user_id,created_at,updated_at) values ('e0027100-0000-4000-8000-0000000000a6','e0027100-0000-4000-8000-000000000002',now(),now());
+select set_config('request.jwt.claims',json_build_object('session_id','e0027100-0000-4000-8000-0000000000a6','sub','e0027100-0000-4000-8000-000000000002','role','authenticated','user_role','colaborador','iat',extract(epoch from clock_timestamp())::bigint + 5)::text,true);
 set local role authenticated;
 select lives_ok($$select public.sso_verificar_sessao()$$,'login novo depois de reativar passa');
 reset role;

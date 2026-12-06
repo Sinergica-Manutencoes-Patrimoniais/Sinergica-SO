@@ -5,9 +5,14 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../lib/supabase-client", () => ({
-  supabase: new Proxy({}, {
-    get: () => { throw new Error("Acesso inesperado ao Supabase em teste unitário"); },
-  }),
+  supabase: new Proxy(
+    {},
+    {
+      get: () => {
+        throw new Error("Acesso inesperado ao Supabase em teste unitário");
+      },
+    },
+  ),
   supabaseUrl: "http://127.0.0.1:1",
 }));
 import { AuthProvider } from "../../../app/auth-context";
@@ -32,10 +37,21 @@ vi.mock("./DrawerDetalheAtivo", () => ({
   DrawerDetalheAtivo: () => <div>Detalhe do componente</div>,
 }));
 vi.mock("../../auth/application/get-session", () => ({
-  getSession: vi.fn().mockResolvedValue({ status: "autenticado", usuario: { id: "usuario-teste", email: "teste@example.test", nome: "Teste", papel: "colaborador" } }),
+  getSession: vi
+    .fn()
+    .mockResolvedValue({
+      status: "autenticado",
+      usuario: {
+        id: "usuario-teste",
+        email: "teste@example.test",
+        nome: "Teste",
+        papel: "colaborador",
+      },
+    }),
 }));
 vi.mock("../../auth/infrastructure/supabase-auth-adapter", () => ({
   supabaseAuthAdapter: { onAuthStateChange: () => () => {}, signOut: vi.fn() },
+  aoSessaoRemovidaEmOutraAba: () => () => {},
 }));
 
 import { DrawerDetalheSistema } from "./DrawerDetalheSistema";
@@ -103,12 +119,12 @@ function renderDrawer(
     ...render(
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-        <DrawerDetalheSistema
-          sistemaId="s-1"
-          clienteEsperadoId="c-1"
-          onClose={onClose}
-          onAbrirOs={onAbrirOs}
-        />
+          <DrawerDetalheSistema
+            sistemaId="s-1"
+            clienteEsperadoId="c-1"
+            onClose={onClose}
+            onAbrirOs={onAbrirOs}
+          />
         </AuthProvider>
       </QueryClientProvider>,
     ),
@@ -177,18 +193,34 @@ describe("DrawerDetalheSistema — E01-S162", () => {
 
   it("permite abrir cada OS da mesma ocorrência sem escolher uma como única", async () => {
     const abrir = vi.fn();
-    renderDrawer(vi.fn(), abrir, [{
-      id: "plano-1", plano: "Preventiva", alvo: "Bomba", planoPausado: false,
-      periodicidade: "1 meses", proximoVencimento: "2026-10-15",
-      ocorrencias: [{
-        id: "ocorrencia-1", vencimento: "2026-10-15", visitaEm: null, estado: "disponivel",
-        resultado: "pendente", concluidaEm: null, tecnicoNome: null, osId: null, osNumero: null,
-        auvoTaskId: null, ordensVinculadas: [
-          { id: "os-a", numero: "OS-A", status: "finalizado" },
-          { id: "os-b", numero: "OS-B", status: "planejamento" },
+    renderDrawer(vi.fn(), abrir, [
+      {
+        id: "plano-1",
+        plano: "Preventiva",
+        alvo: "Bomba",
+        planoPausado: false,
+        periodicidade: "1 meses",
+        proximoVencimento: "2026-10-15",
+        ocorrencias: [
+          {
+            id: "ocorrencia-1",
+            vencimento: "2026-10-15",
+            visitaEm: null,
+            estado: "disponivel",
+            resultado: "pendente",
+            concluidaEm: null,
+            tecnicoNome: null,
+            osId: null,
+            osNumero: null,
+            auvoTaskId: null,
+            ordensVinculadas: [
+              { id: "os-a", numero: "OS-A", status: "finalizado" },
+              { id: "os-b", numero: "OS-B", status: "planejamento" },
+            ],
+          },
         ],
-      }],
-    }]);
+      },
+    ]);
     await userEvent.click(await screen.findByRole("button", { name: "OS-B · planejamento" }));
     expect(abrir).toHaveBeenCalledWith("os-b");
     expect(screen.getByRole("button", { name: "OS-A · finalizado" })).toBeInTheDocument();

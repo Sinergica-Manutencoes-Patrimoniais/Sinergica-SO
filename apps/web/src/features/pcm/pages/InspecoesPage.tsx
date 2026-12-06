@@ -2680,7 +2680,8 @@ async function extrairTextoPdfOuTexto(file: File): Promise<string> {
   }
   const pdfjs = await carregarPdfJs();
   const buffer = await file.arrayBuffer();
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
+  const pdf = await pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false })
+    .promise;
   const partes: string[] = [];
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
     const page = await pdf.getPage(pageNumber);
@@ -2693,12 +2694,10 @@ async function extrairTextoPdfOuTexto(file: File): Promise<string> {
 async function carregarPdfJs(): Promise<PdfJsLib> {
   const win = window as typeof window & { pdfjsLib?: PdfJsLib };
   if (!win.pdfjsLib) {
-    const importarModulo = new Function("url", "return import(url)") as (
-      url: string,
-    ) => Promise<PdfJsLib>;
-    win.pdfjsLib = await importarModulo(
-      "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs",
-    );
+    // E00-S47: `import()` direto em vez de `new Function` — a CSP não libera `unsafe-eval`.
+    // `@vite-ignore` mantém a URL externa fora do bundle.
+    const url = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
+    win.pdfjsLib = (await import(/* @vite-ignore */ url)) as PdfJsLib;
   }
   win.pdfjsLib.GlobalWorkerOptions.workerSrc =
     "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";

@@ -273,7 +273,9 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy        = "strict-origin-when-cross-origin"
     Permissions-Policy     = "camera=(), microphone=(), geolocation=()"
-
+    # E00-S47 — a Content-Security-Policy NÃO fica aqui: o build grava `dist/_headers` com ela e
+    # a origem exata do Supabase do ambiente (apps/web/src/config/csp.ts, plugin no vite.config).
+    # Rollback só da CSP: tirar `cspNetlify()` dos plugins e publicar.
 # Cache longo para assets com hash de conteúdo
 [[headers]]
   for = "/assets/*"
