@@ -6,7 +6,7 @@
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { corsHeaders } from "../_shared/cors.ts";
-import { HttpError, requireAuth } from "../_shared/auth.ts";
+import { claimsVigentes, HttpError, requireAuth } from "../_shared/auth.ts";
 import { AuvoApiError, auvoGet } from "../_shared/auvo/client.ts";
 
 const FN = "pcm-auvo-tickets-referencia";
@@ -28,7 +28,7 @@ serve(async (req) => {
     if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
 
     await requireAuth(req);
-    const claims = claimsFrom(req);
+    const claims = await claimsVigentes(req);
     const podeAcessar = claims.user_role === "superadmin" || ["leitura", "escrita"].includes(claims.user_modulos?.pcm ?? "");
     if (!podeAcessar) throw new HttpError(403, "Sem permissão de leitura no PCM");
 
@@ -56,17 +56,6 @@ serve(async (req) => {
     return problem(500, "Erro interno", reqId, cors);
   }
 });
-
-function claimsFrom(req: Request): { user_role?: string; user_modulos?: Record<string, string> } {
-  const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
-  const [, payload] = token.split(".");
-  if (!payload) return {};
-  try {
-    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-  } catch {
-    return {};
-  }
-}
 
 function json(status: number, body: unknown, cors: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {

@@ -4,6 +4,7 @@ import { z } from "https://deno.land/x/zod@v3.23.8/mod.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import {
+  claimsVigentes,
   getSupabaseServiceKey,
   HttpError,
   requireAuth,
@@ -28,20 +29,11 @@ const Input = z.object({
   visitaEm: z.string().datetime(),
 });
 
-function podeEscrever(req: Request): boolean {
-  const parte =
-    (req.headers.get("Authorization")?.replace("Bearer ", "") ?? "").split(
-      ".",
-    )[1];
-  try {
-    const claims = JSON.parse(
-      atob((parte ?? "").replace(/-/g, "+").replace(/_/g, "/")),
-    );
-    return claims.user_role === "superadmin" ||
-      claims.user_modulos?.pcm === "escrita";
-  } catch {
-    return false;
-  }
+// E00-S47 (ADR-1720): papel/módulos VIGENTES (banco, pelo gate), não os carimbados no JWT — esta
+// função escreve com service role e envia ao Auvo em seguida.
+async function podeEscrever(req: Request): Promise<boolean> {
+  const claims = await claimsVigentes(req);
+  return claims.user_role === "superadmin" || claims.user_modulos?.pcm === "escrita";
 }
 export function extrairTaskId(resposta: unknown): number | null {
   const corpo = resposta as {
@@ -100,7 +92,7 @@ if (import.meta.main) {
     try {
       if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
       const { userId } = await requireAuth(req);
-      if (!podeEscrever(req)) {
+      if (!(await podeEscrever(req))) {
         throw new HttpError(403, "Sem permissão de escrita no PCM");
       }
       const input = Input.parse(await req.json());

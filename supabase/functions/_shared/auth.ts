@@ -76,3 +76,34 @@ export function requireServiceRole(req: Request): void {
     throw unauthorized("Chamada interna não autorizada");
   }
 }
+
+/** Claims de autorização vigentes do usuário do Bearer (E00-S47, ADR-1720). */
+export interface ClaimsVigentes {
+  sub?: string;
+  user_role?: string | null;
+  user_modulos?: Record<string, string>;
+  cliente_id?: string | null;
+}
+
+/**
+ * E00-S47: papel, módulos e Cliente do usuário AGORA, não os carimbados no JWT na emissão.
+ * Chama `public.sso_claims_vigentes()` pelo PostgREST com o Bearer do usuário: o pedido passa
+ * pelo gate `sso_verificar_sessao` (sessão encerrada → 401) e devolve os claims já atualizados
+ * pelo hook. Use em toda Edge Function que autoriza por `user_role`/`user_modulos` — ler o
+ * payload do JWT direto deixaria valer o papel antigo até o token expirar (até 1 h).
+ */
+export async function claimsVigentes(req: Request): Promise<ClaimsVigentes> {
+  const token = req.headers.get("Authorization")?.replace("Bearer ", "");
+  if (!token) throw unauthorized("Token ausente");
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+    { global: { headers: { Authorization: `Bearer ${token}` } } },
+  );
+  const { data, error } = await supabase.rpc("sso_claims_vigentes");
+  if (error) {
+    if (error.code === "sessao_revogada") throw unauthorized("Sessão encerrada. Entre novamente.");
+    throw new HttpError(503, "Não foi possível confirmar as permissões atuais");
+  }
+  return (data ?? {}) as ClaimsVigentes;
+}

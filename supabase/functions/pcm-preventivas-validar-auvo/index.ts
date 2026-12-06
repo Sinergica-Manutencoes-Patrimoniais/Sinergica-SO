@@ -5,6 +5,7 @@ import { z } from "https://deno.land/x/zod@v3.23.8/mod.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import {
+  claimsVigentes,
   getSupabaseServiceKey,
   HttpError,
   requireAuth,
@@ -29,16 +30,10 @@ const Input = z.object({
   alvoTipo: z.enum(["sistema", "equipamento"]),
   visitaEm: z.string().datetime(),
 });
-function claims(req: Request): Record<string, unknown> {
-  try {
-    const p =
-      (req.headers.get("Authorization")?.replace("Bearer ", "") ?? "").split(
-        ".",
-      )[1];
-    return JSON.parse(atob((p ?? "").replace(/-/g, "+").replace(/_/g, "/")));
-  } catch {
-    return {};
-  }
+// E00-S47 (ADR-1720): papel VIGENTE (banco, pelo gate), não o carimbado no JWT — esta função
+// usa service role e fala com o Auvo em seguida.
+async function claims(req: Request): Promise<Record<string, unknown>> {
+  return (await claimsVigentes(req)) as Record<string, unknown>;
 }
 /** Auvo v2 pode devolver o identificador diretamente em `result` ou em um objeto. */
 export function taskId(valor: unknown): number | null {
@@ -240,7 +235,7 @@ if (import.meta.main) {
         throw new HttpError(405, "Método não permitido");
       }
       const { userId } = await requireAuth(req);
-      const c = claims(req);
+      const c = await claims(req);
       if (c.user_role !== "superadmin") {
         throw new HttpError(
           403,

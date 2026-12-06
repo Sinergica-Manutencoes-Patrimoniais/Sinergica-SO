@@ -1,6 +1,8 @@
+// E00-S47 (ADR-1720): o papel repassado às RPCs de serviço vem de claimsVigentes(req) (banco,
+// pelo gate), não do payload do JWT, que pode carregar um papel já retirado.
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { getSupabaseServiceKey, requireAuth } from "../_shared/auth.ts";
+import { claimsVigentes, getSupabaseServiceKey, requireAuth } from "../_shared/auth.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { criarHandler } from "../financeiro-comprovante-seguro/handler.ts";
 
@@ -13,7 +15,7 @@ async function identidadeValidada(req: Request): Promise<{ userId: string; userR
   if (!token) throw new Error("Token ausente");
   const parte = token.split(".")[1]; if (!parte) throw new Error("Token inválido");
   const base64 = parte.replace(/-/g, "+").replace(/_/g, "/");
-  const claims: unknown = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
+  const claims: unknown = (await claimsVigentes(req));
   if (!claims || typeof claims !== "object" || !("sub" in claims) || claims.sub !== userId || !("user_role" in claims) || typeof claims.user_role !== "string" || !claims.user_role) throw new Error("Claims inválidos");
   return { userId, userRole: claims.user_role };
 }

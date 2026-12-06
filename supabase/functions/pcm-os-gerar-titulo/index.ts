@@ -6,23 +6,12 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { z } from "https://deno.land/x/zod@v3.23.8/mod.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
-import { getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.ts";
+import { getSupabaseServiceKey, claimsVigentes, HttpError, requireAuth } from "../_shared/auth.ts";
 import { gerarTituloOsViaOpenRouter, obterConfiguracaoOpenRouter, OpenRouterApiError } from "../_shared/openrouter.ts";
 import { sanearTituloGerado } from "../_shared/titulo-os.ts";
 
 const FN = "pcm-os-gerar-titulo";
 const InputSchema = z.object({ descricao: z.string().min(1) });
-
-function claimsFrom(req: Request): { user_role?: string; user_modulos?: Record<string, string> } {
-  const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
-  const payload = token.split(".")[1];
-  if (!payload) return {};
-  try {
-    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-  } catch {
-    return {};
-  }
-}
 
 serve(async (req) => {
   const cors = corsHeaders(req.headers.get("Origin"));
@@ -32,7 +21,7 @@ serve(async (req) => {
   try {
     if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
     await requireAuth(req);
-    const claims = claimsFrom(req);
+    const claims = await claimsVigentes(req);
     if (claims.user_role !== "superadmin" && !claims.user_modulos?.pcm) {
       throw new HttpError(403, "Sem acesso ao PCM");
     }

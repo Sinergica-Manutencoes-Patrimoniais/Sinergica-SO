@@ -8,7 +8,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { z } from "https://deno.land/x/zod@v3.23.8/mod.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
-import { getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.ts";
+import { getSupabaseServiceKey, claimsVigentes, HttpError, requireAuth } from "../_shared/auth.ts";
 import { resolveAuvoPriority } from "../_shared/auvo/priority-map.ts";
 import { resolveAuvoTaskTypeId } from "../_shared/auvo/task-type-map.ts";
 import { envioLegadoBloqueado } from "../_shared/auvo/trava-envio-legado.ts";
@@ -24,16 +24,6 @@ const InputSchema = z.object({
   motivo: z.string().trim().min(1).max(2000).optional(),
 });
 
-function claimsFrom(req: Request): { user_role?: string; user_modulos?: Record<string, string> } {
-  const payload = (req.headers.get("Authorization")?.replace("Bearer ", "") ?? "").split(".")[1];
-  if (!payload) return {};
-  try {
-    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-  } catch {
-    return {};
-  }
-}
-
 serve(async (req) => {
   const cors = corsHeaders(req.headers.get("Origin"));
   if (req.method === "OPTIONS") return new Response(null, { headers: cors, status: 204 });
@@ -42,7 +32,7 @@ serve(async (req) => {
   try {
     if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
     const { userId } = await requireAuth(req);
-    const claims = claimsFrom(req);
+    const claims = await claimsVigentes(req);
     if (claims.user_role !== "superadmin" && claims.user_modulos?.pcm !== "escrita") {
       throw new HttpError(403, "Sem permissão de escrita no PCM");
     }
