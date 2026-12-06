@@ -37,17 +37,15 @@ vi.mock("./DrawerDetalheAtivo", () => ({
   DrawerDetalheAtivo: () => <div>Detalhe do componente</div>,
 }));
 vi.mock("../../auth/application/get-session", () => ({
-  getSession: vi
-    .fn()
-    .mockResolvedValue({
-      status: "autenticado",
-      usuario: {
-        id: "usuario-teste",
-        email: "teste@example.test",
-        nome: "Teste",
-        papel: "colaborador",
-      },
-    }),
+  getSession: vi.fn().mockResolvedValue({
+    status: "autenticado",
+    usuario: {
+      id: "usuario-teste",
+      email: "teste@example.test",
+      nome: "Teste",
+      papel: "colaborador",
+    },
+  }),
 }));
 vi.mock("../../auth/infrastructure/supabase-auth-adapter", () => ({
   supabaseAuthAdapter: { onAuthStateChange: () => () => {}, signOut: vi.fn() },
