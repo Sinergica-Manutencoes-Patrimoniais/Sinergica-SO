@@ -3,27 +3,13 @@
 // checklist normalizado, para o import de assessment classificar localmente via a Edge de IA.
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { corsHeaders } from "../_shared/cors.ts";
-import { HttpError, requireAuth } from "../_shared/auth.ts";
+import { claimsVigentes, HttpError, requireAuth } from "../_shared/auth.ts";
 import { AuvoApiError, auvoGet } from "../_shared/auvo/client.ts";
 
 type JsonObject = Record<string, unknown>;
 
 function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function claimsFrom(req: Request): { user_role?: string; user_modulos?: Record<string, string> } {
-  const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
-  const [, payload] = token.split(".");
-  if (!payload) return {};
-  try {
-    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as {
-      user_role?: string;
-      user_modulos?: Record<string, string>;
-    };
-  } catch {
-    return {};
-  }
 }
 
 /** A API devolve a tarefa em `result`; payloads de webhook variam, então aceita os nomes já
@@ -59,7 +45,7 @@ if (import.meta.main) {
     try {
       if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
       await requireAuth(req);
-      const claims = claimsFrom(req);
+      const claims = await claimsVigentes(req);
       if (claims.user_role !== "superadmin" && claims.user_modulos?.pcm !== "escrita") {
         throw new HttpError(403, "Sem permissão de escrita no PCM");
       }

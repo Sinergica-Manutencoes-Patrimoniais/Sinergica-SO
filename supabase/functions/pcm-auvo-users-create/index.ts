@@ -6,7 +6,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
-import { getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.ts";
+import { getSupabaseServiceKey, claimsVigentes, HttpError, requireAuth } from "../_shared/auth.ts";
 import { AuvoApiError, auvoPost } from "../_shared/auvo/client.ts";
 
 const FN = "pcm-auvo-users-create";
@@ -37,7 +37,7 @@ serve(async (req) => {
   try {
     if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
     const { userId } = await requireAuth(req);
-    const claims = claimsFrom(req);
+    const claims = await claimsVigentes(req);
     if (claims.user_role !== "superadmin" && claims.user_modulos?.pcm !== "escrita") {
       throw new HttpError(403, "Sem permissão de escrita no PCM");
     }
@@ -124,17 +124,6 @@ function validar(raw: unknown): Required<Input> {
 
 function texto(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function claimsFrom(req: Request): { user_role?: string; user_modulos?: Record<string, string> } {
-  const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
-  const [, payload] = token.split(".");
-  if (!payload) return {};
-  try {
-    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-  } catch {
-    return {};
-  }
 }
 
 function json(status: number, body: unknown, cors: Record<string, string>): Response {

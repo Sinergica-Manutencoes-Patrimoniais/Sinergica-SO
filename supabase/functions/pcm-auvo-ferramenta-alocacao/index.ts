@@ -5,7 +5,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { UntypedSupabaseClient } from "../_shared/supabase.ts";
 import { corsHeaders } from "../_shared/cors.ts";
-import { getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.ts";
+import { getSupabaseServiceKey, claimsVigentes, HttpError, requireAuth } from "../_shared/auth.ts";
 import { AuvoApiError, auvoPut } from "../_shared/auvo/client.ts";
 
 const FN = "pcm-auvo-ferramenta-alocacao";
@@ -34,7 +34,7 @@ serve(async (req) => {
   try {
     if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
     const { userId } = await requireAuth(req);
-    const claims = claimsFrom(req);
+    const claims = await claimsVigentes(req);
     if (claims.user_role !== "superadmin" && claims.user_modulos?.pcm !== "escrita") {
       throw new HttpError(403, "Sem permissão de escrita no PCM");
     }
@@ -140,17 +140,6 @@ async function validarQuantidadeTotal(
   const totalFinal = jaExiste ? total : total + quantidade;
   if (totalFinal > ferramenta.quantidade_total) {
     throw new HttpError(409, "Quantidade alocada excede o estoque total da ferramenta");
-  }
-}
-
-function claimsFrom(req: Request): { user_role?: string; user_modulos?: Record<string, string> } {
-  const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
-  const [, payload] = token.split(".");
-  if (!payload) return {};
-  try {
-    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-  } catch {
-    return {};
   }
 }
 

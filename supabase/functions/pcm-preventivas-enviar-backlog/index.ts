@@ -3,13 +3,18 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { z } from "https://deno.land/x/zod@v3.23.8/mod.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
-import { getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.ts";
+import { claimsVigentes, getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.ts";
 import { origemPreventivaLegada } from "../_shared/preventivas/confirmacao.ts";
 import { identidadeOsProvisoria } from "../_shared/numero-os.ts";
 import { exigirEscopoCliente } from "../_shared/escopo-cliente.ts";
 
 const Input = z.object({ avaliacaoId: z.string().uuid(), descricao: z.string().trim().min(3).max(2000) });
-function escrita(req: Request): boolean { try { const p = (req.headers.get("Authorization")?.replace("Bearer ", "") ?? "").split(".")[1]; const c = JSON.parse(atob((p ?? "").replace(/-/g, "+").replace(/_/g, "/"))); return c.user_role === "superadmin" || c.user_modulos?.pcm === "escrita"; } catch { return false; } }
+// E00-S47 (ADR-1720): papel/módulos VIGENTES (banco, pelo gate), não os carimbados no JWT — esta
+// função escreve com service role logo em seguida.
+async function escrita(req: Request): Promise<boolean> {
+  const c = await claimsVigentes(req);
+  return c.user_role === "superadmin" || c.user_modulos?.pcm === "escrita";
+}
 
 serve(async (req) => {
   const cors = corsHeaders(req.headers.get("Origin"));
@@ -17,7 +22,7 @@ serve(async (req) => {
   try {
     if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
     const { userId } = await requireAuth(req);
-    if (!escrita(req)) throw new HttpError(403, "Sem permissão de escrita no PCM");
+    if (!(await escrita(req))) throw new HttpError(403, "Sem permissão de escrita no PCM");
     const input = Input.parse(await req.json());
     const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", getSupabaseServiceKey(), { auth: { persistSession: false, autoRefreshToken: false } });
     // E00-S46 F6: escopo por Cliente do usuário real, com o Cliente resolvido no banco a partir do registro.

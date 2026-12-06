@@ -6,7 +6,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { z } from "https://deno.land/x/zod@v3.23.8/mod.ts";
 import { corsHeaders } from "../_shared/cors.ts";
-import { HttpError, requireAuth } from "../_shared/auth.ts";
+import { claimsVigentes, HttpError, requireAuth } from "../_shared/auth.ts";
 import { classificarItensGutd } from "../_shared/classificar-itens-gutd.ts";
 
 const InputSchema = z.object({ texto: z.string().trim().min(10).max(100_000) });
@@ -17,7 +17,7 @@ serve(async (req) => {
   try {
     if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
     await requireAuth(req);
-    const claims = claimsFrom(req);
+    const claims = await claimsVigentes(req);
     // Gerar backlog é escrita no PCM — leitura não basta (diferente do import, que é só sugestão).
     if (claims.user_role !== "superadmin" && claims.user_modulos?.pcm !== "escrita") {
       throw new HttpError(403, "Sem permissão de escrita no PCM");
@@ -32,16 +32,6 @@ serve(async (req) => {
     return json(status, { type: "about:blank", status, detail }, cors);
   }
 });
-
-function claimsFrom(req: Request): { user_role?: string; user_modulos?: Record<string, string> } {
-  try {
-    const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
-    const payload = token.split(".")[1] ?? "";
-    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-  } catch {
-    return {};
-  }
-}
 
 function json(status: number, body: unknown, cors: Record<string, string>) {
   return new Response(JSON.stringify(body), {

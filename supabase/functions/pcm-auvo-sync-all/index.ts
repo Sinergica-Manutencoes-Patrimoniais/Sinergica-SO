@@ -19,7 +19,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
-import { getSupabaseServiceKey, HttpError, requireAuth } from "../_shared/auth.ts";
+import { getSupabaseServiceKey, claimsVigentes, HttpError, requireAuth } from "../_shared/auth.ts";
 import { listEntities } from "../_shared/auvo/registry/index.ts";
 import type { UntypedSupabaseClient } from "../_shared/supabase.ts";
 import { exigirEscopoCliente } from "../_shared/escopo-cliente.ts";
@@ -212,17 +212,6 @@ async function finalizarRunComErro(db: UntypedSupabaseClient, runId: string, e: 
   if (error) console.error(JSON.stringify({ nivel: "error", fn: FN, msg: "falha ao gravar erro do run", runId }));
 }
 
-function claimsFrom(req: Request): { user_role?: string; user_modulos?: Record<string, string> } {
-  const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
-  const [, payload] = token.split(".");
-  if (!payload) return {};
-  try {
-    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-  } catch {
-    return {};
-  }
-}
-
 if (import.meta.main) serve(async (req) => {
   const cors = corsHeaders(req.headers.get("Origin"));
   if (req.method === "OPTIONS") return new Response(null, { headers: cors, status: 204 });
@@ -235,7 +224,7 @@ if (import.meta.main) serve(async (req) => {
     if (req.method !== "POST") throw new HttpError(405, "Método não permitido");
 
     const { userId } = await requireAuth(req);
-    const claims = claimsFrom(req);
+    const claims = await claimsVigentes(req);
     if (claims.user_role !== "superadmin" && claims.user_modulos?.pcm !== "escrita") {
       throw new HttpError(403, "Sem permissão de escrita no PCM");
     }
