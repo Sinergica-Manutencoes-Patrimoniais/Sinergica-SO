@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   entrar: vi.fn(),
   sairAdapter: vi.fn(),
   encerrarLocal: vi.fn(),
+  outraAba: { ouvinte: null as null | ((c: { userId: string } | null) => void) },
 }));
 vi.mock("../features/auth/application/get-session", () => ({ getSession: mocks.obter }));
 vi.mock("../features/auth/application/sign-in", () => ({ signIn: mocks.entrar }));
@@ -23,6 +24,12 @@ vi.mock("../features/auth/application/sign-out", () => ({ signOut: mocks.sair })
 vi.mock("../features/auth/infrastructure/supabase-auth-adapter", () => ({
   supabaseAuthAdapter: { onAuthStateChange: mocks.registrar, signOut: mocks.sairAdapter },
   encerrarSessaoRevogada: mocks.encerrarLocal,
+  aoSessaoRemovidaEmOutraAba: (o: (c: { userId: string } | null) => void) => {
+    mocks.outraAba.ouvinte = o;
+    return () => {
+      mocks.outraAba.ouvinte = null;
+    };
+  },
 }));
 
 const a = { id: "A", email: "a@teste", nome: "A", papel: "superadmin" as const };
@@ -100,7 +107,7 @@ describe("cache e transições de sessão", () => {
     expect(screen.getByTestId("dados").textContent).not.toContain("SEGREDO");
   });
   it("E00-S27: resposta sessao_revogada derruba a sessão aberta, limpa o cache e avisa", async () => {
-    mocks.encerrarLocal.mockResolvedValue(undefined);
+    mocks.encerrarLocal.mockResolvedValue(true);
     const client = iniciar();
     await screen.findByText(/SEGREDO/);
     const fetchRevogado = criarFetchComRevogacao(
@@ -116,6 +123,79 @@ describe("cache e transições de sessão", () => {
     expect(screen.getByTestId("erro").textContent).toBe(MENSAGEM_SESSAO_REVOGADA);
     expect(mocks.encerrarLocal).toHaveBeenCalledTimes(1);
     expect(client.getQueryData(["comercial", "propostas", "p1", "versoes"])).toBeUndefined();
+  });
+  it("E00-S47: sessao_revogada de OUTRA credencial (resposta atrasada) não derruba a sessão atual", async () => {
+    mocks.encerrarLocal.mockReset();
+    mocks.encerrarLocal.mockResolvedValue(false);
+    iniciar();
+    await screen.findByText(/SEGREDO/);
+    const fetchRevogado = criarFetchComRevogacao(
+      async () => new Response(JSON.stringify({ code: "sessao_revogada" }), { status: 401 }),
+    );
+    await act(async () => {
+      await fetchRevogado("https://x.test/rest/v1/qualquer");
+    });
+    expect(mocks.encerrarLocal).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("user").textContent).toBe("A");
+    expect(screen.getByTestId("erro").textContent).toBe("");
+  });
+  it("E00-S47: a tela só sai DEPOIS de o encerramento confirmar que era esta sessão", async () => {
+    mocks.encerrarLocal.mockReset();
+    let confirmar: (v: boolean) => void = () => undefined;
+    mocks.encerrarLocal.mockReturnValue(
+      new Promise<boolean>((ok) => {
+        confirmar = ok;
+      }),
+    );
+    iniciar();
+    await screen.findByText(/SEGREDO/);
+    const fetchRevogado = criarFetchComRevogacao(
+      async () => new Response(JSON.stringify({ code: "sessao_revogada" }), { status: 401 }),
+    );
+    await act(async () => {
+      await fetchRevogado("https://x.test/rest/v1/qualquer");
+    });
+    expect(screen.getByTestId("user").textContent).toBe("A");
+    await act(async () => confirmar(true));
+    await waitFor(() => expect(screen.getByTestId("user").textContent).toBe("nenhum"));
+    expect(screen.getByTestId("erro").textContent).toBe(MENSAGEM_SESSAO_REVOGADA);
+  });
+  it("E00-S47: logout presumido de A não limpa a tela se, no meio, a aba trocou de sessão", async () => {
+    mocks.encerrarLocal.mockReset();
+    let confirmar: (v: boolean) => void = () => undefined;
+    mocks.encerrarLocal.mockReturnValue(
+      new Promise<boolean>((ok) => {
+        confirmar = ok;
+      }),
+    );
+    iniciar();
+    await screen.findByText(/SEGREDO/);
+    const fetchRevogado = criarFetchComRevogacao(
+      async () => new Response(JSON.stringify({ code: "sessao_revogada" }), { status: 401 }),
+    );
+    await act(async () => {
+      await fetchRevogado("https://x.test/rest/v1/qualquer");
+    });
+    // Enquanto o encerramento de A está pendente, a aba entra com B (nova geração).
+    mocks.obter.mockResolvedValue({ status: "autenticado", usuario: b });
+    act(() => aoMudar({ userId: "B", email: b.email }));
+    await waitFor(() => expect(screen.getByTestId("user").textContent).toBe("B"));
+    await act(async () => confirmar(true));
+    expect(screen.getByTestId("user").textContent).toBe("B");
+    expect(screen.getByTestId("erro").textContent).toBe("");
+  });
+  it("E00-S47: outra aba removeu a sessão compartilhada → esta aba volta ao login na hora", async () => {
+    iniciar();
+    await screen.findByText(/SEGREDO/);
+    await act(async () => mocks.outraAba.ouvinte?.({ userId: "A" }));
+    expect(screen.getByTestId("user").textContent).toBe("nenhum");
+    expect(screen.getByTestId("erro").textContent).toBe(MENSAGEM_SESSAO_REVOGADA);
+  });
+  it("E00-S47 contraprova: remoção da sessão de OUTRO usuário em outra aba não derruba esta", async () => {
+    iniciar();
+    await screen.findByText(/SEGREDO/);
+    await act(async () => mocks.outraAba.ouvinte?.({ userId: "Z" }));
+    expect(screen.getByTestId("user").textContent).toBe("A");
   });
   it("E00-S27 contraprova: 401 por outro motivo não derruba a sessão", async () => {
     iniciar();

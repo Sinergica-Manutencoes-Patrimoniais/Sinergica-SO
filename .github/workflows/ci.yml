@@ -141,6 +141,11 @@ jobs:
         run: pnpm run arch:check
       - name: Build (affected)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          # E00-S47: a CSP (_headers) é gerada no build a partir desta origem; sem ela o build falha.
+          # Origem sintética: não aponta para o projeto real nem contém credenciais.
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_ANON_KEY: test-only-public-key
         run: pnpm turbo run build --filter="...[origin/${{ github.base_ref || 'main' }}]"
       - name: Sem prévia simulada no bundle de produção (E02-S42)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

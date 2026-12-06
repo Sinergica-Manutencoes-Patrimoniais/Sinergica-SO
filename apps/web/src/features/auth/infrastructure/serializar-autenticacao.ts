@@ -13,6 +13,8 @@ export function serializarAutenticacao<T>(auth: AuthSerializavel<T>) {
     return atual;
   }
   return {
+    /** E00-S47: executa na MESMA fila de login/logout desta aba (nada intercala). */
+    exclusivo: <R>(operacao: () => Promise<R>) => executar(operacao),
     signInWithPassword: (credenciais: { email: string; password: string }) =>
       executar(() => auth.signInWithPassword(credenciais)),
     signOut: (usuarioEsperado?: string) =>

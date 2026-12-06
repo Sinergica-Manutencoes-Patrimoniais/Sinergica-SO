@@ -10,6 +10,7 @@ import { signIn } from "../features/auth/application/sign-in";
 import { signOut } from "../features/auth/application/sign-out";
 import { type UsuarioAutenticado, mesmoUsuario } from "../features/auth/domain/role";
 import {
+  aoSessaoRemovidaEmOutraAba,
   encerrarSessaoRevogada,
   supabaseAuthAdapter,
 } from "../features/auth/infrastructure/supabase-auth-adapter";
@@ -126,8 +127,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // E00-S27: o servidor recusou um request com `sessao_revogada` (usuário desativado ou JWT
     // anterior ao encerramento). Derruba a sessão local na hora, sem esperar o token expirar.
-    const pararRevogacao = aoSessaoRevogada(() => {
+    // E00-S47: o encerramento é preso à credencial que recebeu o 401 até a execução
+    // (encerrarSessaoRevogada compara e remove na fila de login/logout). A tela só sai depois de
+    // ele confirmar, se a geração ainda é a mesma (nenhum login/troca de sessão no meio) e se o
+    // usuário na tela é o da credencial. Resposta atrasada de outra conta não faz nada.
+    const sairDaTela = (userId: string | null, exigirUsuarioNaTela: boolean) => {
       if (!ativo) return;
+      if (exigirUsuarioNaTela && !identidade.current) return;
+      if (identidade.current && userId && identidade.current.id !== userId) return;
       ++geracao.current;
       cancelarEspera.current?.();
       cancelarEspera.current = null;
@@ -135,12 +142,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       aplicarUsuario(null);
       setStatus("nao-autenticado");
       setErroSessao(MENSAGEM_SESSAO_REVOGADA);
-      void encerrarSessaoRevogada().catch(() => undefined);
+    };
+    const pararRevogacao = aoSessaoRevogada((credencial) => {
+      if (!ativo) return;
+      const geracaoNoAviso = geracao.current;
+      void (async () => {
+        const encerrada = await encerrarSessaoRevogada(credencial).catch(() => false);
+        if (!encerrada || geracaoNoAviso !== geracao.current) return;
+        sairDaTela(credencial?.userId ?? null, false);
+      })();
+    });
+    // E00-S47: outra aba encerrou a sessão compartilhada (removeu a chave): esta aba sai também,
+    // sem esperar a próxima ação — mesma regra de identidade.
+    const pararOutraAba = aoSessaoRemovidaEmOutraAba((credencial) => {
+      sairDaTela(credencial?.userId ?? null, true);
     });
 
     return () => {
       ativo = false;
       pararRevogacao();
+      pararOutraAba();
       ++geracao.current;
       cancelarEspera.current?.();
       cancelarEspera.current = null;

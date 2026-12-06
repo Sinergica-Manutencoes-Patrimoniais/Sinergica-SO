@@ -29,8 +29,9 @@ alwaysApply: false
 ## Stories em aberto por épico
 
 ### E00 — Shell & Infra
-_15 concluídas no histórico · maior ID usado: E00-S46_| ID | Título | Owner | Status | Spec |
+_15 concluídas no histórico · maior ID usado: E00-S47_| ID | Título | Owner | Status | Spec |
 |----|--------|-------|--------|------|
+| E00-S47 | Lacunas de sessão (avaliação 06/12): "Sair" derruba o token no próximo request; troca de papel/módulos/Cliente vale no próximo request sem erro (gate aplica os claims vigentes; Edge Functions idem); CSP gerada no build (ADR-1720) | Claude (worker Orca, Devinho) | Em andamento (2026-12-06) — corrigido após revisão independente NO-GO; provado em Supabase local; falta reconferência e publicação pelo @devops | [spec](../../specs/E00-S47-sessao-lacunas/spec.md) |
 | E00-S46 | Escopo por Cliente em todo o sistema (P-12, ADM-01): ver/criar/agir só em Cliente com concessão — F0 fundação + F1 Cliente/Chamado/OS (ADR-1713) | Claude (worker Orca) | Em andamento — F0 a F5 na main (#192, #208, #209, #212, #214); F6 (Edge Functions com service_role) em PR; relatório de impacto da F8 pronto; falta F8 (ativação, decisões do dono) (ADR-1713) | [spec](../../specs/E00-S46-escopo-cliente/spec.md) |
 | E00-S45 | Reteste de banco do caderno (ADR-1718): referências ambíguas eliminadas da baseline, consultas de Backlog e Chamado, repasse na massa local e recepção da API v1. A Agenda filtrada por técnico continua na dívida do ADR-1712. | Codex (worker Orca) | Em andamento (2026-12-02) | — (fix) |
 | E00-S39 | Testes do `apps/web` que falham só sob carga: converter os ~20 restantes (lista no PR da E00-S38) de `findBy*`/`waitFor` para `esperarElemento`/`esperarAte`; reproduzir com `taskset -c 0 vitest run <arquivos> --maxWorkers=5` (nunca com carga na VM inteira) | Claude (worker Orca, Devinho) | Em andamento (2026-12-01) | — (chore, sem spec) |

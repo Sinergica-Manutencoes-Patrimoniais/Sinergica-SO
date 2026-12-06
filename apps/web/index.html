@@ -19,7 +19,7 @@
     <link
       rel="stylesheet"
       media="print"
-      onload="this.media='all'"
+      data-fonte-adiada
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Saira:wght@400;500;600;700;800&display=swap"
     />
     <noscript>
@@ -50,22 +50,9 @@
         background: #10131d;
       }
     </style>
-    <script>
-      // Resolve o tema ANTES da primeira pintura, com a mesma regra do ThemeProvider
-      // (apps/web/src/app/theme-context.tsx): valor salvo primeiro, preferência do sistema
-      // depois. Sem isto o shell nasceria claro para quem usa o tema escuro e piscaria branco.
-      (function () {
-        try {
-          var salvo = window.localStorage.getItem("sinergica-so-theme");
-          var modo =
-            salvo ||
-            (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-          document.documentElement.setAttribute("data-theme", modo);
-        } catch (e) {
-          /* localStorage bloqueado: segue no tema claro, que é o padrão do CSS */
-        }
-      })();
-    </script>
+    <!-- E00-S47: tema e troca da folha de fontes num arquivo próprio, não inline — a CSP do
+         netlify.toml (script-src 'self') não executa script inline nem `onload=` em atributo. -->
+    <script src="/tema-inicial.js"></script>
   </head>
   <body>
     <div id="sso-shell"><img src="/logos/favicon.png" alt="" /></div>
